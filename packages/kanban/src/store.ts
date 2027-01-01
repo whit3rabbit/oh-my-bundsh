@@ -140,17 +140,64 @@ export class BoardStore {
   private holds = false
   private readonly file: string
   private closed = false
+  private existsCheckedAt = 0
+  private existsCached = false
+  private sessionCache: Set<string> | undefined
+  private sessionCacheVersion = -1
   private readonly listeners = new Set<() => void>()
 
   constructor(private readonly directory: string, private readonly owner: Owner) {
     this.file = join(directory, 'board.db')
-    if (existsSync(this.file)) this.init()
+    if (existsSync(this.file)) {
+      this.existsCached = true
+      this.init()
+    }
   }
 
   private open(): Database | undefined {
     if (this.closed) return undefined
     if (this.db) return this.db
-    return existsSync(this.file) ? this.init() : undefined
+    const exists = existsSync(this.file)
+    this.existsCached = exists
+    this.existsCheckedAt = Date.now()
+    return exists ? this.init() : undefined
+  }
+
+  /** Fast check used by global session listeners so unrelated sessions never touch SQLite. */
+  knowsSession(sessionId: string): boolean {
+    if (this.closed) return false
+    if (!this.db) {
+      const now = Date.now()
+      if (!this.existsCached && now - this.existsCheckedAt < 2_000) return false
+      this.existsCheckedAt = now
+      const exists = existsSync(this.file)
+      this.existsCached = exists
+      if (!exists) return false
+      this.init()
+    }
+    const db = this.db!
+    const ver = (db.query('PRAGMA data_version').get() as { data_version: number }).data_version
+    if (this.sessionCache === undefined || this.sessionCacheVersion !== ver) {
+      const rows = db.query('SELECT DISTINCT session FROM runs WHERE session IS NOT NULL').all() as { session: string }[]
+      this.sessionCache = new Set(rows.map(row => row.session))
+      this.sessionCacheVersion = ver
+    }
+    return this.sessionCache.has(sessionId)
+  }
+
+  /** Batch workspace membership queries for SSE snapshots. */
+  boardWorkspaceIds(): Set<string> {
+    const db = this.open()
+    if (!db) return new Set()
+    const rows = db.query('SELECT workspace FROM boards').all() as { workspace: string }[]
+    return new Set(rows.map(row => row.workspace))
+  }
+
+  tokenWorkspaceIds(): Set<string> {
+    const db = this.open()
+    if (!db) return new Set()
+    const rows = db.query('SELECT workspace FROM tokens').all() as { workspace: string }[]
+    return new Set(rows.map(row => row.workspace))
   }
 
   private init(): Database {
@@ -235,6 +282,7 @@ export class BoardStore {
 
   createBoard(workspace: string): void {
     if (this.closed) return
+    this.existsCached = true
     this.write(db => { db.query('INSERT OR IGNORE INTO boards VALUES (?, ?)').run(workspace, Date.now()) }, { create: true })
   }
 
@@ -441,6 +489,7 @@ export class BoardStore {
   attach(run: number, session: string): void {
     if (!this.open()) return
     this.write((db) => { db.query('UPDATE runs SET session = ? WHERE id = ?').run(session, run) })
+    this.sessionCache?.add(session)
   }
 
   /** The card whose latest run is this session. */

@@ -23,8 +23,9 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
-import { access, chmod, lstat, mkdir, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, chmod, link, lstat, mkdir, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { WRITE_BODY_GUARD_BYTES } from '../../shared/editor-limits.ts'
 import { SidebarError } from '../wire.ts'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
 import { resolveTarget } from './path-security.ts'
@@ -40,6 +41,12 @@ function assertSingleSegmentName(name: string): void {
     throw new SidebarError('bad-request', 'name must be a single path segment', 400)
   }
 }
+
+/**
+ * The largest file a save reads to keep its format. A save can itself make one that is larger than the editor opens, so
+ * this is the largest that one can write: a full body of line breaks, as CRLF in UTF-16.
+ */
+const MAX_SAVED_BYTES = 4 * WRITE_BODY_GUARD_BYTES
 
 /** Inputs of one upload: the session scope plus the request body stream. */
 export interface WorkspaceUploadInput {
@@ -186,9 +193,25 @@ export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise
     if (streamError !== undefined)
       throw streamError
     // Only now: a refusal before the body is read would reach the browser as a broken connection.
-    if (replace !== true && await pathTaken(safeTarget))
-      throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
-    await renameIntoPlace(tmp, safeTarget)
+    if (replace !== true) {
+      try {
+        // Atomic no-clobber link on POSIX/same-FS; avoids lstat -> rename TOCTOU.
+        await link(tmp, safeTarget)
+        await unlink(tmp).catch(() => {})
+      }
+      catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code === 'EEXIST')
+          throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
+        // Without hard links, each file system says so in its own way (EPERM, ENOTSUP, ENOSYS, EACCES and more).
+        if (await pathTaken(safeTarget))
+          throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
+        await renameIntoPlace(tmp, safeTarget)
+      }
+    }
+    else {
+      await renameIntoPlace(tmp, safeTarget)
+    }
     const info = await stat(safeTarget)
     // The target's level (and, for a new folder, its parent) is now stale.
     invalidateDirectoryCache(dirname(safeTarget))
@@ -275,58 +298,79 @@ async function saveTarget(cwd: string, absolute: string): Promise<string> {
  *  matches the file OR the file is no longer there at all, fs-error when the
  *  write itself fails or would destroy bytes that are not text.
  */
+const writeQueues = new Map<string, Promise<void>>()
+
+async function withWriteLock<T>(key: string, action: () => Promise<T>): Promise<T> {
+  const prev = writeQueues.get(key) ?? Promise.resolve()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const tail = prev.then(() => gate, () => gate)
+  writeQueues.set(key, tail)
+  await prev.catch(() => {})
+  try {
+    return await action()
+  }
+  finally {
+    release()
+    if (writeQueues.get(key) === tail)
+      writeQueues.delete(key)
+  }
+}
+
 export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ mtimeMs?: number }> {
   const { cwd, path, content, expectedMtimeMs } = input
   const absolute = resolveTarget(cwd, path)
-  if (expectedMtimeMs !== undefined) {
-    const current = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
-    // A NUMERIC baseline can only come from a successful read of a file that
-    // existed, so "no stat" is not "nothing to compare" — it means the path was
-    // removed (or renamed away) while the draft was open. Reading that as "no
-    // gate" wrote the draft back over the user's own deletion and re-created
-    // the file (and its parent directory) with no prompt. Creating a file is a
-    // different intent with its own entry points (`fs.createFile`, the upload
-    // writer), so refusing here costs nothing.
-    if (current !== expectedMtimeMs) {
-      const why = current === undefined
-        ? `no longer exists on disk (expected mtime ${expectedMtimeMs})`
-        : `changed on disk since it was loaded (expected mtime ${expectedMtimeMs}, found ${current})`
-      throw new SidebarError('fs-conflict', `"${absolute}" ${why}`, 409)
-    }
-  }
-  // Detect the byte encoding AND the line ending BEFORE the temp write, so the
-  // save round-trips what the file already used. After the check above, because
-  // it reads the whole file, which may have been replaced by a huge one.
-  const { encoding, eol } = await fileFormatOf(absolute)
   const target = await saveTarget(cwd, absolute)
-  const mode = await stat(target).then(info => info.mode & 0o777, () => undefined)
-  // Per-request temp name (same pattern as writeWorkspaceUpload): a
-  // pid-suffixed name is shared by every concurrent save to the same path,
-  // letting two writers interleave into one temp file — and the failure-path
-  // rm could delete the other writer's in-flight temp.
-  const tmp = join(dirname(target), `.${basename(target)}.dsh-sidebar-tmp-${randomUUID()}.tmp`)
-  try {
-    await mkdir(dirname(target), { recursive: true })
-    await writeFile(tmp, encodeText(restoreEol(content, eol), encoding), { flag: 'wx', ...(mode !== undefined ? { mode: 0o600 } : {}) })
-    if (mode !== undefined)
-      await chmod(tmp, mode)
-    await rename(tmp, target)
-  }
-  catch (error) {
-    await rm(tmp, { force: true }).catch(() => {})
-    throw new SidebarError('fs-error', `cannot write "${absolute}": ${error instanceof Error
-      ? error.message
-      : String(error)}`, 400)
-  }
-  invalidateDirectoryCache(dirname(absolute))
-  invalidateDirectoryCache(dirname(target))
-  // The fresh baseline the client adopts after a successful save.
-  const mtimeMs = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
-  return {
-    ...(mtimeMs !== undefined
-      ? { mtimeMs }
-      : {}),
-  }
+  return await withWriteLock(target, async () => {
+    if (expectedMtimeMs !== undefined) {
+      const current = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
+      // A NUMERIC baseline can only come from a successful read of a file that
+      // existed, so "no stat" is not "nothing to compare" — it means the path was
+      // removed (or renamed away) while the draft was open. Reading that as "no
+      // gate" wrote the draft back over the user's own deletion and re-created
+      // the file (and its parent directory) with no prompt. Creating a file is a
+      // different intent with its own entry points (`fs.createFile`, the upload
+      // writer), so refusing here costs nothing.
+      if (current !== expectedMtimeMs) {
+        const why = current === undefined
+          ? `no longer exists on disk (expected mtime ${expectedMtimeMs})`
+          : `changed on disk since it was loaded (expected mtime ${expectedMtimeMs}, found ${current})`
+        throw new SidebarError('fs-conflict', `"${absolute}" ${why}`, 409)
+      }
+    }
+    // Detect the byte encoding AND the line ending BEFORE the temp write, so the
+    // save round-trips what the file already used. After the check above, because
+    // it reads the whole file, which may have been replaced by a huge one.
+    const { encoding, eol } = await fileFormatOf(absolute, MAX_SAVED_BYTES)
+    const mode = await stat(target).then(info => info.mode & 0o777, () => undefined)
+    // Per-request temp name (same pattern as writeWorkspaceUpload): a
+    // pid-suffixed name is shared by every concurrent save to the same path,
+    // letting two writers interleave into one temp file — and the failure-path
+    // rm could delete the other writer's in-flight temp.
+    const tmp = join(dirname(target), `.${basename(target)}.dsh-sidebar-tmp-${randomUUID()}.tmp`)
+    try {
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(tmp, encodeText(restoreEol(content, eol), encoding), { flag: 'wx', ...(mode !== undefined ? { mode: 0o600 } : {}) })
+      if (mode !== undefined)
+        await chmod(tmp, mode)
+      await renameIntoPlace(tmp, target)
+    }
+    catch (error) {
+      await rm(tmp, { force: true }).catch(() => {})
+      throw new SidebarError('fs-error', `cannot write "${absolute}": ${error instanceof Error
+        ? error.message
+        : String(error)}`, 400)
+    }
+    invalidateDirectoryCache(dirname(absolute))
+    invalidateDirectoryCache(dirname(target))
+    // The fresh baseline the client adopts after a successful save.
+    const mtimeMs = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
+    return {
+      ...(mtimeMs !== undefined
+        ? { mtimeMs }
+        : {}),
+    }
+  })
 }
 
 /** Inputs of one tree-row rename. */
@@ -467,17 +511,19 @@ export async function renameWorkspaceEntry(input: WorkspaceRenameInput): Promise
   const destination = join(dirname(absolute), name)
   const safeDestination = resolveTarget(cwd, destination)
   await saveTarget(cwd, dirname(safeDestination))
-  if (await pathTaken(safeDestination) && !await sameEntryOtherCase(absolute, safeDestination).catch(() => false)) {
-    throw new SidebarError('fs-error', `"${name}" already exists`, 409)
-  }
-  try {
-    await rename(absolute, safeDestination)
-  }
-  catch (error) {
-    throw new SidebarError('fs-error', `cannot rename "${path}" to "${name}": ${error instanceof Error
-      ? error.message
-      : String(error)}`, 400)
-  }
+  await withWriteLock(safeDestination, async () => {
+    if (await pathTaken(safeDestination) && !await sameEntryOtherCase(absolute, safeDestination).catch(() => false)) {
+      throw new SidebarError('fs-error', `"${name}" already exists`, 409)
+    }
+    try {
+      await rename(absolute, safeDestination)
+    }
+    catch (error) {
+      throw new SidebarError('fs-error', `cannot rename "${path}" to "${name}": ${error instanceof Error
+        ? error.message
+        : String(error)}`, 400)
+    }
+  })
   invalidateDirectoryCache(dirname(safeDestination))
   return { path: safeDestination }
 }

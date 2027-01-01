@@ -56,7 +56,19 @@ const EVENTS_CAP = 4000
  * Live op count per session: the tab's poller writes, the badge reads (a
  *  badge cannot fetch — it must resolve synchronously during render).
  */
+const OP_COUNTS_MAX = 64
 const opCounts = new Map<string, number>()
+
+function setOpCount(sessionId: string, count: number): void {
+  opCounts.delete(sessionId)
+  opCounts.set(sessionId, count)
+  while (opCounts.size > OP_COUNTS_MAX) {
+    const oldest = opCounts.keys().next().value
+    if (oldest === undefined)
+      break
+    opCounts.delete(oldest)
+  }
+}
 
 /**
  * The session's traced-op count as of the last poll (undefined before the
@@ -142,14 +154,22 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
    *  the same delta twice). A pull that arrives while one is running is a
    *  no-op: the in-flight answer already carries everything up to now.
    */
-  const pullingRef = useRef(false)
+  const pullingTokenRef = useRef(0)
+  const pullSeqRef = useRef(0)
   const [opsError, setOpsError] = useState(false)
   const [tick, setTick] = useState(0)
   const pull = useCallback(async (signal?: AbortSignal): Promise<void> => {
     const generation = pollGen.current
-    if (pullingRef.current)
+    if (pullingTokenRef.current !== 0)
       return
-    pullingRef.current = true
+    const token = ++pullSeqRef.current
+    pullingTokenRef.current = token
+    const release = (): void => {
+      if (pullingTokenRef.current === token)
+        pullingTokenRef.current = 0
+    }
+    const onAbort = (): void => { release() }
+    signal?.addEventListener('abort', onAbort, { once: true })
     try {
       const { events, lastSeq } = await api.changesOps(scope, primedRef.current ? seqRef.current : undefined, signal, primedRef.current)
       // An aborted poll belongs to a torn-down run: its answer must never
@@ -177,7 +197,7 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
         seqRef.current = lastSeq
       const folded = extractFileOps(eventsRef.current, scope.cwd)
       opsRef.current = folded
-      opCounts.set(scope.sessionId, folded.length)
+      setOpCount(scope.sessionId, folded.length)
       setOpsError(false)
       setTick(value => value + 1)
     }
@@ -188,14 +208,15 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
         setOpsError(true)
     }
     finally {
+      signal?.removeEventListener('abort', onAbort)
       if (generation === pollGen.current)
-        pullingRef.current = false
+        release()
     }
     // Granular scope fields: only these two gate the poll target.
   }, [scope.sessionId, scope.cwd])
   useEffect(() => {
     pollGen.current += 1
-    pullingRef.current = false
+    pullingTokenRef.current = 0
     eventsRef.current = []
     opsRef.current = []
     seqRef.current = -1
@@ -206,10 +227,13 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
   // One catch-up whenever the tab becomes visible (the badge count follows the
   // tab being opened); the CADENCE below runs only while this lens is showing.
   useEffect(() => {
-    if (visible)
-      void pull()
+    if (!visible)
+      return
+    const controller = new AbortController()
+    void pull(controller.signal)
+    return () => { controller.abort() }
   }, [visible, pull])
-  usePolling(visible && lens === 'session', pull, { intervalMs: 2_500 })
+  usePolling(visible && lens === 'session', pull, { intervalMs: 2_500, mode: 'self-scheduling' })
   // tick only forces the re-render; the fold reads the ref directly.
   void tick
   const ops = opsRef.current

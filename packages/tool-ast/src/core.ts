@@ -39,18 +39,24 @@ const WARNINGS_MAX_BYTES = 2000
 // The profile holds a link to this package, and the executable is found from the real location.
 const packageDir = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))))
 
+let cachedAstGrepPath: string | undefined
+
 /**
  * Find ast-grep in the platform package that was installed with this one. Never falls back to PATH.
  * `@ast-grep/cli` itself is not used, because it needs an install script to put its executable in place.
  */
 export function astGrepPath(): string {
+  if (cachedAstGrepPath !== undefined) return cachedAstGrepPath
   const { resolve: find } = createRequire(join(packageDir, 'package.json'))
   const base = `@ast-grep/cli-${process.platform}-${process.arch}`
   const names = process.platform === 'linux' ? [`${base}-gnu`, `${base}-musl`] : [process.platform === 'win32' ? `${base}-msvc` : base]
   for (const name of names) {
     try {
       const path = join(dirname(find(`${name}/package.json`)), process.platform === 'win32' ? 'ast-grep.exe' : 'ast-grep')
-      if (existsSync(path)) return path
+      if (existsSync(path)) {
+        cachedAstGrepPath = path
+        return path
+      }
     } catch { /* not installed for this platform */ }
   }
   throw new AstError(`ast-grep is not installed for ${process.platform}-${process.arch}`, 'AST_UNAVAILABLE')

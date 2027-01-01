@@ -30,14 +30,49 @@ const withAddress = (mcp: string | undefined): { mcp?: string } => mcp === undef
 export function registerRoutes(ctx: Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged, mcp }: Parts): void {
   const { workspaceRegistry: workspaces } = engine
   const closers = new Set<() => void>()
-  ctx.effect(() => () => { for (const close of [...closers]) close() }, 'bundsh-kanban: pages')
+  let sharedLook: ReturnType<typeof setInterval> | undefined
+  let sharedVersion = store.version()
+  const wsKey = (): string => workspaces.list().map(w => `${w.id}:${w.title}`).join('\n')
+  let sharedWs = wsKey()
+  const ensureSharedLook = (): void => {
+    if (sharedLook !== undefined) return
+    sharedVersion = store.version()
+    sharedWs = wsKey()
+    sharedLook = setInterval(() => {
+      try {
+        const now = store.version()
+        const nextWs = wsKey()
+        if (now !== sharedVersion || nextWs !== sharedWs) {
+          sharedVersion = now
+          sharedWs = nextWs
+          for (const notify of pages) notify()
+        }
+      } catch {
+        // Leave streams to retry on next tick.
+      }
+    }, LOOK_MS)
+  }
+  const stopSharedLookIfIdle = (): void => {
+    if (pages.size > 0 || sharedLook === undefined) return
+    clearInterval(sharedLook)
+    sharedLook = undefined
+  }
+  ctx.effect(() => () => {
+    if (sharedLook !== undefined) {
+      clearInterval(sharedLook)
+      sharedLook = undefined
+    }
+    for (const close of [...closers]) close()
+  }, 'bundsh-kanban: pages')
 
   const snapshot = (workspace: string | null): Snapshot => {
     const cards = workspace && workspaces.get(workspace) ? store.list(workspace, { archived: true }) : []
     const sessions = new Set(cards.flatMap(card => card.session ? [card.session] : []))
+    const boards = store.boardWorkspaceIds()
+    const tokens = store.tokenWorkspaceIds()
     return {
       ...withAddress(mcp()),
-      workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: store.hasBoard(id), mcp: store.hasToken(id) })),
+      workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: boards.has(id), mcp: tokens.has(id) })),
       cards,
       waiting: runs.waiting(sessions),
     }
@@ -46,7 +81,6 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
   function stream(request: Request): Response {
     const workspace = new URL(request.url).searchParams.get('workspace')
     const text = new TextEncoder()
-    const wsKey = (): string => workspaces.list().map(w => `${w.id}:${w.title}`).join('\n')
     let close = (): void => {}
     return new Response(new ReadableStream<Uint8Array>({
       start(controller) {
@@ -67,25 +101,13 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
         }
         send()
         pages.add(soon)
-        let version = store.version()
-        let ws = wsKey()
-        const look = setInterval(() => {
-          try {
-            const now = store.version()
-            const nextWs = wsKey()
-            if (now !== version || nextWs !== ws) soon()
-            version = now
-            ws = nextWs
-          } catch {
-            close()
-          }
-        }, LOOK_MS)
+        ensureSharedLook()
         const ping = setInterval(() => { write(':\n\n') }, PING_MS)
         closers.add(close = () => {
           if (!closers.delete(close)) return
           pages.delete(soon)
+          stopSharedLookIfIdle()
           clearTimeout(timer)
-          clearInterval(look)
           clearInterval(ping)
           try { controller.close() } catch { /* The page closed it. */ }
         })

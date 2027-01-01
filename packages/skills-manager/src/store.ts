@@ -53,6 +53,7 @@ export class ManagerStore {
   problem: StateProblem | undefined
   private readonly stateFile: string
   private lastGood: ManagerStateFile | undefined
+  private cacheStat: { mtimeMs: number; size: number } | undefined
 
   constructor(dshHome: string) {
     this.root = join(dshHome, 'skills-manager')
@@ -66,15 +67,35 @@ export class ManagerStore {
    */
   read(): ManagerStateFile {
     this.problem = undefined
+    let info
+    try {
+      info = statSync(this.stateFile)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.lastGood = undefined
+        this.cacheStat = undefined
+        return emptyState()
+      }
+      this.problem = { file: this.stateFile, reason: (error as Error).message, lastKnown: this.lastGood !== undefined }
+      if (this.lastGood) return structuredClone(this.lastGood)
+      return { ...emptyState(), disabledSources: [...globalRoots(), ...projectRoots('/')].map(root => root.key) }
+    }
+    if (this.lastGood !== undefined && this.cacheStat !== undefined
+      && this.cacheStat.mtimeMs === info.mtimeMs && this.cacheStat.size === info.size) {
+      return structuredClone(this.lastGood)
+    }
     try {
       const text = readFileSync(this.stateFile, 'utf8')
       this.lastGood = parseState(text)
+      this.cacheStat = { mtimeMs: info.mtimeMs, size: info.size }
       return structuredClone(this.lastGood)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         this.lastGood = undefined
+        this.cacheStat = undefined
         return emptyState()
       }
+      this.cacheStat = undefined
       this.problem = { file: this.stateFile, reason: (error as Error).message, lastKnown: this.lastGood !== undefined }
       if (this.lastGood) return structuredClone(this.lastGood)
       return { ...emptyState(), disabledSources: [...globalRoots(), ...projectRoots('/')].map(root => root.key) }
@@ -98,6 +119,13 @@ export class ManagerStore {
         }
       }
       await writeFileAtomic(this.stateFile, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
+      this.lastGood = structuredClone(state)
+      try {
+        const info = statSync(this.stateFile)
+        this.cacheStat = { mtimeMs: info.mtimeMs, size: info.size }
+      } catch {
+        this.cacheStat = undefined
+      }
       return result
     })
   }

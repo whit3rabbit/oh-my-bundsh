@@ -18928,9 +18928,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let frame = null;
 			const measure = () => {
 				frame = null;
-				setSize({
-					width: window.innerWidth,
-					height: window.innerHeight
+				const width = window.innerWidth;
+				const height = window.innerHeight;
+				setSize((prev) => prev.width === width && prev.height === height ? prev : {
+					width,
+					height
 				});
 			};
 			const onResize = () => {
@@ -19554,8 +19556,33 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (evictable(slot)) forget(slot);
 		});
 	}
+	let listenersAttached = false;
+	let lastFocusRefreshAt = 0;
+	const FOCUS_COOLDOWN_MS = 1e3;
+	function attachWindowListeners() {
+		if (listenersAttached || typeof window === "undefined" || typeof document === "undefined") return;
+		listenersAttached = true;
+		window.addEventListener("focus", () => {
+			if (document.visibilityState === "hidden") return;
+			const now = Date.now();
+			if (now - lastFocusRefreshAt < FOCUS_COOLDOWN_MS) return;
+			lastFocusRefreshAt = now;
+			for (const slot of slots.values()) if (slot.visible > 0) fetchSlot(slot);
+		});
+		document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "hidden") {
+				for (const slot of slots.values()) stopTimer(slot);
+				return;
+			}
+			for (const slot of slots.values()) if (slot.pollers > 0) {
+				startTimer(slot);
+				fetchSlot(slot);
+			}
+		});
+	}
 	function startTimer(slot) {
 		if (slot.timer !== void 0) return;
+		if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 		const interval = intervalOf(slot);
 		if (interval === null) return;
 		slot.timer = window.setInterval(() => {
@@ -19573,6 +19600,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		startTimer(slot);
 	}
 	function retain(slot, poll) {
+		attachWindowListeners();
 		if (!slots.has(slot.key)) slots.set(slot.key, slot);
 		slot.visible += 1;
 		if (poll) slot.pollers += 1;
@@ -20736,6 +20764,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	function resolveQuote(ref) {
 		loadStore();
+		const hit = records.get(ref);
+		if (hit !== void 0) return hit;
 		readStoreIntoMemory();
 		return records.get(ref);
 	}
@@ -51387,10 +51417,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				signatureRef.current = signature;
 				setEntries(found);
 			};
+			let timer;
+			const schedule = () => {
+				if (document.visibilityState === "hidden" || timer !== void 0) return;
+				timer = setTimeout(() => {
+					timer = void 0;
+					if (document.visibilityState !== "hidden") scan();
+				}, 80);
+			};
 			scan();
-			const observer = new MutationObserver(() => {
-				scan();
-			});
+			const observer = new MutationObserver(schedule);
 			observer.observe(container, {
 				childList: true,
 				subtree: true,
@@ -51398,7 +51434,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				attributes: true,
 				attributeFilter: ["hidden"]
 			});
+			const onVisibility = () => {
+				if (document.visibilityState !== "hidden") schedule();
+			};
+			document.addEventListener("visibilitychange", onVisibility);
 			return () => {
+				if (timer !== void 0) clearTimeout(timer);
+				document.removeEventListener("visibilitychange", onVisibility);
 				observer.disconnect();
 			};
 		}, [scopeSelector]);
@@ -52300,7 +52342,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 		const reloadAfterConflict = () => {
 			const baseline = savedTextRef.current;
+			const view = viewRef.current;
 			api.fsRead(scope, path).then((result) => {
+				if (viewRef.current !== view) return;
 				if (result.kind !== "text" || baseline === null || !sameDocument(result.content, baseline)) {
 					props.onReload?.();
 					return;
@@ -52308,6 +52352,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				mtimeRef.current = result.mtimeMs ?? null;
 				setConflict(false);
 			}).catch(() => {
+				if (viewRef.current !== view) return;
 				props.onReload?.();
 			});
 		};

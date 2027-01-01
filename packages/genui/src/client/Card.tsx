@@ -51,11 +51,14 @@ export function CardFence({ code, streaming, children, sessionId, evaluator, dra
   const mounted = useRef(true)
   const busy = useRef(false)
   const again = useRef(false)
+  const pendingClicks = useRef<NonNullable<Request['click']>[]>([])
 
   const ask = async (click?: Request['click']): Promise<void> => {
+    if (latest.current.code.length > MAX_SOURCE) return
     // A click must not be lost. For everything else only the newest text and input matter.
-    if (busy.current && click === undefined) {
-      again.current = true
+    if (busy.current) {
+      if (click !== undefined) pendingClicks.current.push(click)
+      else again.current = true
       return
     }
     busy.current = true
@@ -80,9 +83,14 @@ export function CardFence({ code, streaming, children, sessionId, evaluator, dra
       if (!more) setFailed(true)
     } finally {
       busy.current = false
-      if (again.current && mounted.current) {
-        again.current = false
-        void ask()
+      if (mounted.current) {
+        const nextClick = pendingClicks.current.shift()
+        if (nextClick !== undefined) {
+          void ask(nextClick)
+        } else if (again.current) {
+          again.current = false
+          void ask()
+        }
       }
     }
   }

@@ -1,5 +1,5 @@
 /** The button below an answer, and the list of files that it opens. Nothing is written before the click below that list. */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -50,8 +50,10 @@ function Rewind({ session, seq, again, t }: RewindInjected & { seq: number }) {
   const [turn, setTurn] = useState<TurnView | null>(null)
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<FilesView | null>(null)
-  const [working, setWorking] = useState(false)
+  const [workingCount, setWorkingCount] = useState(0)
+  const working = workingCount > 0
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
+  const seqRef = useRef(0)
 
   useEffect(() => {
     let current = true
@@ -59,35 +61,41 @@ function Rewind({ session, seq, again, t }: RewindInjected & { seq: number }) {
     return () => { current = false }
   }, [query])
 
-  const load = async (): Promise<void> => {
+  const load = async (mySeq?: number): Promise<void> => {
+    const seq = mySeq ?? ++seqRef.current
     const found = await ask<FilesView>(`files?${query}`)
+    if (seq !== seqRef.current) return
     setView(found)
     setTurn({ undone: found.undone })
   }
-  const attempt = async (work: () => Promise<void>): Promise<void> => {
-    setWorking(true)
+  const attempt = async (work: (seq: number) => Promise<void>): Promise<void> => {
+    const seq = ++seqRef.current
+    setWorkingCount(count => count + 1)
     try {
-      await work()
+      await work(seq)
     } catch (cause) {
-      setSaid({ text: cause instanceof Error ? cause.message : String(cause), error: true })
+      if (seq === seqRef.current) setSaid({ text: cause instanceof Error ? cause.message : String(cause), error: true })
     } finally {
-      setWorking(false)
+      setWorkingCount(count => Math.max(0, count - 1))
     }
   }
   const toggle = (): void => {
+    seqRef.current += 1
     setOpen(!open)
     setSaid(null)
     setView(null)
     if (!open) void attempt(load)
   }
-  const run = async (verb: 'undo' | 'redo', chosen: readonly FileView[]): Promise<Outcome> => {
+  const run = async (verb: 'undo' | 'redo', chosen: readonly FileView[], mySeq: number): Promise<Outcome> => {
     const outcome = await ask<Outcome>(verb, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ session, seq, files: chosen.map(({ index }) => index) }),
     })
-    setSaid({ text: describe(verb, outcome, tr), error: outcome.done.length === 0 })
-    await load()
+    const current = mySeq === seqRef.current
+    if (current) setSaid({ text: describe(verb, outcome, tr), error: outcome.done.length === 0 })
+    // The files changed, also if the panel was closed meanwhile.
+    await load(current ? mySeq : undefined)
     return outcome
   }
 
@@ -116,7 +124,7 @@ function Rewind({ session, seq, again, t }: RewindInjected & { seq: number }) {
           {refused !== undefined && <p className={css.note}>{refused}</p>}
           <div className={css.actions}>
             {ready.length > 0 && <Button variant="primary" size="sm" disabled={working || refused !== undefined}
-              onClick={() => { void attempt(async () => { await run(verb, ready) }) }}>
+              onClick={() => { void attempt(async (mySeq) => { await run(verb, ready, mySeq) }) }}>
               {turn.undone
                 ? ready.length === 1 ? tr('redoOne') : tr('redoMany', { count: ready.length })
                 : ready.length === 1 ? tr('undoOne') : tr('undoMany', { count: ready.length })}
@@ -124,9 +132,9 @@ function Rewind({ session, seq, again, t }: RewindInjected & { seq: number }) {
             {view.again !== undefined && <Button variant="outline" size="sm" disabled={working || (!turn.undone && ready.length > 0 && refused !== undefined)}
               onClick={() => {
                 const from = view.again
-                if (from !== undefined) void attempt(async () => {
+                if (from !== undefined) void attempt(async (mySeq) => {
                   // If a file that was offered could not be put back, the user first reads why.
-                  if (!turn.undone && ready.length > 0 && (await run('undo', ready)).failed.length > 0) return
+                  if (!turn.undone && ready.length > 0 && (await run('undo', ready, mySeq)).failed.length > 0) return
                   await again(from)
                 })
               }}>

@@ -1,5 +1,5 @@
 /** The `debug` tool: run a program in a real debugger, inside the same sandbox as the shell tool. */
-import { statSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -56,6 +56,7 @@ interface Running {
   session: Session
   /** The sandbox that the program runs in. */
   sandbox: string
+  inFlight: number
   idle?: ReturnType<typeof setTimeout>
   detach(): void
 }
@@ -107,7 +108,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   function touch(agent: Agent): void {
     const current = running.get(agent)
-    if (!current) return
+    if (!current || current.inFlight > 0) return
     clearTimeout(current.idle)
     current.idle = setTimeout(() => { void end(agent) }, Math.min(config.idleMinutes * 60_000, 2_147_483_647))
   }
@@ -117,29 +118,33 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     return ctx.sandboxPolicy.resolve({ session: agent.session, ...exec.parent === undefined ? {} : { parent: exec.parent.token } })
   }
 
+  const launching = new Set<Agent>()
+
   async function launch(agent: Agent, args: Args, exec: ToolExecution): Promise<Session> {
-    if (running.has(agent)) throw new DebugError('A program is already being debugged. Stop it first', 'DEBUG_FAILED')
+    if (running.has(agent) || launching.has(agent)) throw new DebugError('A program is already being debugged. Stop it first', 'DEBUG_FAILED')
     if ((args.program === undefined) === (args.module === undefined)) throw new ToolArgsError(['launch needs either program or module'])
     const policy = policyFor(agent, exec)
     if (policy.mode === 'read-only') {
       throw new DebugError('Debuggers need to write temporary files, which the read-only permission does not allow. The user can change the permission', 'DEBUG_NOT_ALLOWED')
     }
-    const workdir = await ctx.workingDirectory.ensure(agent, exec.signal)
-    const cwd = resolve(workdir, args.cwd ?? '.')
-    const program = args.module ?? resolve(workdir, args.program as string)
-    const stats = args.module === undefined ? statSync(program, { throwIfNoEntry: false }) : undefined
-    if (args.module === undefined && !stats) throw new DebugError(`${program} does not exist`, 'DEBUG_FAILED')
-    const directory = stats?.isDirectory() ?? false
-    const kind = args.debugger ?? (args.module === undefined ? adapterFor(program, directory) : 'python')
-    if (args.module !== undefined && kind !== 'python') throw new ToolArgsError(['module works only for python'])
-    const command = found[kind]
-    if (!command) throw new DebugError(`There is no debugger for ${kind} programs. The user can install ${adapters[kind].install} and restart bundsh`, 'DEBUG_UNAVAILABLE')
-
-    const session = new Session(adapters[kind])
-    // Registered before it starts, so that it ends with the agent even while it is starting.
-    const detach = agent.ctx.effect(() => () => end(agent), 'debug session')
-    running.set(agent, { session, sandbox: boundary(policy), detach: () => { void detach() } })
+    launching.add(agent)
+    let session: Session | undefined
     try {
+      const workdir = await ctx.workingDirectory.ensure(agent, exec.signal)
+      const cwd = resolve(workdir, args.cwd ?? '.')
+      const program = args.module ?? resolve(workdir, args.program as string)
+      const stats = args.module === undefined ? await stat(program).catch(() => undefined) : undefined
+      if (args.module === undefined && !stats) throw new DebugError(`${program} does not exist`, 'DEBUG_FAILED')
+      const directory = stats?.isDirectory() ?? false
+      const kind = args.debugger ?? (args.module === undefined ? adapterFor(program, directory) : 'python')
+      if (args.module !== undefined && kind !== 'python') throw new ToolArgsError(['module works only for python'])
+      const command = found[kind]
+      if (!command) throw new DebugError(`There is no debugger for ${kind} programs. The user can install ${adapters[kind].install} and restart bundsh`, 'DEBUG_UNAVAILABLE')
+
+      session = new Session(adapters[kind])
+      // Registered before it starts, so that it ends with the agent even while it is starting.
+      const detach = agent.ctx.effect(() => () => end(agent), 'debug session')
+      running.set(agent, { session, sandbox: boundary(policy), inFlight: 0, detach: () => { void detach() } })
       const pythonBin = kind === 'python' ? await python(ctx, cwd, workdir, PATH) : undefined
       if (running.get(agent)?.session !== session) throw new DebugError('Debug session was closed before launch', 'DEBUG_FAILED')
       await session.launch({
@@ -151,11 +156,16 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         }, exec.signal)).argv,
         spawn: spec => ctx.subprocess.spawn(spec),
       })
+      return session
     } catch (error) {
-      await end(agent)
+      if (session !== undefined) {
+        if (running.get(agent)?.session === session) await end(agent)
+        else await session.close().catch(() => {})
+      }
       throw error
+    } finally {
+      launching.delete(agent)
     }
-    return session
   }
 
   /** What the model needs after the program ran: why it stopped, where, with which values, and what it printed. */
@@ -215,14 +225,23 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const { agent, signal } = exec
       if (!agent) throw new DebugError('debug works only in an agent session', 'DEBUG_UNAVAILABLE')
       const wait = Math.min(120, Math.max(1, args.wait_seconds ?? 20)) * 1000
+      let active: Running | undefined
       try {
         if (args.action === 'launch') {
           const session = await launch(agent, args, exec)
+          active = running.get(agent)
+          if (active) {
+            active.inFlight += 1
+            clearTimeout(active.idle)
+            active.idle = undefined
+          }
           await session.settle(wait, signal)
           return { text: await report(agent, session, signal) }
         }
         const current = running.get(agent)
         if (!current) throw new DebugError('No program is being debugged. Use launch first', 'DEBUG_NO_SESSION')
+        active = current
+        active.inFlight += 1
         clearTimeout(current.idle)
         current.idle = undefined
         const { session } = current
@@ -266,6 +285,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
             return { text: await report(agent, session, signal) }
         }
       } finally {
+        if (active) active.inFlight = Math.max(0, active.inFlight - 1)
         touch(agent)
       }
     },
@@ -317,7 +337,9 @@ async function runs(ctx: Context, argv: string[], PATH: string): Promise<boolean
 
 /** The Python for a program: that of its virtual environment, or else the user's. */
 async function python(ctx: Context, cwd: string, workdir: string, PATH: string): Promise<string | undefined> {
-  const own = [cwd, workdir].flatMap(directory => ['.venv', 'venv'].map(name => join(directory, name, 'bin', 'python')))
-    .find(path => statSync(path, { throwIfNoEntry: false })?.isFile())
-  return own ?? (await find(ctx, [{ command: 'python3' }, { command: 'python' }], PATH))?.command
+  const candidates = [cwd, workdir].flatMap(directory => ['.venv', 'venv'].map(name => join(directory, name, 'bin', 'python')))
+  for (const path of candidates) {
+    if ((await stat(path).catch(() => undefined))?.isFile()) return path
+  }
+  return (await find(ctx, [{ command: 'python3' }, { command: 'python' }], PATH))?.command
 }

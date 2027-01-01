@@ -70,32 +70,48 @@ function useLoad<T>(session: string, route: string, active: boolean, tick: numbe
 function useTick(session: string, visible: boolean, refresh: number): { tick: number; state: string | null; network: number | null } {
   const [state, setState] = useState<State | undefined>(undefined)
   const [tick, setTick] = useState(0)
+  const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.visibilityState === 'hidden')
   useEffect(() => {
-    if (!visible) return
+    if (typeof document === 'undefined') return
+    const onVisibility = (): void => { setPageHidden(document.visibilityState === 'hidden') }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { document.removeEventListener('visibilitychange', onVisibility) }
+  }, [])
+  const active = visible && !pageHidden
+  useEffect(() => {
+    if (!active) return
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let running = false
     let seen: number | undefined
+    let errors = 0
+    const stop = new AbortController()
     const look = async (): Promise<void> => {
       try {
-        const now = await get<State>('state', session)
+        const now = await get<State>('state', session, {}, stop.signal)
         if (stopped) return
+        errors = 0
         running = now.state === 'running'
         setState(now)
         if (seen !== undefined && now.seq !== seen) setTick((n) => n + 1)
         seen = now.seq
-      } catch {
-        // The next look tries again.
+      } catch (error) {
+        if (stopped || stop.signal.aborted) return
+        if (error instanceof Error && /\b404\b/u.test(error.message)) return
+        errors += 1
       }
       if (stopped) return
-      timer = setTimeout(() => { void look() }, running ? RUNNING_MS : QUIET_MS)
+      const base = running ? RUNNING_MS : QUIET_MS
+      const delay = errors > 0 ? Math.min(base * 2 ** errors, 60_000) : base
+      timer = setTimeout(() => { void look() }, delay)
     }
     void look()
     return () => {
       stopped = true
+      stop.abort()
       clearTimeout(timer)
     }
-  }, [session, visible, refresh])
+  }, [session, active, refresh])
   return { tick: tick + refresh, state: state?.state ?? null, network: state?.network ?? null }
 }
 
@@ -141,18 +157,24 @@ function useEntries(session: string, active: boolean, tick: number): Entries {
   }, [session, active, tick])
   // `busy` is not enough: loading what the session added since clears it while this still waits.
   const loadingEarlier = useRef(false)
+  const earlierAbort = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => { earlierAbort.current?.abort() }, [session])
   const earlier = useCallback(async (): Promise<void> => {
     const { oldest } = edges.current
     if (oldest === undefined || loadingEarlier.current) return
     loadingEarlier.current = true
+    const controller = new AbortController()
+    earlierAbort.current = controller
     setState((before) => ({ ...before, busy: true }))
     try {
-      const page = await get<Page>('entries', session, { before: String(oldest) })
+      const page = await get<Page>('entries', session, { before: String(oldest) }, controller.signal)
+      if (controller.signal.aborted) return
       edges.current.oldest = page.entries[0]?.seq ?? oldest
       setState((before) => ({ ...before, entries: [...page.entries, ...before.entries], more: page.more, busy: false, error: undefined }))
     } catch (error) {
-      setState((before) => ({ ...before, error: message(error), busy: false }))
+      if (!controller.signal.aborted) setState((before) => ({ ...before, error: message(error), busy: false }))
     } finally {
+      if (earlierAbort.current === controller) earlierAbort.current = undefined
       loadingEarlier.current = false
     }
   }, [session])

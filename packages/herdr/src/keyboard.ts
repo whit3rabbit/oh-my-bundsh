@@ -21,6 +21,8 @@ export interface KeyboardEvents {
   interrupt(): void
 }
 
+const MAX_BUFFER = 1024 * 1024
+
 export class Keyboard {
   private draft = ''
   private unread = ''
@@ -35,6 +37,7 @@ export class Keyboard {
       this.unread = ''
     }
     this.unread += chunk
+    if (this.unread.length > MAX_BUFFER) this.unread = this.unread.slice(-MAX_BUFFER)
     while (this.pasting ? this.paste() : this.key()) { /* until nothing complete is left */ }
   }
 
@@ -61,8 +64,11 @@ export class Keyboard {
   }
 
   private type(text: string): void {
-    this.draft += text
-    this.on.echo(printable(text))
+    const room = MAX_BUFFER - this.draft.length
+    if (room <= 0) return
+    const kept = text.length > room ? text.slice(0, room) : text
+    this.draft += kept
+    this.on.echo(printable(kept))
   }
 
   private erase(): void {

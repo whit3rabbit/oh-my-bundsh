@@ -4,7 +4,7 @@
  * zero-network local CLI host discovery, and on-demand per-host status checks.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { RefusedError } from './git-config.ts'
 import { said, type Programs } from './run.ts'
@@ -182,9 +182,20 @@ export class GitAuthManager implements GitAuthService {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
+  #prefsCache: { mtimeMs: number; size: number; value: AuthPrefs } | undefined
+
   #load(): AuthPrefs {
     const file = prefsFile(this.stateDir)
-    if (!existsSync(file)) return DEFAULT_PREFS
+    let info
+    try {
+      info = statSync(file)
+    } catch {
+      this.#prefsCache = undefined
+      return DEFAULT_PREFS
+    }
+    if (this.#prefsCache !== undefined && this.#prefsCache.mtimeMs === info.mtimeMs && this.#prefsCache.size === info.size) {
+      return this.#prefsCache.value
+    }
     try {
       const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<AuthPrefs>
       const allow = raw.allowEnv
@@ -194,7 +205,7 @@ export class GitAuthManager implements GitAuthService {
           && (entry.kind === 'github' || entry.kind === 'gitlab' || entry.kind === 'gitea')
           && typeof entry.host === 'string' && hostOf(entry.host, true) === entry.host)
         : []
-      return {
+      const value: AuthPrefs = {
         version: 1,
         allowEnv: {
           github: allow?.github === true,
@@ -203,13 +214,23 @@ export class GitAuthManager implements GitAuthService {
         },
         savedHosts,
       }
+      this.#prefsCache = { mtimeMs: info.mtimeMs, size: info.size, value }
+      return value
     } catch {
+      this.#prefsCache = undefined
       return DEFAULT_PREFS
     }
   }
 
   #save(prefs: AuthPrefs): void {
-    atomicWrite(prefsFile(this.stateDir), `${JSON.stringify(prefs, undefined, 2)}\n`)
+    const file = prefsFile(this.stateDir)
+    atomicWrite(file, `${JSON.stringify(prefs, undefined, 2)}\n`)
+    try {
+      const info = statSync(file)
+      this.#prefsCache = { mtimeMs: info.mtimeMs, size: info.size, value: prefs }
+    } catch {
+      this.#prefsCache = undefined
+    }
   }
 
   /** Non-secret list of env vars detected in bundsh's own launch env. Never exposes values. */

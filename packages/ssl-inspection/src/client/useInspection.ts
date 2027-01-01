@@ -12,10 +12,11 @@ async function read<T>(response: Response): Promise<T> {
 }
 
 /** Runs at once, then again some time after it ended, and stops while the page is hidden. */
-function useRepeated(run: (signal: AbortSignal) => Promise<void>, ms: number): void {
+function useRepeated(run: (signal: AbortSignal) => Promise<boolean>, ms: number): void {
   useEffect(() => {
     let stop: AbortController | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    let errors = 0
     const end = (): void => {
       clearTimeout(timer)
       stop?.abort()
@@ -26,7 +27,16 @@ function useRepeated(run: (signal: AbortSignal) => Promise<void>, ms: number): v
       if (document.visibilityState === 'hidden') return
       const own = stop = new AbortController()
       const again = (): void => {
-        void run(own.signal).finally(() => { if (!own.signal.aborted) timer = setTimeout(again, ms) })
+        void run(own.signal).then((ok) => {
+          errors = ok ? 0 : Math.min(errors + 1, 5)
+        }, () => {
+          errors = Math.min(errors + 1, 5)
+        }).finally(() => {
+          if (!own.signal.aborted) {
+            const delay = errors > 0 ? Math.min(ms * 2 ** errors, 30_000) : ms
+            timer = setTimeout(again, delay)
+          }
+        })
       }
       again()
     }
@@ -53,7 +63,11 @@ export function useBrief(): Brief {
     try {
       const next = await read<Brief>(await fetch(`${STATE_ROUTE}?brief=1`, { credentials: 'same-origin', signal }))
       setBrief(before => before.running === next.running && before.waiting === next.waiting ? before : next)
-    } catch { /* The page shows errors. The icon stays as it was. */ }
+      return true
+    } catch {
+      /* The page shows errors. The icon stays as it was. */
+      return false
+    }
   }, []), 3_000)
   return brief
 }
@@ -72,7 +86,8 @@ export function useInspection(): Inspection {
   const [state, setState] = useState<State | undefined>(undefined)
   const [lost, setLost] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
-  const [busy, setBusy] = useState(false)
+  const [busyCount, setBusyCount] = useState(0)
+  const busy = busyCount > 0
   const latest = useRef<State | undefined>(undefined)
   /** An answer that was on its way during a change is older than the change. */
   const sent = useRef(0)
@@ -89,13 +104,15 @@ export function useInspection(): Inspection {
         if (sent.current === before) take(next)
       }
       setLost(undefined)
+      return true
     } catch (reason) {
       if (!signal.aborted) setLost(wordsOf(reason))
+      return false
     }
   }, []), 1_000)
   const send = useCallback(async (route: string, body: object): Promise<State | undefined> => {
     sent.current++
-    setBusy(true)
+    setBusyCount(count => count + 1)
     setError(undefined)
     try {
       const next = await read<State>(await fetch(route, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))
@@ -106,7 +123,7 @@ export function useInspection(): Inspection {
       return undefined
     } finally {
       sent.current++
-      setBusy(false)
+      setBusyCount(count => Math.max(0, count - 1))
     }
   }, [])
   return { state, lost, busy, send, error }

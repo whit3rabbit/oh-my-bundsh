@@ -53,8 +53,13 @@ function pointsTo(path: string, target: string): boolean {
 export function save(file: string, text: string): void {
   // An interrupted write would leave a file that stops the engine from starting.
   const partial = `${file}.${process.pid}.partial`
-  writeFileSync(partial, text)
-  renameSync(partial, file)
+  try {
+    writeFileSync(partial, text)
+    renameSync(partial, file)
+  } catch (error) {
+    rmSync(partial, { force: true })
+    throw error
+  }
 }
 
 function readManifest(home: string): Manifest {
@@ -176,20 +181,30 @@ export function presetSetting(home: string, row: string, setting: string): void 
 
 /** Give a profile each of our defaults for the engine's own features once. After that they are the user's to change. */
 function presetEngine(home: string): void {
-  const { bundsh, dsh } = readManifest(home)
+  const manifest = readManifest(home)
+  const { bundsh, dsh } = manifest
   // A profile without our bundle is one the user composed.
   if (!dsh?.profile?.bundles?.includes(BUNDLE)) return
+  let next = manifest
+  let changed = false
   if (!bundsh?.browser) {
     // By default the engine's browser opens only this computer's sites. Ours asks about each other one.
     presetSetting(home, BROWSER_ROW, 'localOnly: false')
-    setBrowser(home, true)
+    const others = (next.dsh?.profile?.bundles ?? []).filter(name => name !== BROWSER)
+    next = {
+      ...next,
+      dsh: { ...next.dsh, profile: { ...next.dsh?.profile, bundles: [...others, BROWSER] } },
+      bundsh: { ...next.bundsh, browser: true },
+    }
+    changed = true
   }
   if (!bundsh?.computerUse) {
     // It adds about 6,000 tokens to every request, too many for a local model with a small context window.
     presetSetting(home, 'ui-cua', 'enabled: false')
-    const manifest = readManifest(home)
-    saveManifest(home, { ...manifest, bundsh: { ...manifest.bundsh, computerUse: true } })
+    next = { ...next, bundsh: { ...next.bundsh, computerUse: true } }
+    changed = true
   }
+  if (changed) saveManifest(home, next)
 }
 
 /**

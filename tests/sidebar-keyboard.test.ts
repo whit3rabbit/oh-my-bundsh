@@ -63,6 +63,7 @@ beforeAll(async () => {
         export { Workbench } from './shell/workbench.tsx'
         export * as layout from './shell/state.ts'
         export { useSelectionPopup } from './sidechat/selection-popup.ts'
+        export { useDirectoryWatch } from './explorer/use-dir-watch.ts'
       ` }))
       build.onLoad({ filter: /\.css$/ }, () => ({ loader: 'js', contents: 'export default new Proxy({}, { get: (_, name) => String(name) })' }))
     } }],
@@ -298,6 +299,65 @@ describe('the file tree', () => {
     await until(() => !row('/w/dir/a.txt'))
     expect(all('[role=tree] [tabindex="0"]').map(element => element.dataset.dshTreePath)).toEqual(['/w/dir'])
   })
+})
+
+test('the file tree shows the new folder when the session moves to another one', async () => {
+  const service = { subscribe: () => () => {}, getFileActions: () => [], fileIcon: () => null, folderIcon: () => null }
+  const show = (sessionId: string, cwd: string | undefined): void => {
+    root.render(React.createElement(client.FileTree, {
+      sessionId, cwd, expanded: [], revealed: [], refreshTick: 0, busy: false, service,
+      onToggle: () => {}, onOpenFile: () => {}, onReferenceFile: () => {}, onUploadRequest: () => {},
+    }))
+  }
+  const paths = (): string[] => all('[role=treeitem]').map(element => element.dataset.dshTreePath)
+  // The folder can come late, change, and stay the same for another session.
+  show('s', undefined)
+  await Bun.sleep(20)
+  show('s', '/w')
+  await until(() => paths().includes('/w/one.txt'))
+  show('s', '/w/dir')
+  await until(() => paths().includes('/w/dir/a.txt'))
+  expect(paths()).not.toContain('/w/one.txt')
+  files.push('/w/dir/c.txt')
+  show('other', '/w/dir')
+  await until(() => paths().includes('/w/dir/c.txt'))
+})
+
+test('a folder that the host could not watch is asked for again once another one is collapsed', async () => {
+  const sent: string[] = []
+  let socket: any
+  class FakeSocket {
+    static readonly OPEN = 1
+    readyState = 0
+    constructor() { socket = this }
+    send(text: string): void { const { op, path } = JSON.parse(text); sent.push(`${op} ${path}`) }
+    close(): void {}
+  }
+  const before = globalThis.WebSocket
+  globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket
+  try {
+    const onStale = (): void => {}
+    const Watch = ({ dirs }: { dirs: string[] }): null => { client.useDirectoryWatch({ sessionId: 's', root: '/w', dirs, onStale }); return null }
+    const show = async (dirs: string[]): Promise<void> => { root.render(React.createElement(Watch, { dirs })); await Bun.sleep(20) }
+    const say = (frame: object): void => { socket.onmessage({ data: JSON.stringify(frame) }) }
+    await show(['/w/a', '/w/b'])
+    socket.readyState = 1
+    socket.onopen()
+    expect(sent.splice(0)).toEqual(['watch /w', 'watch /w/a', 'watch /w/b'])
+    say({ dir: '/w', ok: true })
+    say({ dir: '/w/a', ok: true })
+    say({ dir: '/w/b', ok: false })
+    await show(['/w/b'])
+    expect(sent.splice(0).sort()).toEqual(['unwatch /w/a', 'unwatch /w/a', 'watch /w/b'])
+    // The answer comes only after the folder was collapsed, and then it is opened again.
+    await show([])
+    say({ dir: '/w/b', ok: true })
+    sent.length = 0
+    await show(['/w/b'])
+    expect(sent).toEqual(['watch /w/b'])
+  } finally {
+    globalThis.WebSocket = before
+  }
 })
 
 describe('a diff', () => {

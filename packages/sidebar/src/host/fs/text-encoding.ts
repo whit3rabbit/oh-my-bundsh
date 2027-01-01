@@ -636,7 +636,23 @@ export function restoreEol(text: string, eol: TextEol): string {
  *
  * @throws {SidebarError} when a save could not give back what the file holds.
  */
-export async function fileFormatOf(path: string): Promise<FileFormat> {
+/**
+ * Detect a fixed-width (UTF-16/UTF-32) encoding by inspecting only the BOM or
+ * the leading sample used by {@link bomlessUtf16}, without decoding the buffer.
+ */
+export function detectWideEncoding(bytes: Buffer): TextEncoding | undefined {
+  if (startsWith(bytes, UTF32LE_BOM))
+    return 'utf32le-bom'
+  if (startsWith(bytes, UTF32BE_BOM))
+    return 'utf32be-bom'
+  if (startsWith(bytes, UTF16LE_BOM))
+    return 'utf16le-bom'
+  if (startsWith(bytes, UTF16BE_BOM))
+    return 'utf16be-bom'
+  return bomlessUtf16(bytes)
+}
+
+export async function fileFormatOf(path: string, maxBytes?: number): Promise<FileFormat> {
   let handle
   try {
     handle = await open(path, 'r')
@@ -652,6 +668,11 @@ export async function fileFormatOf(path: string): Promise<FileFormat> {
     throw error
   }
   try {
+    if (maxBytes !== undefined) {
+      const info = await handle.stat()
+      if (info.size > maxBytes)
+        throw new SidebarError('fs-error', `"${path}" is too large to save safely (${info.size} bytes)`, 400)
+    }
     const bytes = await handle.readFile()
     const decoded = decodeTextBytes(bytes)
     if (decoded === null || !decodesWithoutLoss(bytes, decoded))

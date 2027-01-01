@@ -272,14 +272,26 @@ window.__ModuleLoader__.load({
       /** The tab's title has no slot, so replace the engine's name each time the engine writes it. Session titles stay. */
       function nameTab() {
         const engineText = ctx.locale.bind('common')
+        let observedTitle
         const rename = () => {
           // Our name may end like the engine's, and each change calls this again.
           if (document.title.endsWith(PRODUCT)) return
           const theirs = engineText('brand.localBuild')
           if (document.title.endsWith(theirs)) document.title = document.title.slice(0, -theirs.length) + PRODUCT
         }
-        const observer = new MutationObserver(rename)
-        observer.observe(document.head, { childList: true, subtree: true, characterData: true })
+        const attach = () => {
+          const title = document.head.querySelector('title')
+          if (title === observedTitle) return
+          observer.disconnect()
+          observedTitle = title
+          if (title) observer.observe(title, { childList: true, subtree: true, characterData: true })
+          else observer.observe(document.head, { childList: true })
+        }
+        const observer = new MutationObserver(() => {
+          if (!observedTitle) attach()
+          rename()
+        })
+        attach()
         rename()
         return () => { observer.disconnect() }
       }

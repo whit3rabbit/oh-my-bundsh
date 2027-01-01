@@ -54,10 +54,23 @@ interface Slot {
   timer: number | undefined
   /** Bumped per request so a late answer from an older one is dropped. */
   generation: number
+  inFlight: boolean
   listeners: Set<() => void>
 }
 
+const SLOTS_MAX = 64
 const slots = new Map<string, Slot>()
+
+function pruneIdleSlots(): void {
+  if (slots.size <= SLOTS_MAX)
+    return
+  for (const [id, slot] of slots) {
+    if (slots.size <= SLOTS_MAX)
+      break
+    if (slot.visible === 0 && slot.listeners.size === 0 && !slot.inFlight)
+      slots.delete(id)
+  }
+}
 
 /** Whether the store's one-shot window/document listeners are attached. */
 let listening = false
@@ -74,9 +87,11 @@ function slotOf(sessionId: string): Slot {
     visible: 0,
     timer: undefined,
     generation: 0,
+    inFlight: false,
     listeners: new Set(),
   }
   slots.set(sessionId, slot)
+  pruneIdleSlots()
   attachListeners()
   return slot
 }
@@ -93,6 +108,9 @@ function notify(slot: Slot): void {
 function fetchSlot(slot: Slot): void {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
     return
+  if (slot.inFlight)
+    return
+  slot.inFlight = true
   const generation = ++slot.generation
   api.sessionCwd({ sessionId: slot.sessionId })
     .then((result) => {
@@ -104,10 +122,17 @@ function fetchSlot(slot: Slot): void {
       notify(slot)
     })
     .catch(() => { /* the explorer/git rows surface their own errors */ })
+    .finally(() => {
+      if (generation === slot.generation)
+        slot.inFlight = false
+      pruneIdleSlots()
+    })
 }
 
 function startTimer(slot: Slot): void {
   if (slot.timer !== undefined)
+    return
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
     return
   slot.timer = window.setInterval(() => { fetchSlot(slot) }, SESSION_ROOT_POLL_MS)
 }

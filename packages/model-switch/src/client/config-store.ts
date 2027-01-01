@@ -228,6 +228,7 @@ export class ConfigStore {
       await this.refresh()
       throw new Error(errorMessage(result.error))
     }
+    this.readGeneration += 1
     this.revision = result.value.revision
     this.publish({
       ...this.snap,
@@ -255,6 +256,7 @@ export class ConfigStore {
       await this.refresh()
       throw new Error(errorMessage(result.error))
     }
+    this.readGeneration += 1
     this.mainDefaultRevision = result.value.revision
     this.publish({
       ...this.snap,
@@ -285,6 +287,7 @@ export class ConfigStore {
       await this.refresh()
       throw new Error(errorMessage(result.error))
     }
+    this.readGeneration += 1
     this.auxiliaryRevision = result.value.revision
     this.publish({
       ...this.snap,

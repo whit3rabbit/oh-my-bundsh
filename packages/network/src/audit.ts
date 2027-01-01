@@ -22,6 +22,10 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
   /** One after another, so that clearing the log cannot meet a write. */
   private work: Promise<unknown> = Promise.resolve()
   private pruned = ''
+  private currentFile: string | undefined
+  private currentDay = ''
+  private currentBytes = 0
+  private generation = 0
 
   constructor(
     private readonly directory: string,
@@ -42,6 +46,7 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
     this.timer = undefined
     return this.queue(async () => {
       if (this.waiting.length === 0) return
+      const myGen = this.generation
       const lines = this.waiting
       this.waiting = []
       this.size = 0
@@ -49,11 +54,13 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
         await this.write(lines.join(''))
         this.report(undefined)
       } catch (error) {
-        // Tried again with the next one.
-        const merged = [...lines, ...this.waiting]
-        this.waiting = merged
-        this.size = merged.reduce((sum, { length }) => sum + length, 0)
-        while (this.size > MAX_WAITING) this.size -= this.waiting.shift()!.length
+        if (this.generation === myGen) {
+          // Tried again with the next one.
+          const merged = [...lines, ...this.waiting]
+          this.waiting = merged
+          this.size = merged.reduce((sum, { length }) => sum + length, 0)
+          while (this.size > MAX_WAITING) this.size -= this.waiting.shift()!.length
+        }
         this.report((error as NodeJS.ErrnoException).code ?? String(error))
       }
     })
@@ -105,9 +112,16 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
   }
 
   clear(): Promise<void> {
-    this.waiting = []
-    this.size = 0
+    clearTimeout(this.timer)
+    this.timer = undefined
+    this.generation += 1
     return this.queue(async () => {
+      this.waiting = []
+      this.size = 0
+      this.pruned = ''
+      this.currentFile = undefined
+      this.currentDay = ''
+      this.currentBytes = 0
       for (const name of await this.files()) await rm(join(this.directory, name), { force: true })
     })
   }
@@ -128,15 +142,39 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
   }
 
   private async write(text: string): Promise<void> {
-    await mkdir(this.directory, { recursive: true, mode: 0o700 })
     const today = new Date().toISOString().slice(0, 10)
-    const last = (await this.files()).at(-1)
-    const [, day, part] = FILE.exec(last ?? '') ?? []
-    let name = `${today}.001.jsonl`
-    // A clock that was set back must not start a file that sorts before the last one.
-    if (last && day! >= today) name = (await stat(join(this.directory, last))).size < this.limits.fileBytes ? last : `${day}.${String(Number(part) + 1).padStart(3, '0')}.jsonl`
-    // It holds where someone's work connects to, so other users of this computer cannot read it.
-    await appendFile(join(this.directory, name), text, { mode: 0o600 })
+    const byteLength = Buffer.byteLength(text, 'utf8')
+    let name = this.currentFile
+    if (!name || this.currentDay < today || this.currentBytes >= this.limits.fileBytes) {
+      await mkdir(this.directory, { recursive: true, mode: 0o700 })
+      const last = (await this.files()).at(-1)
+      const [, day, part] = FILE.exec(last ?? '') ?? []
+      if (last && day! >= today) {
+        const lastSize = (await stat(join(this.directory, last))).size
+        if (lastSize < this.limits.fileBytes) {
+          name = last
+          this.currentDay = day!
+          this.currentBytes = lastSize
+        } else {
+          name = `${day}.${String(Number(part) + 1).padStart(3, '0')}.jsonl`
+          this.currentDay = day!
+          this.currentBytes = 0
+        }
+      } else {
+        name = `${today}.001.jsonl`
+        this.currentDay = today
+        this.currentBytes = 0
+      }
+      this.currentFile = name
+    }
+    try {
+      // It holds where someone's work connects to, so other users of this computer cannot read it.
+      await appendFile(join(this.directory, name), text, { mode: 0o600 })
+      this.currentBytes += byteLength
+    } catch (error) {
+      this.currentFile = undefined
+      throw error
+    }
     if (this.pruned !== name) await this.prune()
     this.pruned = name
   }

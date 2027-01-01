@@ -80,8 +80,18 @@ export function MdToc({ scopeSelector }: { readonly scopeSelector?: string } = {
       signatureRef.current = signature
       setEntries(found)
     }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const schedule = (): void => {
+      if (document.visibilityState === 'hidden' || timer !== undefined)
+        return
+      timer = setTimeout(() => {
+        timer = undefined
+        if (document.visibilityState !== 'hidden')
+          scan()
+      }, 80)
+    }
     scan()
-    const observer = new MutationObserver(() => { scan() })
+    const observer = new MutationObserver(schedule)
     observer.observe(container, {
       childList: true,
       subtree: true,
@@ -89,7 +99,17 @@ export function MdToc({ scopeSelector }: { readonly scopeSelector?: string } = {
       attributes: true,
       attributeFilter: ['hidden'],
     })
-    return () => { observer.disconnect() }
+    const onVisibility = (): void => {
+      if (document.visibilityState !== 'hidden')
+        schedule()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      if (timer !== undefined)
+        clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      observer.disconnect()
+    }
   }, [scopeSelector])
 
   // Esc closes the popover (the panel is a sibling of the button, so focus

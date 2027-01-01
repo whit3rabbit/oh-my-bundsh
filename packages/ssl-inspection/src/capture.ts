@@ -2,8 +2,14 @@
  * Keeps what is inside the latest requests, in memory, for a user who wants to look. Bun hands it over before it is
  * encrypted. Nothing leaves this file unmasked.
  */
-import { brotliDecompressSync, constants, inflateSync, unzipSync, zstdDecompressSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { brotliDecompress, brotliDecompressSync, constants, inflate, inflateSync, unzip, unzipSync, zstdDecompress, zstdDecompressSync } from 'node:zlib'
 import type { Body, Detail } from './shared.ts'
+
+const unzipAsync = promisify(unzip)
+const inflateAsync = promisify(inflate)
+const brotliDecompressAsync = promisify(brotliDecompress)
+const zstdDecompressAsync = promisify(zstdDecompress)
 
 type Headers = [string, string][]
 interface Content { chunks: Buffer[]; kept: number; bytes: number }
@@ -253,19 +259,40 @@ function unpack(bytes: Buffer, encoding: string): Buffer {
   throw new Error('unknown encoding')
 }
 
+async function unpackAsync(bytes: Buffer, encoding: string): Promise<Buffer> {
+  const options = { maxOutputLength: MAX_UNPACKED, finishFlush: constants.Z_SYNC_FLUSH }
+  if (encoding === '' || encoding === 'identity') return bytes
+  if (encoding === 'gzip' || encoding === 'x-gzip') return await unzipAsync(bytes, options) as Buffer
+  if (encoding === 'deflate') return await inflateAsync(bytes, options) as Buffer
+  if (encoding === 'br') return await brotliDecompressAsync(bytes, { ...options, finishFlush: constants.BROTLI_OPERATION_FLUSH }) as Buffer
+  if (encoding === 'zstd') return await zstdDecompressAsync(bytes, { ...options, finishFlush: constants.ZSTD_e_flush }) as Buffer
+  throw new Error('unknown encoding')
+}
+
+function finalizeBody(plain: Buffer, kept: number, bytes: number, secrets: Set<string>): Body {
+  if (plain.includes(0)) return { bytes }
+  const whole = kept === bytes
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(plain, { stream: !whole })
+  const end = whole ? text.length : cutKey(text, secrets)
+  const masked = mask(text.slice(0, end), secrets) + (end < text.length ? MASK : '')
+  return { text: masked.slice(0, MAX_TEXT), bytes, ...(!whole || masked.length > MAX_TEXT) && { cut: true } }
+}
+
 function bodyOf(content: Content, headers: Headers, secrets: Set<string>): Body {
   const { chunks, kept, bytes } = content
   const encoding = headers.find(([name]) => name.toLowerCase() === 'content-encoding')?.[1].trim().toLowerCase() ?? ''
   try {
-    const plain = unpack(Buffer.concat(chunks), encoding)
-    if (plain.includes(0)) return { bytes }
-    const whole = kept === bytes
-    // The cut can go through a letter.
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(plain, { stream: !whole })
-    // Masked first, so that a cut cannot leave the start of a key.
-    const end = whole ? text.length : cutKey(text, secrets)
-    const masked = mask(text.slice(0, end), secrets) + (end < text.length ? MASK : '')
-    return { text: masked.slice(0, MAX_TEXT), bytes, ...(!whole || masked.length > MAX_TEXT) && { cut: true } }
+    return finalizeBody(unpack(Buffer.concat(chunks), encoding), kept, bytes, secrets)
+  } catch {
+    return { bytes }
+  }
+}
+
+async function bodyOfAsync(content: Content, headers: Headers, secrets: Set<string>): Promise<Body> {
+  const { chunks, kept, bytes } = content
+  const encoding = headers.find(([name]) => name.toLowerCase() === 'content-encoding')?.[1].trim().toLowerCase() ?? ''
+  try {
+    return finalizeBody(await unpackAsync(Buffer.concat(chunks), encoding), kept, bytes, secrets)
   } catch {
     return { bytes }
   }
@@ -318,6 +345,23 @@ export class Captures {
     return {
       method, url: mask(url, secrets), requestHeaders: clean(request), ...response && { responseHeaders: clean(response) },
       ...sent && { sent: bodyOf(sent, request, secrets) }, ...received && { received: bodyOf(received, response ?? [], secrets) },
+    }
+  }
+
+  /** Async variant using non-blocking zlib decompression for HTTP handlers and background logging. */
+  async detailAsync(id: number, at: number): Promise<Detail | undefined> {
+    const capture = this.captures.get(id)
+    if (!capture || capture.at !== at) return undefined
+    const secrets = secretsOf(capture)
+    const clean = (headers: Headers): Headers => headers.map(([name, value]) => [name, SECRET_NAME.test(name) ? MASK : mask(value, secrets)])
+    const { method, url, request, response, sent, received } = capture
+    const [sentBody, receivedBody] = await Promise.all([
+      sent ? bodyOfAsync(sent, request, secrets) : Promise.resolve(undefined),
+      received ? bodyOfAsync(received, response ?? [], secrets) : Promise.resolve(undefined),
+    ])
+    return {
+      method, url: mask(url, secrets), requestHeaders: clean(request), ...response && { responseHeaders: clean(response) },
+      ...sentBody && { sent: sentBody }, ...receivedBody && { received: receivedBody },
     }
   }
 

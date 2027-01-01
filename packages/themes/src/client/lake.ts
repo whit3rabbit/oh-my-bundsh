@@ -9,7 +9,9 @@ const HEIGHT = 180
 const clamp = (x: number): number => Math.max(0, Math.min(1, x))
 
 /** A periodic strip of value noise. Sample it at two speeds so the fog curls as it drifts. */
+let cachedFog: ((x: number, y: number) => number) | undefined
 function fogBank(): (x: number, y: number) => number {
+  if (cachedFog) return cachedFog
   const strip = new Float32Array(512 * 80)
   let seed = 97
   const smooth = (n: number) => n * n * (3 - 2 * n)
@@ -32,11 +34,12 @@ function fogBank(): (x: number, y: number) => number {
       }
     }
   }
-  return (x, y) => {
+  cachedFog = (x, y) => {
     const left = Math.floor(x)
     const u = x - left
     return strip[y * 512 + (left & 511)]! * (1 - u) + strip[y * 512 + ((left + 1) & 511)]! * u
   }
+  return cachedFog
 }
 
 /** Follow the underside of the bridge and the rocky bank at the right. */

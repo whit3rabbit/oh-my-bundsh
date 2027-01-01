@@ -2505,47 +2505,72 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/use-polling.ts
-		function usePolling(enabled, task, { intervalMs, mode = "fixed-interval", immediate = false }) {
+		function usePolling(enabled, task, { intervalMs, mode = "fixed-interval", immediate = false, pauseWhenHidden = true }) {
 			(0, react.useEffect)(() => {
 				if (!enabled) return;
-				const controller = new AbortController();
-				if (mode === "self-scheduling") {
-					let disposed = false;
-					let timer;
-					const tick = async () => {
-						if (disposed) return;
-						try {
-							await task(controller.signal);
-						} catch {}
-						if (!disposed) timer = window.setTimeout(() => {
+				let stopped = false;
+				let controller;
+				let timer;
+				let generation = 0;
+				const stopLoop = () => {
+					generation += 1;
+					if (timer !== void 0) {
+						if (mode === "self-scheduling") window.clearTimeout(timer);
+						else window.clearInterval(timer);
+						timer = void 0;
+					}
+					controller?.abort();
+					controller = void 0;
+				};
+				const startLoop = (runNow) => {
+					stopLoop();
+					if (stopped) return;
+					if (pauseWhenHidden && typeof document !== "undefined" && document.visibilityState === "hidden") return;
+					const myGen = generation;
+					const activeController = new AbortController();
+					controller = activeController;
+					if (mode === "self-scheduling") {
+						const tick = async () => {
+							if (stopped || myGen !== generation) return;
+							try {
+								await task(activeController.signal);
+							} catch {}
+							if (!stopped && myGen === generation) timer = window.setTimeout(() => {
+								tick();
+							}, intervalMs);
+						};
+						if (runNow) tick();
+						else timer = window.setTimeout(() => {
 							tick();
 						}, intervalMs);
+						return;
+					}
+					const run = () => {
+						if (stopped || myGen !== generation) return;
+						task(activeController.signal).catch(() => {});
 					};
-					if (immediate) tick();
-					else timer = window.setTimeout(() => {
-						tick();
-					}, intervalMs);
-					return () => {
-						disposed = true;
-						if (timer !== void 0) window.clearTimeout(timer);
-						controller.abort();
-					};
-				}
-				const run = () => {
-					task(controller.signal).catch(() => {});
+					if (runNow) run();
+					timer = window.setInterval(run, intervalMs);
 				};
-				if (immediate) run();
-				const timer = window.setInterval(run, intervalMs);
+				startLoop(immediate);
+				const onVisibility = () => {
+					if (!pauseWhenHidden) return;
+					if (document.visibilityState === "hidden") stopLoop();
+					else startLoop(true);
+				};
+				if (pauseWhenHidden && typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
 				return () => {
-					window.clearInterval(timer);
-					controller.abort();
+					stopped = true;
+					if (pauseWhenHidden && typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+					stopLoop();
 				};
 			}, [
 				enabled,
 				task,
 				intervalMs,
 				mode,
-				immediate
+				immediate,
+				pauseWhenHidden
 			]);
 		}
 		//#endregion
@@ -3368,8 +3393,33 @@ window.__ModuleLoader__.load({
 				if (evictable(slot)) forget(slot);
 			});
 		}
+		let listenersAttached = false;
+		let lastFocusRefreshAt = 0;
+		const FOCUS_COOLDOWN_MS = 1e3;
+		function attachWindowListeners() {
+			if (listenersAttached || typeof window === "undefined" || typeof document === "undefined") return;
+			listenersAttached = true;
+			window.addEventListener("focus", () => {
+				if (document.visibilityState === "hidden") return;
+				const now = Date.now();
+				if (now - lastFocusRefreshAt < FOCUS_COOLDOWN_MS) return;
+				lastFocusRefreshAt = now;
+				for (const slot of slots$1.values()) if (slot.visible > 0) fetchSlot$1(slot);
+			});
+			document.addEventListener("visibilitychange", () => {
+				if (document.visibilityState === "hidden") {
+					for (const slot of slots$1.values()) stopTimer$2(slot);
+					return;
+				}
+				for (const slot of slots$1.values()) if (slot.pollers > 0) {
+					startTimer$2(slot);
+					fetchSlot$1(slot);
+				}
+			});
+		}
 		function startTimer$2(slot) {
 			if (slot.timer !== void 0) return;
+			if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 			const interval = intervalOf(slot);
 			if (interval === null) return;
 			slot.timer = window.setInterval(() => {
@@ -3387,6 +3437,7 @@ window.__ModuleLoader__.load({
 			startTimer$2(slot);
 		}
 		function retain$1(slot, poll) {
+			attachWindowListeners();
 			if (!slots$1.has(slot.key)) slots$1.set(slot.key, slot);
 			slot.visible += 1;
 			if (poll) slot.pollers += 1;
@@ -3420,7 +3471,7 @@ window.__ModuleLoader__.load({
 			return slot.index;
 		}
 		function invalidateGitStatus(sessionId) {
-			for (const slot of slots$1.values()) if (slot.sessionId === sessionId) fetchSlot$1(slot);
+			for (const slot of slots$1.values()) if (slot.sessionId === sessionId && slot.visible > 0) fetchSlot$1(slot);
 		}
 		function useGitStatus(scope, options = {}) {
 			const { worktree, visible = true, pollMs = POLL_BASE_MS, poll = true } = options;
@@ -12756,7 +12807,9 @@ window.__ModuleLoader__.load({
 			const [loaded, setLoaded] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
 			const [closed, setClosed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
+			const requestGenRef = (0, react.useRef)(0);
 			const load = (0, react.useCallback)(async (signal) => {
+				const gen = ++requestGenRef.current;
 				const scope = {
 					sessionId,
 					cwd,
@@ -12770,11 +12823,11 @@ window.__ModuleLoader__.load({
 						view,
 						changes: await api.lastTurn(scope, signal)
 					};
-					if (signal.aborted) return;
+					if (signal.aborted || gen !== requestGenRef.current) return;
 					setError(null);
 					setLoaded((before) => JSON.stringify(before) === JSON.stringify(next) ? before : next);
 				} catch (reason) {
-					if (!signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
+					if (!signal.aborted && gen === requestGenRef.current) setError(reason instanceof Error ? reason.message : String(reason));
 				}
 			}, [
 				view,
@@ -14943,7 +14996,17 @@ window.__ModuleLoader__.load({
 		//#region src/client/changes/changes-tab.tsx
 		const PANE_HEIGHT_DEFAULT = 300;
 		const EVENTS_CAP = 4e3;
+		const OP_COUNTS_MAX = 64;
 		const opCounts = /* @__PURE__ */ new Map();
+		function setOpCount(sessionId, count) {
+			opCounts.delete(sessionId);
+			opCounts.set(sessionId, count);
+			while (opCounts.size > OP_COUNTS_MAX) {
+				const oldest = opCounts.keys().next().value;
+				if (oldest === void 0) break;
+				opCounts.delete(oldest);
+			}
+		}
 		function opCountOf(sessionId) {
 			return opCounts.get(sessionId);
 		}
@@ -14960,13 +15023,22 @@ window.__ModuleLoader__.load({
 			const seqRef = (0, react.useRef)(-1);
 			const primedRef = (0, react.useRef)(false);
 			const pollGen = (0, react.useRef)(0);
-			const pullingRef = (0, react.useRef)(false);
+			const pullingTokenRef = (0, react.useRef)(0);
+			const pullSeqRef = (0, react.useRef)(0);
 			const [opsError, setOpsError] = (0, react.useState)(false);
 			const [tick, setTick] = (0, react.useState)(0);
 			const pull = (0, react.useCallback)(async (signal) => {
 				const generation = pollGen.current;
-				if (pullingRef.current) return;
-				pullingRef.current = true;
+				if (pullingTokenRef.current !== 0) return;
+				const token = ++pullSeqRef.current;
+				pullingTokenRef.current = token;
+				const release = () => {
+					if (pullingTokenRef.current === token) pullingTokenRef.current = 0;
+				};
+				const onAbort = () => {
+					release();
+				};
+				signal?.addEventListener("abort", onAbort, { once: true });
 				try {
 					const { events, lastSeq } = await api.changesOps(scope, primedRef.current ? seqRef.current : void 0, signal, primedRef.current);
 					if (generation !== pollGen.current || signal?.aborted === true) return;
@@ -14982,18 +15054,19 @@ window.__ModuleLoader__.load({
 					if (lastSeq > seqRef.current) seqRef.current = lastSeq;
 					const folded = extractFileOps(eventsRef.current, scope.cwd);
 					opsRef.current = folded;
-					opCounts.set(scope.sessionId, folded.length);
+					setOpCount(scope.sessionId, folded.length);
 					setOpsError(false);
 					setTick((value) => value + 1);
 				} catch {
 					if (generation === pollGen.current && signal?.aborted !== true) setOpsError(true);
 				} finally {
-					if (generation === pollGen.current) pullingRef.current = false;
+					signal?.removeEventListener("abort", onAbort);
+					if (generation === pollGen.current) release();
 				}
 			}, [scope.sessionId, scope.cwd]);
 			(0, react.useEffect)(() => {
 				pollGen.current += 1;
-				pullingRef.current = false;
+				pullingTokenRef.current = 0;
 				eventsRef.current = [];
 				opsRef.current = [];
 				seqRef.current = -1;
@@ -15004,9 +15077,17 @@ window.__ModuleLoader__.load({
 				};
 			}, [scope.sessionId]);
 			(0, react.useEffect)(() => {
-				if (visible) pull();
+				if (!visible) return;
+				const controller = new AbortController();
+				pull(controller.signal);
+				return () => {
+					controller.abort();
+				};
 			}, [visible, pull]);
-			usePolling(visible && lens === "session", pull, { intervalMs: 2500 });
+			usePolling(visible && lens === "session", pull, {
+				intervalMs: 2500,
+				mode: "self-scheduling"
+			});
 			const ops = opsRef.current;
 			const previewTarget = (0, react.useMemo)(() => {
 				if (selection === null) return null;
@@ -16249,7 +16330,18 @@ window.__ModuleLoader__.load({
 			staleRef.current = onStale;
 			const reconcileRef = (0, react.useRef)(() => {});
 			const wantedKey = (0, react.useMemo)(() => wanted.join("\0"), [wanted]);
-			const armed = visible && sessionId !== void 0 && wanted.length > 0;
+			const [pageHidden, setPageHidden] = (0, react.useState)(() => typeof document !== "undefined" && document.visibilityState === "hidden");
+			(0, react.useEffect)(() => {
+				if (typeof document === "undefined") return;
+				const onVisibility = () => {
+					setPageHidden(document.visibilityState === "hidden");
+				};
+				document.addEventListener("visibilitychange", onVisibility);
+				return () => {
+					document.removeEventListener("visibilitychange", onVisibility);
+				};
+			}, []);
+			const armed = visible && !pageHidden && sessionId !== void 0 && wanted.length > 0;
 			(0, react.useEffect)(() => {
 				if (!armed || sessionId === void 0) return;
 				const session = sessionId;
@@ -16259,6 +16351,7 @@ window.__ModuleLoader__.load({
 				let closed = false;
 				let failures = 0;
 				const watching = /* @__PURE__ */ new Set();
+				const requested = /* @__PURE__ */ new Set();
 				const send = (op, path) => {
 					if (socket !== null && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({
 						op,
@@ -16267,7 +16360,15 @@ window.__ModuleLoader__.load({
 				};
 				const reconcile = () => {
 					const wanted = new Set(wantedRef.current);
-					for (const path of wanted) send("watch", path);
+					for (const path of wanted) {
+						if (requested.has(path) || watching.has(path)) continue;
+						requested.add(path);
+						send("watch", path);
+					}
+					for (const path of [...requested]) if (!wanted.has(path)) {
+						send("unwatch", path);
+						requested.delete(path);
+					}
 					for (const dir of [...watching]) {
 						if (wanted.has(dir)) continue;
 						send("unwatch", dir);
@@ -16286,6 +16387,7 @@ window.__ModuleLoader__.load({
 						const recovering = failures > 0;
 						failures = 0;
 						watching.clear();
+						requested.clear();
 						reconcile();
 						if (recovering) catchUp = window.setTimeout(() => {
 							if (!closed && current === socket) staleRef.current(wantedRef.current);
@@ -16302,9 +16404,10 @@ window.__ModuleLoader__.load({
 						}
 						if (frame === null || typeof frame !== "object" || typeof frame.dir !== "string") return;
 						if (frame.ok === true) {
-							watching.add(frame.dir);
+							if (requested.has(frame.dir)) watching.add(frame.dir);
 							return;
 						}
+						if (frame.ok === false) requested.delete(frame.dir);
 						if (frame.ok === void 0) staleRef.current([frame.dir]);
 					};
 					socket.onclose = () => {
@@ -16737,6 +16840,7 @@ window.__ModuleLoader__.load({
 			const dirRowIcon = (path, open) => service !== void 0 ? service.folderIcon(path, open, 14) : builtinFolderIcon(14);
 			const dataRef = (0, react.useRef)(data);
 			const generationRef = (0, react.useRef)(0);
+			const pathSeqRef = (0, react.useRef)(/* @__PURE__ */ new Map());
 			const [copiedPath, setCopiedPath] = (0, react.useState)(null);
 			const [rowMenu, setRowMenu] = (0, react.useState)(null);
 			const rowMenuRef = (0, react.useRef)(rowMenu);
@@ -16867,6 +16971,13 @@ window.__ModuleLoader__.load({
 				});
 				if (wanted.length === 0) return;
 				const generation = generationRef.current;
+				const pathSeq = pathSeqRef.current;
+				const seqByPath = /* @__PURE__ */ new Map();
+				for (const path of wanted) {
+					const next = (pathSeq.get(path) ?? 0) + 1;
+					pathSeq.set(path, next);
+					seqByPath.set(path, next);
+				}
 				if (!force) for (const path of wanted) {
 					pendingRef.current.set(path, generation);
 					storeLevel(path, {});
@@ -16900,21 +17011,25 @@ window.__ModuleLoader__.load({
 						}
 						return;
 					}
-					for (const path of wanted) pendingRef.current.delete(path);
+					for (const path of wanted) if (pathSeq.get(path) === seqByPath.get(path)) pendingRef.current.delete(path);
 					setLoadError(null);
 					let failure = "";
 					let keptListing = false;
 					for (const outcome of settled) {
 						if (outcome.ok) {
-							for (const level of outcome.levels) storeLevel(level.path, {
-								entries: level.entries,
-								truncated: level.truncated,
-								...level.error !== void 0 ? { error: level.error } : {}
-							});
+							for (const level of outcome.levels) {
+								if (pathSeq.get(level.path) !== seqByPath.get(level.path)) continue;
+								storeLevel(level.path, {
+									entries: level.entries,
+									truncated: level.truncated,
+									...level.error !== void 0 ? { error: level.error } : {}
+								});
+							}
 							continue;
 						}
 						if (failure === "") failure = outcome.message;
 						for (const path of outcome.batch) {
+							if (pathSeq.get(path) !== seqByPath.get(path)) continue;
 							if (dataRef.current[path]?.entries !== void 0) {
 								keptListing = true;
 								continue;
@@ -16984,6 +17099,22 @@ window.__ModuleLoader__.load({
 				dataRef.current = {};
 				setData({});
 			}, [excludeKey]);
+			const lastLoadScope = (0, react.useRef)({
+				sessionId,
+				cwd
+			});
+			(0, react.useEffect)(() => {
+				if (lastLoadScope.current.sessionId === sessionId && lastLoadScope.current.cwd === cwd) return;
+				lastLoadScope.current = {
+					sessionId,
+					cwd
+				};
+				generationRef.current += 1;
+				pendingRef.current.clear();
+				pathSeqRef.current.clear();
+				dataRef.current = {};
+				setData({});
+			}, [sessionId, cwd]);
 			(0, react.useEffect)(() => {
 				const root = cwd;
 				if (root === void 0 || visibleRef.current === false) return;
@@ -17829,7 +17960,8 @@ window.__ModuleLoader__.load({
 			}, [cwd, sessionId]), {
 				intervalMs: 250,
 				mode: "self-scheduling",
-				immediate: true
+				immediate: true,
+				pauseWhenHidden: false
 			});
 			const downloadArchive = (paths) => {
 				if (archiveBusyRef.current) return;
@@ -18834,6 +18966,12 @@ window.__ModuleLoader__.load({
 		function hasUnstoredDrafts() {
 			return [...kept.values()].some(({ state }) => state === "writing" || state === "failed");
 		}
+		function subscribeDraftBackups(listener) {
+			listeners$3.add(listener);
+			return () => {
+				listeners$3.delete(listener);
+			};
+		}
 		function clearDraftBackup(sessionId, path) {
 			const key = keyOf$1(sessionId, path);
 			pending$1.delete(key);
@@ -18920,9 +19058,6 @@ window.__ModuleLoader__.load({
 			return () => {
 				listeners$2.delete(listener);
 			};
-		}
-		function editorDirtyRevision() {
-			return revision;
 		}
 		function confirmDiscardDraft(tabId, message, sessionId) {
 			const matches = [...dirtyTabs.entries()].filter(([key, entry]) => entry.tabId === tabId && (sessionId === void 0 || key === keyOf(sessionId, tabId)));
@@ -19110,13 +19245,20 @@ window.__ModuleLoader__.load({
 			}, [service]);
 			(0, react.useEffect)(() => {
 				if (visible === false) return;
+				let lastFocusBump = 0;
 				const bump = () => {
 					setRefreshTick((tick) => tick + 1);
 				};
-				window.addEventListener("focus", bump);
+				const onFocus = () => {
+					const now = Date.now();
+					if (now - lastFocusBump < 5e3) return;
+					lastFocusBump = now;
+					bump();
+				};
+				window.addEventListener("focus", onFocus);
 				window.addEventListener("dsh-sidebar:refresh-files", bump);
 				return () => {
-					window.removeEventListener("focus", bump);
+					window.removeEventListener("focus", onFocus);
 					window.removeEventListener("dsh-sidebar:refresh-files", bump);
 				};
 			}, [visible]);
@@ -19212,6 +19354,7 @@ window.__ModuleLoader__.load({
 						sessionId,
 						cwd
 					}, needle, patterns, controller.signal).then((found) => {
+						if (controller.signal.aborted) return;
 						setResults(found);
 						setError(null);
 					}).catch((failure) => {
@@ -21485,9 +21628,11 @@ window.__ModuleLoader__.load({
 				let frame = null;
 				const measure = () => {
 					frame = null;
-					setSize({
-						width: window.innerWidth,
-						height: window.innerHeight
+					const width = window.innerWidth;
+					const height = window.innerHeight;
+					setSize((prev) => prev.width === width && prev.height === height ? prev : {
+						width,
+						height
 					});
 				};
 				const onResize = () => {
@@ -21502,7 +21647,25 @@ window.__ModuleLoader__.load({
 			return size;
 		}
 		function useNarrowViewport() {
-			return isNarrowWidth(useViewportSize().width);
+			const [narrow, setNarrow] = (0, react.useState)(() => typeof window !== "undefined" && isNarrowWidth(window.innerWidth));
+			(0, react.useEffect)(() => {
+				if (typeof window === "undefined") return;
+				let frame = null;
+				const measure = () => {
+					frame = null;
+					const next = isNarrowWidth(window.innerWidth);
+					setNarrow((prev) => prev === next ? prev : next);
+				};
+				const onResize = () => {
+					if (frame === null) frame = requestAnimationFrame(measure);
+				};
+				window.addEventListener("resize", onResize);
+				return () => {
+					window.removeEventListener("resize", onResize);
+					if (frame !== null) cancelAnimationFrame(frame);
+				};
+			}, []);
+			return narrow;
 		}
 		//#endregion
 		//#region src/client/native/surface.ts
@@ -27092,7 +27255,7 @@ window.__ModuleLoader__.load({
 				});
 			});
 		}
-		function useSubagentLive(rootId, active) {
+		function useSubagentLive(rootId, active, hasLiveActivity) {
 			const [live, setLive] = (0, react.useState)(NO_LIVE);
 			const published = (0, react.useRef)(NO_LIVE);
 			(0, react.useEffect)(() => {
@@ -27107,14 +27270,27 @@ window.__ModuleLoader__.load({
 				published.current = result.live;
 				setLive((current) => sameLive(current, result.live) ? current : result.live);
 			}, [rootId]);
-			usePolling(rootId !== void 0 && active, poll, {
+			(0, react.useEffect)(() => {
+				if (rootId === void 0 || !active) return;
+				const controller = new AbortController();
+				poll(controller.signal).catch(() => {});
+				return () => {
+					controller.abort();
+				};
+			}, [
+				rootId,
+				active,
+				hasLiveActivity,
+				poll
+			]);
+			usePolling(rootId !== void 0 && active && hasLiveActivity, poll, {
 				intervalMs: POLL_MS$2,
 				mode: "self-scheduling",
-				immediate: true
+				immediate: false
 			});
 			return live;
 		}
-		function useWorkflowRuns(rootId, active) {
+		function useWorkflowRuns(rootId, active, hasLiveActivity) {
 			const [runs, setRuns] = (0, react.useState)(NO_RUNS);
 			const published = (0, react.useRef)(NO_RUNS);
 			(0, react.useEffect)(() => {
@@ -27129,10 +27305,23 @@ window.__ModuleLoader__.load({
 				published.current = result.runs;
 				setRuns((current) => sameRuns(current, result.runs) ? current : result.runs);
 			}, [rootId]);
-			usePolling(rootId !== void 0 && active, poll, {
+			(0, react.useEffect)(() => {
+				if (rootId === void 0 || !active) return;
+				const controller = new AbortController();
+				poll(controller.signal).catch(() => {});
+				return () => {
+					controller.abort();
+				};
+			}, [
+				rootId,
+				active,
+				hasLiveActivity,
+				poll
+			]);
+			usePolling(rootId !== void 0 && active && hasLiveActivity, poll, {
 				intervalMs: TELEMETRY_POLL_MS,
 				mode: "self-scheduling",
-				immediate: true
+				immediate: false
 			});
 			return runs;
 		}
@@ -27162,8 +27351,27 @@ window.__ModuleLoader__.load({
 			const metrics = (0, react.useMemo)(() => sessionMetrics(list.projectionsBySession), [list.projectionsBySession]);
 			const rootId = (0, react.useMemo)(() => rootAncestor(byId, sessionId), [byId, sessionId]);
 			const rootSummary = rootId === void 0 ? void 0 : byId[rootId];
-			const live = useSubagentLive(rootId, active);
-			const runs = useWorkflowRuns(rootId, active);
+			const [childRunning, setChildRunning] = (0, react.useState)(false);
+			const hasLiveActivity = (0, react.useMemo)(() => {
+				if (rootId === void 0) return false;
+				if (childRunning || byId[rootId]?.running === true) return true;
+				for (const id of treeSessionIds(byId, rootId)) {
+					if (byId[id]?.running === true) return true;
+					if ((catalogs[id]?.entries)?.some((entry) => byId[entry.id]?.running === true) === true) return true;
+				}
+				return false;
+			}, [
+				rootId,
+				byId,
+				catalogs,
+				childRunning
+			]);
+			const live = useSubagentLive(rootId, active, hasLiveActivity);
+			const runs = useWorkflowRuns(rootId, active, hasLiveActivity);
+			(0, react.useEffect)(() => {
+				const anyLive = Object.values(live).some((entry) => entry.running === true) || runs.some((run) => run.finishedAt === void 0);
+				setChildRunning((prev) => prev === anyLive ? prev : anyLive);
+			}, [live, runs]);
 			const team = (0, react.useMemo)(() => teamProjectionOf(list.projectionsBySession, rootId), [list.projectionsBySession, rootId]);
 			const teamMembers = (0, react.useMemo)(() => teamMembersOf(team, rootId, rootId === void 0 ? [] : catalogs[rootId]?.entries ?? [], live, byId), [
 				team,
@@ -29701,7 +29909,15 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/shell/use-session-root.ts
 		const SESSION_ROOT_POLL_MS = 5e3;
+		const SLOTS_MAX = 64;
 		const slots = /* @__PURE__ */ new Map();
+		function pruneIdleSlots() {
+			if (slots.size <= SLOTS_MAX) return;
+			for (const [id, slot] of slots) {
+				if (slots.size <= SLOTS_MAX) break;
+				if (slot.visible === 0 && slot.listeners.size === 0 && !slot.inFlight) slots.delete(id);
+			}
+		}
 		let listening = false;
 		function slotOf(sessionId) {
 			const existing = slots.get(sessionId);
@@ -29713,9 +29929,11 @@ window.__ModuleLoader__.load({
 				visible: 0,
 				timer: void 0,
 				generation: 0,
+				inFlight: false,
 				listeners: /* @__PURE__ */ new Set()
 			};
 			slots.set(sessionId, slot);
+			pruneIdleSlots();
 			attachListeners();
 			return slot;
 		}
@@ -29725,16 +29943,22 @@ window.__ModuleLoader__.load({
 		}
 		function fetchSlot(slot) {
 			if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+			if (slot.inFlight) return;
+			slot.inFlight = true;
 			const generation = ++slot.generation;
 			api.sessionCwd({ sessionId: slot.sessionId }).then((result) => {
 				if (generation !== slot.generation) return;
 				if (slot.cwd === result.cwd) return;
 				slot.cwd = result.cwd;
 				notify$1(slot);
-			}).catch(() => {});
+			}).catch(() => {}).finally(() => {
+				if (generation === slot.generation) slot.inFlight = false;
+				pruneIdleSlots();
+			});
 		}
 		function startTimer$1(slot) {
 			if (slot.timer !== void 0) return;
+			if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 			slot.timer = window.setInterval(() => {
 				fetchSlot(slot);
 			}, SESSION_ROOT_POLL_MS);
@@ -29825,7 +30049,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			function BranchSwitch({ sessionId }) {
 				const session = String(sessionId);
 				const cwd = useSessionRoot(ctx, session, { visible: false });
-				const { snapshot, refresh } = useGitStatus({
+				const { snapshot } = useGitStatus({
 					sessionId: session,
 					cwd
 				}, {
@@ -29848,19 +30072,13 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					setFailure(null);
 				}, []);
 				(0, react.useEffect)(() => {
-					refresh();
-					window.addEventListener("focus", refresh);
-					return () => {
-						window.removeEventListener("focus", refresh);
-					};
-				}, [refresh]);
-				(0, react.useEffect)(() => {
 					if (!open) return;
 					const reading = new AbortController();
 					api.gitBranch({
 						sessionId: session,
 						cwd
 					}, void 0, reading.signal).then((answer) => {
+						if (reading.signal.aborted) return;
 						setNames(answer.names);
 					}, (reason) => {
 						if (reading.signal.aborted) return;
@@ -29986,20 +30204,23 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					visible: enabled,
 					poll: false
 				});
+				const wasRunningRef = (0, react.useRef)(running);
+				const lastHoverRefreshRef = (0, react.useRef)(0);
 				(0, react.useEffect)(() => {
-					if (enabled && !running) refresh();
+					const wasRunning = wasRunningRef.current;
+					wasRunningRef.current = running;
+					if (enabled && wasRunning && !running) refresh();
 				}, [
 					enabled,
 					running,
 					refresh
 				]);
-				(0, react.useEffect)(() => {
-					if (!enabled) return;
-					window.addEventListener("focus", refresh);
-					return () => {
-						window.removeEventListener("focus", refresh);
-					};
-				}, [enabled, refresh]);
+				const refreshOnHover = () => {
+					const now = Date.now();
+					if (now - lastHoverRefreshRef.current < 5e3) return;
+					lastHoverRefreshRef.current = now;
+					refresh();
+				};
 				if (!enabled || snapshot === null || !snapshot.isRepo) return null;
 				let added = 0;
 				let deleted = 0;
@@ -30016,7 +30237,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 						className: changes_module_css_default.composerChip,
 						"data-changes-chip": "",
 						"aria-label": `${branch} +${added} -${deleted}. ${hint}`,
-						onPointerEnter: refresh,
+						onPointerEnter: refreshOnHover,
 						onClick: () => {
 							ctx.get("betterSidebar")?.openTab({ type: "git" }, {
 								sessionId: session,
@@ -32191,7 +32412,10 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		function DockFallback({ store }) {
 			const phase = useSessionPhase((0, react.useSyncExternalStore)((0, react.useCallback)((callback) => store.subscribe(callback), [store]), (0, react.useCallback)(() => store.getSnapshot(), [store])).sessionId);
 			const rightOpen = useRightPanelOpen();
-			const [pos, setPos] = (0, react.useState)(() => measure(rightOpen));
+			const [pos, setPos] = (0, react.useState)({
+				top: 8,
+				left: 0
+			});
 			const [headerEntry, setHeaderEntry] = (0, react.useState)(headerEntryPresent);
 			const rendered = phase !== void 0 && phase.blank && !headerEntry;
 			const onResize = (0, react.useCallback)(() => {
@@ -32212,14 +32436,28 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			}, [onResize]);
 			(0, react.useEffect)(() => {
 				if (!rendered) return;
+				let timer;
+				const start = () => {
+					if (timer !== void 0 || document.hidden) return;
+					timer = setInterval(onResize, REALIGN_MS);
+				};
+				const stop = () => {
+					if (timer === void 0) return;
+					clearInterval(timer);
+					timer = void 0;
+				};
 				onResize();
-				const timer = setInterval(onResize, REALIGN_MS);
+				start();
 				const onVisibilityChange = () => {
-					if (!document.hidden) onResize();
+					if (document.hidden) stop();
+					else {
+						onResize();
+						start();
+					}
 				};
 				document.addEventListener("visibilitychange", onVisibilityChange);
 				return () => {
-					clearInterval(timer);
+					stop();
 					document.removeEventListener("visibilitychange", onVisibilityChange);
 				};
 			}, [rendered, onResize]);
@@ -33456,8 +33694,17 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			}, [current, store]);
 			const state = snapshot.state;
 			const sessionId = snapshot.sessionId;
-			const dirtyRevision = (0, react.useSyncExternalStore)(subscribeEditorDirty, () => editorDirtyRevision());
+			const subscribeUnloadGuard = (0, react.useCallback)((listener) => {
+				const offDirty = subscribeEditorDirty(listener);
+				const offDrafts = subscribeDraftBackups(listener);
+				return () => {
+					offDirty();
+					offDrafts();
+				};
+			}, []);
+			const unloadGuardArmed = (0, react.useSyncExternalStore)(subscribeUnloadGuard, () => dirtyCount() > 0 || hasUnstoredDrafts());
 			(0, react.useEffect)(() => {
+				if (!unloadGuardArmed) return;
 				const onBeforeUnload = (event) => {
 					if (dirtyCount() === 0 && !hasUnstoredDrafts()) return;
 					flushDraftBackups();
@@ -33468,7 +33715,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				return () => {
 					window.removeEventListener("beforeunload", onBeforeUnload);
 				};
-			}, [dirtyRevision]);
+			}, [unloadGuardArmed]);
 			const customCss = snapshot.prefs.customCss;
 			(0, react.useEffect)(() => {
 				const tags = [];
@@ -36350,6 +36597,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		}
 		function resolveQuote(ref) {
 			loadStore();
+			const hit = records.get(ref);
+			if (hit !== void 0) return hit;
 			readStoreIntoMemory();
 			return records.get(ref);
 		}

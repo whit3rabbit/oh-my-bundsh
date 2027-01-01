@@ -23,7 +23,7 @@
  * directory once, because whatever changed while it was parked was noticed by
  * nobody.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DIRECTORY_CACHE_TTL_MS } from '../../shared/fs-batch.ts'
 import { hostWebSocketUrl } from '../shell/host-route-url.ts'
 
@@ -90,11 +90,19 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
   const reconcileRef = useRef<() => void>(() => {})
   // One string per expanded-set change: a stable dependency for the effect below.
   const wantedKey = useMemo(() => wanted.join('\u0000'), [wanted])
+  const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.visibilityState === 'hidden')
+  useEffect(() => {
+    if (typeof document === 'undefined')
+      return
+    const onVisibility = (): void => { setPageHidden(document.visibilityState === 'hidden') }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { document.removeEventListener('visibilitychange', onVisibility) }
+  }, [])
   /**
-   * Whether a socket should exist at all: a parked tree and a tree with an
-   * empty watch set (no session, or no root and nothing expanded) hold none.
+   * Whether a socket should exist at all: a parked tree, hidden page, and a tree
+   * with an empty watch set (no session, or no root and nothing expanded) hold none.
    */
-  const armed = visible && sessionId !== undefined && wanted.length > 0
+  const armed = visible && !pageHidden && sessionId !== undefined && wanted.length > 0
 
   useEffect(() => {
     if (!armed || sessionId === undefined)
@@ -107,6 +115,8 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
     let failures = 0
     /** Directories the host confirmed it is watching (its own resolved paths). */
     const watching = new Set<string>()
+    /** Paths already requested on the current socket (cleared on open). */
+    const requested = new Set<string>()
 
     const send = (op: 'watch' | 'unwatch', path: string): void => {
       if (socket !== null && socket.readyState === WebSocket.OPEN)
@@ -120,7 +130,18 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
      */
     const reconcile = (): void => {
       const wanted = new Set(wantedRef.current)
-      for (const path of wanted) send('watch', path)
+      for (const path of wanted) {
+        if (requested.has(path) || watching.has(path))
+          continue
+        requested.add(path)
+        send('watch', path)
+      }
+      for (const path of [...requested]) {
+        if (!wanted.has(path)) {
+          send('unwatch', path)
+          requested.delete(path)
+        }
+      }
       for (const dir of [...watching]) {
         if (wanted.has(dir))
           continue
@@ -143,6 +164,7 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
         const recovering = failures > 0
         failures = 0
         watching.clear()
+        requested.clear()
         reconcile()
         // Resubscribing cannot replay missed notices. Let any pre-reconnect
         // host cache entry expire, then refresh the latest expanded set once.
@@ -173,9 +195,14 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
         // watcher cap, unreadable directory) and must NOT re-list. A frame
         // carrying only `dir` is the stale notice.
         if (frame.ok === true) {
-          watching.add(frame.dir)
+          // A late answer for a folder that was collapsed since: its `unwatch` is already on the way.
+          if (requested.has(frame.dir))
+            watching.add(frame.dir)
           return
         }
+        // Asked for again with the next change, because a collapsed folder frees a place under the host's cap.
+        if (frame.ok === false)
+          requested.delete(frame.dir)
         if (frame.ok === undefined)
           staleRef.current([frame.dir])
       }

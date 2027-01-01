@@ -3,7 +3,7 @@
  * here, after the page showed the whole text and every changed line. What was shown is kept, and that is what goes out.
  */
 import { randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync } from 'node:fs'
+import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInside } from './confine.ts'
 import { diffOf, reveal } from './diff.ts'
@@ -22,15 +22,18 @@ interface Prepared { readonly run: number; readonly origin: Origin; readonly wat
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
 /** @returns undefined for a file that is not there: the run may have failed to write it, or the user removed it. */
-function readText(root: string, path: string): string | undefined {
+async function readText(root: string, path: string): Promise<string | undefined> {
   // Again, because a link may have come since the run.
   if (!isInside(root, path)) throw new InboxError(`${path} leads out of the worktree now.`)
   const file = join(root, path)
-  const found = lstatSync(file, { throwIfNoEntry: false })
+  const found = await lstat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined
+    throw error
+  })
   if (!found) return undefined
   if (!found.isFile() || found.size > MAX_FILE) throw new InboxError(`${path} is no usual file, or larger than 1 MB.`)
   try {
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(file))
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(file))
     if (!text.includes('\0')) return text
   } catch { /* Said below. */ }
   throw new InboxError(`${path} is no text.`)
@@ -91,10 +94,11 @@ export class Outbox {
     const branch = `bundsh/inbox-${run}-${origin.session.slice(-8)}`
     let draft: Prepared['draft']
     if (kind === 'draft') {
-      const files = origin.files.flatMap((path) => {
-        const text = readText(origin.worktree, path)
-        return text === undefined ? [] : [{ path, text }]
-      })
+      const files: { path: string; text: string }[] = []
+      for (const path of origin.files) {
+        const text = await readText(origin.worktree, path)
+        if (text !== undefined) files.push({ path, text })
+      }
       if (files.length === 0) throw new InboxError('The run changed no files.')
       draft = { branch, proposal: await this.#bot().compare(repository, account, origin.base, files, this.#signal()) }
     } else if (!await this.#bot().has(repository, account)) throw new InboxError(`There is no token for @${account}. Add it under Repositories.`)

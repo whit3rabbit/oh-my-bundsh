@@ -27,6 +27,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Changing that port to one that another program uses no longer stops the proxy
 - A request that you dropped can be opened under **Requests**, and **Copy** says when the browser does not allow it
 - After a summary, the agent was never told how to read the original messages in Agent Mode, which is the default. A tool result that was cut did not name its original either
+- **Clear** in the log of **Network** also drops requests whose content was still being unpacked. Until now they could come back after it
 - A short error of the provider, such as a rate limit, no longer makes a summary fail at once. Three such failures paused automatic summaries
 - A summary that the output limit cut off is asked for again, shorter, instead of failing
 

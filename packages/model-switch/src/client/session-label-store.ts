@@ -29,6 +29,9 @@ export class SessionLabelStore {
   private readonly listeners = new Set<() => void>()
   private timer: number | undefined
   private refs = 0
+  private intervalMs = 2000
+  private abort: AbortController | undefined
+  private onVisibility: (() => void) | undefined
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
@@ -38,29 +41,59 @@ export class SessionLabelStore {
   getSnapshot = (): Snapshot => this.snap
 
   start(intervalMs = 2000): void {
+    this.intervalMs = intervalMs
     this.refs += 1
     if (this.refs > 1) return
-    void this.refresh()
-    this.timer = window.setInterval(() => { void this.refresh() }, intervalMs)
+    const schedule = (): void => {
+      if (this.refs === 0 || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return
+      if (this.timer !== undefined) window.clearTimeout(this.timer)
+      this.timer = window.setTimeout(() => {
+        this.timer = undefined
+        void this.refresh().finally(() => { schedule() })
+      }, this.intervalMs)
+    }
+    this.onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (this.timer !== undefined) { window.clearTimeout(this.timer); this.timer = undefined }
+        this.abort?.abort()
+      } else {
+        void this.refresh().finally(() => { schedule() })
+      }
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility)
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+      void this.refresh().finally(() => { schedule() })
+    }
   }
 
   stop(): void {
     this.refs = Math.max(0, this.refs - 1)
-    if (this.refs > 0 || this.timer === undefined) return
-    window.clearInterval(this.timer)
-    this.timer = undefined
+    if (this.refs > 0) return
+    if (this.timer !== undefined) {
+      window.clearTimeout(this.timer)
+      this.timer = undefined
+    }
+    this.abort?.abort()
+    this.abort = undefined
+    if (this.onVisibility && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibility)
+      this.onVisibility = undefined
+    }
   }
 
   async refresh(): Promise<void> {
     const seq = ++this.refreshSeq
+    this.abort?.abort()
+    const controller = new AbortController()
+    this.abort = controller
     try {
-      const response = await fetch(SESSION_LABELS_ROUTE, { credentials: 'same-origin' })
+      const response = await fetch(SESSION_LABELS_ROUTE, { credentials: 'same-origin', signal: controller.signal })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const body = await response.json() as LabelsPayload
       if (body.ok !== true || body.value === undefined) {
         throw new Error('invalid session-labels payload')
       }
-      if (seq !== this.refreshSeq) return
+      if (seq !== this.refreshSeq || controller.signal.aborted) return
       const planPrior = body.planPrior ?? {}
       const key = JSON.stringify([body.value, planPrior, null])
       if (key === this.lastKey) return
@@ -73,7 +106,7 @@ export class SessionLabelStore {
       }
       this.emit()
     } catch (cause: unknown) {
-      if (seq !== this.refreshSeq) return
+      if (seq !== this.refreshSeq || controller.signal.aborted) return
       const error = cause instanceof Error ? cause.message : String(cause)
       const key = JSON.stringify([this.snap.value, this.snap.planPrior, error])
       if (key === this.lastKey) return

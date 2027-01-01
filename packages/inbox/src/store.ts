@@ -1,6 +1,6 @@
 /** Which repositories the user added, and which entries are done. No title or text is ever written to disk. */
 import { Database } from 'bun:sqlite'
-import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { Repository } from './shared.ts'
@@ -31,6 +31,7 @@ function watched(value: unknown): Watched {
 export class Store {
   readonly #file: string
   readonly #lockFile: string
+  #cache: { mtimeMs: number; size: number; value: readonly Watched[] } | undefined
   constructor(private readonly directory: string) {
     this.#file = join(directory, 'inbox.json')
     this.#lockFile = join(directory, 'inbox.lock')
@@ -52,19 +53,37 @@ export class Store {
     }
   }
 
-  /** Read each time, because another bundsh may have changed it. */
+  /** Read when changed on disk (checked via statSync so polls skip re-parsing unchanged JSON). */
   list(): readonly Watched[] {
+    let info
+    try {
+      info = statSync(this.#file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.#cache = undefined
+        return []
+      }
+      throw error
+    }
+    if (this.#cache !== undefined && this.#cache.mtimeMs === info.mtimeMs && this.#cache.size === info.size) {
+      return this.#cache.value
+    }
     let text: string
     try {
       text = readFileSync(this.#file, 'utf8')
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.#cache = undefined
+        return []
+      }
       throw error
     }
     try {
       const { repositories } = JSON.parse(text) as { repositories?: unknown }
       if (!Array.isArray(repositories)) throw new Error('it has no list')
-      return repositories.map(watched)
+      const value = repositories.map(watched)
+      this.#cache = { mtimeMs: info.mtimeMs, size: info.size, value }
+      return value
     } catch (error) {
       // Never replaced by an empty one: that would forget what the user chose.
       throw new InboxError(`${this.#file} cannot be read (${error instanceof Error ? error.message : String(error)}). Repair or delete it.`)

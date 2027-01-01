@@ -351,12 +351,14 @@ export function createMarketplaceBridge(
     },
 
     async removeCatalog(name) {
-      const { marketplaces, plugins } = store.read()
-      if (!isName(name) || !marketplaces[name]) throw new Error(`There is no marketplace "${name}".`)
-      const used = Object.keys(plugins).filter(id => id.endsWith(`@${name}`))
-      if (used.length > 0) throw new Error(`Uninstall these plugins first: ${used.join(', ')}`)
-      await store.update((state) => { delete state.marketplaces[name] })
-      store.dropCatalog(name)
+      if (!isName(name)) throw new Error(`There is no marketplace "${name}".`)
+      await store.update((state) => {
+        if (!state.marketplaces[name]) throw new Error(`There is no marketplace "${name}".`)
+        const used = Object.keys(state.plugins).filter(id => id.endsWith(`@${name}`))
+        if (used.length > 0) throw new Error(`Uninstall these plugins first: ${used.join(', ')}`)
+        delete state.marketplaces[name]
+        store.dropCatalog(name)
+      })
       await shared.refresh()
     },
 
@@ -471,7 +473,13 @@ export function createMarketplaceBridge(
           throw error
         }
         await shared.refresh()
-        if (before && before.digest !== hash) rmSync(store.folder(id, before.digest), { recursive: true, force: true })
+        if (before && before.digest !== hash) {
+          await store.update((state) => {
+            if (state.plugins[id]?.digest !== before.digest) {
+              rmSync(store.folder(id, before.digest), { recursive: true, force: true })
+            }
+          })
+        }
         const skillNames = [...skills.names()].filter(([, found]) => found.plugin.id === id).map(([name]) => name)
         return { id, commit: tree.commit, digest: hash, approved: allowed !== undefined, skills: skillNames, programs: allowed === 'vm' ? describePrograms(inVm(plugin)) : programs, leftOut, ...upToDate && { upToDate } }
       })
@@ -482,7 +490,9 @@ export function createMarketplaceBridge(
       await store.update((state) => { delete state.plugins[id] })
       await servers.stop(id)
       await shared.refresh()
-      rmSync(store.folder(id), { recursive: true, force: true })
+      await store.update((state) => {
+        if (!state.plugins[id]) rmSync(store.folder(id), { recursive: true, force: true })
+      })
     },
 
     async setPluginEnabled(id, enabled) {

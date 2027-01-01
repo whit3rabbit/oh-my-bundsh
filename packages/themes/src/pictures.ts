@@ -82,13 +82,20 @@ export function written(text: unknown, atlas?: Atlas): string {
 export const idOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
 
 export class Pictures {
-  constructor(private readonly root: string) {}
+  constructor(
+    private readonly root: string,
+    private readonly lock?: (run: () => Promise<void> | void) => Promise<void>,
+  ) {}
 
   async save(bytes: Buffer): Promise<string> {
     checkPicture(bytes)
     const id = idOf(bytes)
-    mkdirSync(this.root, { recursive: true, mode: 0o700 })
-    await writeFileAtomic(join(this.root, id), bytes, { mode: 0o600 })
+    const write = async (): Promise<void> => {
+      mkdirSync(this.root, { recursive: true, mode: 0o700 })
+      await writeFileAtomic(join(this.root, id), bytes, { mode: 0o600 })
+    }
+    if (this.lock) await this.lock(write)
+    else await write()
     return id
   }
 

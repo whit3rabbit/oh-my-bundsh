@@ -175,16 +175,20 @@ function streamLines(
     const lines: string[] = []
     let truncated = false
     let closed = false
+    let rl: ReturnType<typeof createInterface> | undefined
     const finish = (error: unknown): void => {
       if (closed)
         return
       closed = true
       clearTimeout(timer)
       if (error !== undefined) {
+        rl?.close()
+        child.stdout?.destroy()
         child.kill()
         reject(error)
       }
       else {
+        rl?.close()
         resolve({ lines, truncated })
       }
     }
@@ -217,13 +221,15 @@ function streamLines(
       finish(new Error('search engine stdout unavailable'))
       return
     }
-    const rl = createInterface({ input: stdout })
+    rl = createInterface({ input: stdout })
     rl.on('line', (line) => {
       if (line === '' || truncated)
         return
       lines.push(line)
       if (lines.length > max) {
         truncated = true
+        rl?.close()
+        child.stdout?.destroy()
         child.kill()
       }
     })
@@ -453,15 +459,15 @@ function runChild(
     cwd: root,
     stdio: ['ignore', 'pipe', 'ignore'],
   })
-  return Promise.all([
-    streamLines(child, cap),
-    // The directory run's failure is NOT swallowed (#883): a rejected dirs
-    // stream rejects the whole engine call, so runEngine records the failure
-    // and this one search falls back to the plain walk — exactly
-    // the main run's failure handling. The old swallow-catch degraded the
-    // failure into "zero directories", invisible in every environment.
-    streamLines(dirChild, cap),
-  ]).then(([matches, dirs]) => {
+  const p1 = streamLines(child, cap)
+  // The directory run's failure is NOT swallowed (#883): a rejected dirs
+  // stream rejects the whole engine call, so runEngine records the failure
+  // and this one search falls back to the plain walk — exactly
+  // the main run's failure handling.
+  const p2 = streamLines(dirChild, cap)
+  p1.catch(() => { dirChild.stdout?.destroy(); dirChild.kill() })
+  p2.catch(() => { child.stdout?.destroy(); child.kill() })
+  return Promise.all([p1, p2]).then(([matches, dirs]) => {
     const paths = normalizeEnginePaths(matches.lines)
     const dirSet = new Set(normalizeEnginePaths(dirs.lines))
     return {

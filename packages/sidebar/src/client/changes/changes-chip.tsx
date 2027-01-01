@@ -7,7 +7,7 @@ import type { SidebarStore } from '../shell/state.ts'
  * back to the front and when the pointer reaches it, and gets every newer answer that another view asked for.
  */
 import { IconBranchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
 import { useSessionRoot } from '../shell/use-session-root.ts'
 import { Tip, useGitStatus } from '../ui/index.ts'
@@ -28,16 +28,21 @@ export function registerChangesChip(ctx: Context, store: SidebarStore): () => vo
     const running = useSession(snapshot => snapshot.running)
     const cwd = useSessionRoot(ctx, session, { visible: false })
     const { snapshot, refresh } = useGitStatus({ sessionId: session, cwd }, { visible: enabled, poll: false })
+    const wasRunningRef = useRef(running)
+    const lastHoverRefreshRef = useRef(0)
     useEffect(() => {
-      if (enabled && !running)
+      const wasRunning = wasRunningRef.current
+      wasRunningRef.current = running
+      if (enabled && wasRunning && !running)
         refresh()
     }, [enabled, running, refresh])
-    useEffect(() => {
-      if (!enabled)
+    const refreshOnHover = (): void => {
+      const now = Date.now()
+      if (now - lastHoverRefreshRef.current < 5_000)
         return
-      window.addEventListener('focus', refresh)
-      return () => { window.removeEventListener('focus', refresh) }
-    }, [enabled, refresh])
+      lastHoverRefreshRef.current = now
+      refresh()
+    }
     if (!enabled || snapshot === null || !snapshot.isRepo)
       return null
     let added = 0
@@ -59,7 +64,7 @@ export function registerChangesChip(ctx: Context, store: SidebarStore): () => vo
           className={css.composerChip}
           data-changes-chip=""
           aria-label={`${branch} +${added} -${deleted}. ${hint}`}
-          onPointerEnter={refresh}
+          onPointerEnter={refreshOnHover}
           onClick={() => { ctx.get('betterSidebar')?.openTab({ type: 'git' }, { sessionId: session, cwd }) }}
         >
           <IconBranchOutlineRegular size={12} />

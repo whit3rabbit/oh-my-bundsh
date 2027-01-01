@@ -51,15 +51,24 @@ export class Poll {
     }
   }
 
+  private errors = 0
+
   private next(delay: number): void {
     if (this.timer !== undefined || this.running || this.wanted.size === 0) return
     this.timer = setTimeout(() => {
       this.timer = undefined
-      this.running = this.look().then(() => { this.report(undefined) }, (error: unknown) => { this.report(error instanceof Error ? error.message : String(error)) })
+      this.running = this.look()
+        .then(() => {
+          this.errors = 0
+          this.report(undefined)
+        }, (error: unknown) => {
+          this.errors = Math.min(this.errors + 1, 6)
+          this.report(error instanceof Error ? error.message : String(error))
+        })
         .finally(() => {
           this.running = undefined
           if (this.wanted.size === 0) this.forget()
-          else this.next(this.every)
+          else this.next(this.errors > 0 ? Math.min(this.every * 2 ** this.errors, 60_000) : this.every)
         })
     }, delay)
     // It must not keep the engine alive.

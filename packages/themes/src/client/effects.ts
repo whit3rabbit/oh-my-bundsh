@@ -20,6 +20,9 @@ export function effect(canvas: HTMLCanvasElement, name: Effect, accent: Rgba): F
   const colors = shades(accent)
   let image: ImageData | undefined
   const distance = Float32Array.from({ length: name === 'dots' ? width * height : 0 }, (_, i) => Math.hypot(i % width - width / 2, Math.floor(i / width) - height / 2) * 0.16)
+  const across = new Float32Array(name === 'dots' ? width : 0)
+  const down = new Float32Array(name === 'dots' ? height : 0)
+  const slanted = new Float32Array(name === 'dots' ? width + height : 0)
   const draw: Record<Effect, (pen: CanvasRenderingContext2D, t: number) => void> = {
     aurora(pen, t) {
       pen.clearRect(0, 0, width, height)
@@ -48,12 +51,16 @@ export function effect(canvas: HTMLCanvasElement, name: Effect, accent: Rgba): F
     dots(pen, t) {
       if (!image) {
         image = pen.createImageData(width, height)
-        for (let at = 0; at < image.data.length; at += 4) image.data.set([accent[0], accent[1], accent[2]], at)
+        for (let at = 0; at < image.data.length; at += 4) {
+          image.data[at] = accent[0]
+          image.data[at + 1] = accent[1]
+          image.data[at + 2] = accent[2]
+        }
       }
       // Only the opacity changes, and each swell but the last depends on one number. This runs for every dot of every frame.
-      const across = Float32Array.from({ length: width }, (_, x) => Math.sin(x * 0.11 + t * 0.6))
-      const down = Float32Array.from({ length: height }, (_, y) => Math.sin(y * 0.17 - t * 0.45))
-      const slanted = Float32Array.from({ length: width + height }, (_, sum) => Math.sin(sum * 0.07 + t * 0.35))
+      for (let x = 0; x < width; x++) across[x] = Math.sin(x * 0.11 + t * 0.6)
+      for (let y = 0; y < height; y++) down[y] = Math.sin(y * 0.17 - t * 0.45)
+      for (let sum = 0; sum < width + height; sum++) slanted[sum] = Math.sin(sum * 0.07 + t * 0.35)
       let at = 3
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++, at += 4) {

@@ -204,6 +204,7 @@ interface CatalogRefreshFace {
 function useSubagentLive(
   rootId: string | undefined,
   active: boolean,
+  hasLiveActivity: boolean,
 ): Readonly<Record<string, SidebarChildLiveView>> {
   const [live, setLive] = useState<Readonly<Record<string, SidebarChildLiveView>>>(NO_LIVE)
   /**
@@ -239,17 +240,26 @@ function useSubagentLive(
       ? current
       : result.live))
   }, [rootId])
-  usePolling(rootId !== undefined && active, poll, {
+  // Always fetch once when opening the tab or when live activity settles, and
+  // keep polling on the 3 s cadence only while the tree is actively running.
+  useEffect(() => {
+    if (rootId === undefined || !active)
+      return
+    const controller = new AbortController()
+    void poll(controller.signal).catch(() => {})
+    return () => { controller.abort() }
+  }, [rootId, active, hasLiveActivity, poll])
+  usePolling(rootId !== undefined && active && hasLiveActivity, poll, {
     intervalMs: POLL_MS,
     mode: 'self-scheduling',
-    immediate: true,
+    immediate: false,
   })
 
   return live
 }
 
 /** The folded workflow runs of the tree (poll-driven; empty when none). */
-function useWorkflowRuns(rootId: string | undefined, active: boolean): readonly WorkflowRunView[] {
+function useWorkflowRuns(rootId: string | undefined, active: boolean, hasLiveActivity: boolean): readonly WorkflowRunView[] {
   const [runs, setRuns] = useState<readonly WorkflowRunView[]>(NO_RUNS)
   const published = useRef<readonly WorkflowRunView[]>(NO_RUNS)
   useEffect(() => {
@@ -274,10 +284,17 @@ function useWorkflowRuns(rootId: string | undefined, active: boolean): readonly 
       ? current
       : result.runs))
   }, [rootId])
-  usePolling(rootId !== undefined && active, poll, {
+  useEffect(() => {
+    if (rootId === undefined || !active)
+      return
+    const controller = new AbortController()
+    void poll(controller.signal).catch(() => {})
+    return () => { controller.abort() }
+  }, [rootId, active, hasLiveActivity, poll])
+  usePolling(rootId !== undefined && active && hasLiveActivity, poll, {
     intervalMs: TELEMETRY_POLL_MS,
     mode: 'self-scheduling',
-    immediate: true,
+    immediate: false,
   })
   return runs
 }
@@ -368,8 +385,28 @@ export function SubagentView(props: {
   const rootSummary = rootId === undefined
     ? undefined
     : byId[rootId]
-  const live = useSubagentLive(rootId, active)
-  const runs = useWorkflowRuns(rootId, active)
+  const [childRunning, setChildRunning] = useState(false)
+  const hasLiveActivity = useMemo(() => {
+    if (rootId === undefined)
+      return false
+    if (childRunning || byId[rootId]?.running === true)
+      return true
+    for (const id of treeSessionIds(byId, rootId)) {
+      if (byId[id]?.running === true)
+        return true
+      const entries = catalogs[id]?.entries
+      if (entries?.some(entry => byId[entry.id]?.running === true) === true)
+        return true
+    }
+    return false
+  }, [rootId, byId, catalogs, childRunning])
+  const live = useSubagentLive(rootId, active, hasLiveActivity)
+  const runs = useWorkflowRuns(rootId, active, hasLiveActivity)
+  useEffect(() => {
+    // A workflow can go on while none of the listed sessions runs.
+    const anyLive = Object.values(live).some(entry => entry.running === true) || runs.some(run => run.finishedAt === undefined)
+    setChildRunning(prev => (prev === anyLive ? prev : anyLive))
+  }, [live, runs])
   // The root-led team, straight off the SAME snapshot the catalogs come from
   // (see team-projection.ts): undefined = no team here (no experimental layer,
   // or the root is not a Lead), which is exactly the "hide the strip" state.

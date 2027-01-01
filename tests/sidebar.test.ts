@@ -297,6 +297,17 @@ describe('saving a file in the editor', () => {
     expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('new\n')
   })
 
+  test('goes on after a save made the file larger than the editor opens', async () => {
+    const work = temp()
+    writeFileSync(join(work, 'big.txt'), 'old\r\n')
+    const large = 'some text\n'.repeat(540_000)
+    await writeWorkspaceText({ cwd: work, path: 'big.txt', content: large })
+    expect(statSync(join(work, 'big.txt')).size).toBeGreaterThan(5 * 1024 * 1024)
+    await writeWorkspaceText({ cwd: work, path: 'big.txt', content: `${large}more\n` })
+    await writeWorkspaceText({ cwd: work, path: 'big.txt', content: 'short\n' })
+    expect(readFileSync(join(work, 'big.txt'), 'utf8')).toBe('short\r\n')
+  })
+
   // What does not decode is shown as U+FFFD, and a save would write that over every such byte, on untouched lines too.
   test('never writes back a file that did not decode without loss, and does not offer to edit it', async () => {
     const work = temp()

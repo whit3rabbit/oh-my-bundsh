@@ -53,14 +53,21 @@ export class FreshLsp extends Lsp {
     }) : provider)
   }
 
-  /** Processes started so far, by server and directory. */
+  /** Processes started so far, by server and directory (bounded LRU). */
   private readonly starts = new Map<string, number>()
 
   /** @returns a view of `subprocess` for the server `id` alone, which counts what it starts. `patient` compares the counts, also to see that another process answered. */
   countStarts(id: string, subprocess: Context['subprocess']): Context['subprocess'] {
     const spawn: Context['subprocess']['spawn'] = (spec) => {
       const key = `${id}\0${spec.cwd}`
-      this.starts.set(key, (this.starts.get(key) ?? 0) + 1)
+      const next = (this.starts.get(key) ?? 0) + 1
+      this.starts.delete(key)
+      this.starts.set(key, next)
+      while (this.starts.size > 256) {
+        const oldest = this.starts.keys().next().value
+        if (oldest === undefined) break
+        this.starts.delete(oldest)
+      }
       return subprocess.spawn(spec)
     }
     return new Proxy(subprocess, {
@@ -100,6 +107,16 @@ export class FreshLsp extends Lsp {
     return await this.withUnavailableReason(request.filePath, () => super.rename(request, signal))
   }
 
+  /** Rename using an already-refreshed workspace baseline (avoids N+3 scans during alias collection). */
+  async renameFresh(...[request, signal]: Parameters<Lsp['rename']>): ReturnType<Lsp['rename']> {
+    return await this.withUnavailableReason(request.filePath, () => super.rename(request, signal))
+  }
+
+  /** Query using an already-refreshed workspace baseline. */
+  async queryFresh(...[request, signal]: Parameters<Lsp['query']>): ReturnType<Lsp['query']> {
+    return await this.withUnavailableReason(request.filePath, () => super.query(request, signal))
+  }
+
   private async withUnavailableReason<T>(filePath: string, run: () => Promise<T>): Promise<T> {
     try {
       return await run()
@@ -115,19 +132,23 @@ export class FreshLsp extends Lsp {
   private refreshLocks = new Map<string, Promise<boolean>>()
 
   /** @returns whether the servers now know the files as they are. */
-  private refresh(workspaceRoot: string, signal?: AbortSignal): Promise<boolean> {
-    const previous = this.refreshLocks.get(workspaceRoot) ?? Promise.resolve(true)
+  private async refresh(workspaceRoot: string, signal?: AbortSignal): Promise<boolean> {
+    let lockKey = workspaceRoot
+    try {
+      lockKey = (await canonicalizeWorkspace(this.ctx.fs, workspaceRoot, signal)).canonicalPath
+    } catch { /* Fall back to raw path if canonicalization fails. */ }
+    const previous = this.refreshLocks.get(lockKey) ?? Promise.resolve(true)
     const run = previous.then(async () => {
-      const prepared = await this.changes.prepare(workspaceRoot)
+      const prepared = await this.changes.prepare(lockKey)
       if (prepared.changes === undefined) return false
       await this.filesChanged(workspaceRoot, prepared.changes, signal)
       prepared.commit()
       return true
     })
     const tail = run.then(() => true, () => true)
-    this.refreshLocks.set(workspaceRoot, tail)
+    this.refreshLocks.set(lockKey, tail)
     return run.finally(() => {
-      if (this.refreshLocks.get(workspaceRoot) === tail) this.refreshLocks.delete(workspaceRoot)
+      if (this.refreshLocks.get(lockKey) === tail) this.refreshLocks.delete(lockKey)
     })
   }
 

@@ -2,7 +2,8 @@
  * Serves each plugin's preview.svg to the Plugins page. client.js does the rest there. Titles, explanations and icons
  * come from the engine, which reads them from each package without starting it, so a plugin that is off is shown too.
  */
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -28,13 +29,29 @@ interface Engine {
 
 export function apply(ctx: Context): void {
   const { webServer, pluginPackages, baseUrl = import.meta.url } = ctx as unknown as Engine
+  const cache = new Map<string, { path: string; mtimeMs: number; size: number; bytes: Buffer; etag: string }>()
 
-  async function preview(url: string): Promise<Buffer | undefined> {
+  async function preview(url: string): Promise<{ bytes: Buffer; etag: string } | undefined> {
     if (!URL.canParse(url, 'http://localhost')) return undefined
     // The pattern leaves no way to name a file outside of our packages.
     const short = /^\/bundsh-gallery\/([a-z\d-]+)\.svg$/u.exec(new URL(url, 'http://localhost').pathname)?.[1]
     const dir = short && pluginPackages.packageOf(`@bundsh/${short}`, baseUrl)?.dir
-    return dir ? readFile(join(dir, 'preview.svg')).catch(() => undefined) : undefined
+    if (!short || !dir) return undefined
+    const path = join(dir, 'preview.svg')
+    const st = await stat(path).catch(() => undefined)
+    if (!st?.isFile()) {
+      cache.delete(short)
+      return undefined
+    }
+    const cached = cache.get(short)
+    if (cached && cached.path === path && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+      return { bytes: cached.bytes, etag: cached.etag }
+    }
+    const bytes = await readFile(path).catch(() => undefined)
+    if (!bytes) return undefined
+    const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
+    cache.set(short, { path, mtimeMs: st.mtimeMs, size: st.size, bytes, etag })
+    return { bytes, etag }
   }
 
   ctx.effect(() => webServer.register({
@@ -42,9 +59,18 @@ export function apply(ctx: Context): void {
     async handler(req, res) {
       const file = req.method === 'GET' ? await preview(req.url ?? '') : undefined
       // An SVG that is opened by itself is a page of this site. This one may not load or run anything.
-      if (file) res.writeHead(200, { 'content-type': 'image/svg+xml', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' })
-      else res.writeHead(404)
-      res.end(file)
+      if (file) {
+        if (req.headers['if-none-match'] === file.etag) {
+          res.writeHead(304, { etag: file.etag, 'cache-control': 'no-cache' })
+          res.end()
+          return
+        }
+        res.writeHead(200, { 'content-type': 'image/svg+xml', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', etag: file.etag })
+        res.end(file.bytes)
+        return
+      }
+      res.writeHead(404)
+      res.end()
     },
   }), 'bundsh-gallery: previews')
 }

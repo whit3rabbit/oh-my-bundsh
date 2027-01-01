@@ -209,11 +209,19 @@ export function TreePanel(props: {
   useEffect(() => {
     if (visible === false)
       return
+    let lastFocusBump = 0
     const bump = (): void => { setRefreshTick(tick => tick + 1) }
-    window.addEventListener('focus', bump)
+    const onFocus = (): void => {
+      const now = Date.now()
+      if (now - lastFocusBump < 5_000)
+        return
+      lastFocusBump = now
+      bump()
+    }
+    window.addEventListener('focus', onFocus)
     window.addEventListener('dsh-sidebar:refresh-files', bump)
     return () => {
-      window.removeEventListener('focus', bump)
+      window.removeEventListener('focus', onFocus)
       window.removeEventListener('dsh-sidebar:refresh-files', bump)
     }
   }, [visible])
@@ -331,6 +339,8 @@ export function TreePanel(props: {
       : excludeKey.split('\0')
     const timer = window.setTimeout(() => {
       api.fsSearch({ sessionId, cwd }, needle, patterns, controller.signal).then((found) => {
+        if (controller.signal.aborted)
+          return
         setResults(found)
         setError(null)
       }).catch((failure: unknown) => {

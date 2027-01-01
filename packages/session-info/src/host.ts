@@ -215,7 +215,7 @@ export function indexOf(events: readonly Seen[], priceOf: PriceOf, inherited = 0
 
 /** The bytes of `text` in UTF-8. */
 export function bytesOf(text: string): number {
-  return new TextEncoder().encode(text).byteLength
+  return Buffer.byteLength(text, 'utf8')
 }
 
 /** `event.data` as a record, whatever its kind. */

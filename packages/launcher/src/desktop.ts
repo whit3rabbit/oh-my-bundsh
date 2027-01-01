@@ -1,6 +1,6 @@
 /** `bundsh desktop`: the engine's window around this launcher, and the icon that opens it. */
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import upstream from '../upstream.json' with { type: 'json' }
@@ -132,13 +132,19 @@ export function hasIcon(home: string): boolean {
 
 /** Copy a file unless it is the same. Renamed into place, because the app may be running. */
 function copy(from: string, to: string, mode: number): void {
-  if (existsSync(to) && readFileSync(from).equals(readFileSync(to))) return
+  const target = statSync(to, { throwIfNoEntry: false })
+  if (target && target.isFile() && statSync(from).size === target.size && readFileSync(from).equals(readFileSync(to))) return
   mkdirSync(dirname(to), { recursive: true })
   const partial = `${to}.${process.pid}.partial`
-  copyFileSync(from, partial)
-  // An installation that belongs to root may be read-only, and copies keep that.
-  chmodSync(partial, mode)
-  renameSync(partial, to)
+  try {
+    copyFileSync(from, partial)
+    // An installation that belongs to root may be read-only, and copies keep that.
+    chmodSync(partial, mode)
+    renameSync(partial, to)
+  } catch (error) {
+    rmSync(partial, { force: true })
+    throw error
+  }
 }
 
 /** One argument of a desktop entry: quoted for its command line, and then escaped as a value of the file. */

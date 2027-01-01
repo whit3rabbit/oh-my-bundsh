@@ -104,7 +104,7 @@ export function registerRoutes(ctx: Context, library: ThemeLibrary): () => void 
     } satisfies Route,
     post('/choose', body => library.choose(body.choice)),
     post('/select', body => library.select(body.id === null ? null : idOf(body))),
-    post('/inspect', body => library.inspect(filesOf(body))),
+    post('/inspect', body => library.inspectAsync(filesOf(body))),
     post('/import', async body => library.save(filesOf(body))),
     post('/delete', async (body) => { await library.remove(idOf(body)) }),
     post('/export', (body) => {

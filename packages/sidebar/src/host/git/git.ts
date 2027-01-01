@@ -994,7 +994,14 @@ export function repoRoots(cwd: string): Promise<string[]> {
     return pending
   const promise = discoverRepoRoots(cwd).then(
     (roots) => {
+      repoRootsCache.delete(cwd)
       repoRootsCache.set(cwd, { roots, expires: Date.now() + DISCOVERY_CACHE_TTL_MS })
+      while (repoRootsCache.size > 256) {
+        const oldest = repoRootsCache.keys().next().value
+        if (oldest === undefined)
+          break
+        repoRootsCache.delete(oldest)
+      }
       repoRootsInFlight.delete(cwd)
       return roots
     },
@@ -1488,8 +1495,10 @@ export async function listedWorktrees(cwd: string): Promise<GitWorktreeRecord[]>
       worktreeListSupportsZ = true
     }
     catch {
-      worktreeListSupportsZ = false
       raw = await runGit(cwd, ['worktree', 'list', '--porcelain'])
+      // Only cache the downgrade when the fallback actually succeeds, so a
+      // transient failure (timeout / permission) does not disable -z forever.
+      worktreeListSupportsZ = false
     }
   }
   return parseWorktreeList(raw)
@@ -1537,16 +1546,25 @@ export async function worktrees(cwd: string): Promise<GitWorktree[]> {
     return []
   const currentRoot = await repoRoot(cwd)
   const listed = await listedWorktrees(cwd)
-  const rows = await Promise.all(listed.map(async (entry, index): Promise<GitWorktree> => ({
-    path: entry.path,
-    // Git lists the main one first.
-    main: index === 0,
-    branch: entry.branch,
-    current: pathIdentity(entry.path) === pathIdentity(currentRoot),
-    // One stale/permission-raced linked checkout must not hide the valid
-    // current repository from the panel. Targeted operations still fail loud.
-    changes: await countChanges(entry.path).catch(() => 0),
-  })))
+  const rows: GitWorktree[] = new Array(listed.length)
+  let nextIndex = 0
+  const workers = Array.from({ length: Math.min(REPOSITORY_SUMMARY_CONCURRENCY, listed.length) }, async () => {
+    while (nextIndex < listed.length) {
+      const index = nextIndex++
+      const entry = listed[index]!
+      rows[index] = {
+        path: entry.path,
+        // Git lists the main one first.
+        main: index === 0,
+        branch: entry.branch,
+        current: pathIdentity(entry.path) === pathIdentity(currentRoot),
+        // One stale/permission-raced linked checkout must not hide the valid
+        // current repository from the panel. Targeted operations still fail loud.
+        changes: await countChanges(entry.path).catch(() => 0),
+      }
+    }
+  })
+  await Promise.all(workers)
   return rows.sort((left, right) => Number(right.current) - Number(left.current))
 }
 

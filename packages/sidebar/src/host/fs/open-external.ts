@@ -9,9 +9,10 @@
  * WSL is special: Node reports `linux`, while the actual desktop handlers live
  * on Windows, so its commands cross the interop boundary explicitly.
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { promisify } from 'node:util'
 import { trustedPath, trustedProgram } from '../trusted-path.ts'
 import { SidebarError } from '../wire.ts'
 import { messageOf, parentOf, requireAbsolute } from './fs-tree.ts'
@@ -61,16 +62,23 @@ export interface LaunchExternalOptions {
   spawn?: typeof spawn
 }
 
+const execFileAsync = promisify(execFile)
+let cachedWslFromProc: boolean | undefined
+const wslExecutableCache = new Map<string, string>()
+
 /** True when this Linux host is backed by Windows Subsystem for Linux. */
 export function isWslRuntime(): boolean {
   if (process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP)
     return true
+  if (cachedWslFromProc !== undefined)
+    return cachedWslFromProc
   try {
-    return /microsoft|wsl/i.test(readFileSync('/proc/version', 'utf8'))
+    cachedWslFromProc = /microsoft|wsl/i.test(readFileSync('/proc/version', 'utf8'))
   }
   catch {
-    return false
+    cachedWslFromProc = false
   }
+  return cachedWslFromProc
 }
 
 /**
@@ -78,9 +86,31 @@ export function isWslRuntime(): boolean {
  * `appendWindowsPath=false` cannot make the helper disappear from PATH.
  */
 function wslPath(mode: '-u' | '-w', value: string): string {
+  if (mode === '-u') {
+    const cached = wslExecutableCache.get(value)
+    if (cached !== undefined)
+      return cached
+  }
   const translated = execFileSync('/usr/bin/wslpath', [mode, value], { encoding: 'utf8' }).trim()
   if (translated === '')
     throw new Error(`wslpath returned no translation for ${value}`)
+  if (mode === '-u')
+    wslExecutableCache.set(value, translated)
+  return translated
+}
+
+async function wslPathAsync(mode: '-u' | '-w', value: string): Promise<string> {
+  if (mode === '-u') {
+    const cached = wslExecutableCache.get(value)
+    if (cached !== undefined)
+      return cached
+  }
+  const { stdout } = await execFileAsync('/usr/bin/wslpath', [mode, value], { encoding: 'utf8', timeout: 10_000 })
+  const translated = stdout.trim()
+  if (translated === '')
+    throw new Error(`wslpath returned no translation for ${value}`)
+  if (mode === '-u')
+    wslExecutableCache.set(value, translated)
   return translated
 }
 
@@ -366,7 +396,7 @@ function launchChain(
       try {
         // By name, a program that a repository put on PATH could be the one that starts.
         const safePath = trustedPath(cwd)
-        const command = isAbsolute(spec.command) ? spec.command : trustedProgram(spec.command, cwd)
+        const command = isAbsolute(spec.command) ? spec.command : trustedProgram(spec.command, cwd, safePath)
         if (command === undefined)
           throw new Error('not found on PATH')
         child = spawnExternal(command, spec.args, { detached: true, stdio: 'ignore', env: { ...process.env, PATH: safePath } })
@@ -413,18 +443,26 @@ export function launchExternal(
 
   // Validation stays synchronous and ahead of every spawn: a relative path or
   // a non-scheme URL throws here, so nothing is launched for a bad request.
-  let chain: ExternalCommand[]
   if (action === 'reveal') {
-    chain = [
-      revealCommand(requireAbsolute(value), platform, commandOptions),
-    ]
+    const abs = requireAbsolute(value)
+    if (wsl && platform !== 'darwin' && platform !== 'win32' && platform !== 'android'
+      && commandOptions.toWindowsPath === undefined && commandOptions.windowsExecutable === undefined) {
+      return Promise.all([
+        wslPathAsync('-w', abs),
+        wslPathAsync('-u', 'C:\\Windows\\explorer.exe'),
+      ]).then(([winPath, exe]) => launchChain(action, [{ command: exe, args: ['/select,', explorerSelectTarget(winPath)] }], options.spawn ?? spawn, options.cwd))
+    }
+    const chain = [revealCommand(abs, platform, commandOptions)]
+    return launchChain(action, chain, options.spawn ?? spawn, options.cwd)
   }
-  else {
-    let url = validateExternalUrl(value)
-    if (wsl)
-      url = wslRemoteEditorUrl(url, options.distroName ?? process.env.WSL_DISTRO_NAME ?? '')
-    chain = urlCommands(url, platform, commandOptions)
+  let url = validateExternalUrl(value)
+  if (wsl)
+    url = wslRemoteEditorUrl(url, options.distroName ?? process.env.WSL_DISTRO_NAME ?? '')
+  if (wsl && platform !== 'darwin' && platform !== 'win32' && platform !== 'android'
+    && commandOptions.windowsExecutable === undefined) {
+    return wslPathAsync('-u', 'C:\\Windows\\System32\\rundll32.exe')
+      .then(exe => launchChain(action, [{ command: exe, args: ['url.dll,FileProtocolHandler', url] }], options.spawn ?? spawn, options.cwd))
   }
-
+  const chain = urlCommands(url, platform, commandOptions)
   return launchChain(action, chain, options.spawn ?? spawn, options.cwd)
 }

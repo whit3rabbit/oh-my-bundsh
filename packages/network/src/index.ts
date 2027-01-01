@@ -85,13 +85,17 @@ export function apply(ctx: Context): void {
   }), 'bundsh-network: events')
 
   const inside = async (id: number, at: number): Promise<Detail | undefined> => {
+    const live = await captures.detailAsync(id, at)
+    if (live !== undefined) return live
     await contents.flush()
-    return captures.detail(id, at) ?? (await contents.find(id, at))?.detail
+    return (await contents.find(id, at))?.detail
   }
   const forSessions = sessionEvents(store, audit, inside)
   ctx.effect(() => forSessions.stop, 'bundsh-network: sessions')
   ctx.provide('bundshNetwork' as never, forSessions as never)
 
+  /** Moves with each clear, so that a request from before it, whose body is still being unpacked, does not come back. */
+  let cleared = 0
   let stopPolling: (() => void) | undefined
   const follow = (): void => {
     if (status.audit) stopPolling ??= poll?.want()
@@ -101,11 +105,16 @@ export function apply(ctx: Context): void {
     }
   }
   ctx.effect(() => {
+    const pending = new Set<Promise<void>>()
     const record = (event: NetworkEvent): void => {
       if (!status.audit) return
       audit.add(event)
-      const detail = status.content ? captures.detail(event.id, event.at) : undefined
-      if (detail) contents.add({ ...event, detail })
+      if (!status.content) return
+      const before = cleared
+      const job = captures.detailAsync(event.id, event.at).then((detail) => {
+        if (detail && before === cleared && status.audit && status.content) contents.add({ ...event, detail })
+      }).catch(() => {}).finally(() => { pending.delete(job) })
+      pending.add(job)
     }
     const stop = store.onSettled(record)
     follow()
@@ -114,6 +123,7 @@ export function apply(ctx: Context): void {
       for (const event of store.all()) if (event.state === 'open') record(event)
       stop()
       settings.flush()
+      await Promise.allSettled([...pending])
       await Promise.all([audit.flush(), contents.flush()])
     }
   }, 'bundsh-network: audit')
@@ -229,6 +239,7 @@ export function apply(ctx: Context): void {
       return reply(200, status)
     })
     post(CLEAR_ROUTE, async () => {
+      cleared++
       await Promise.all([audit.clear(), contents.clear()])
       settings.forget()
       forSessions.forget()

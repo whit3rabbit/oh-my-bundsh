@@ -2,7 +2,7 @@
  * Finds what a debugger started. Some debuggers put the program into a process group of its own, which the engine's
  * cleanup does not reach. So each session gets a mark in its environment, which every process below it inherits.
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
 
 export const MARK = 'BUNDSH_DEBUG_SESSION'
 
@@ -12,25 +12,30 @@ export interface Entry { pid: number; parent: number; group: number; started: st
 async function processes(mark: string): Promise<Entry[]> {
   const wanted = `${MARK}=${mark}`
   if (process.platform === 'linux') {
-    return readdirSync('/proc').filter(name => /^\d+$/u.test(name)).flatMap((name) => {
-      try {
-        const stat = readFileSync(`/proc/${name}/stat`, 'latin1')
-        // The name of the program is in parentheses, and can contain anything. State, parent and group follow it.
-        const close = stat.lastIndexOf(')')
-        if (close < 0) return []
-        const fields = stat.slice(close + 2).split(' ')
-        const parent = Number(fields[1])
-        const group = Number(fields[2])
-        if (!Number.isFinite(parent) || !Number.isFinite(group)) return []
-        let environment = ''
+    const names = (await readdir('/proc').catch(() => [] as string[])).filter(name => /^\d+$/u.test(name))
+    const found: Entry[] = []
+    let next = 0
+    const worker = async (): Promise<void> => {
+      while (next < names.length) {
+        const name = names[next++]!
         try {
-          environment = readFileSync(`/proc/${name}/environ`, 'latin1')
-        } catch { /* a process of another user */ }
-        return [{ pid: Number(name), parent, group, started: fields[19] ?? '', marked: environment.split('\0').includes(wanted) }]
-      } catch {
-        return []
+          const stat = await readFile(`/proc/${name}/stat`, 'latin1')
+          // The name of the program is in parentheses, and can contain anything. State, parent and group follow it.
+          const close = stat.lastIndexOf(')')
+          if (close < 0) continue
+          const fields = stat.slice(close + 2).split(' ')
+          const parent = Number(fields[1])
+          const group = Number(fields[2])
+          if (!Number.isFinite(parent) || !Number.isFinite(group)) continue
+          const environment = await readFile(`/proc/${name}/environ`, 'latin1').catch(() => '')
+          found.push({ pid: Number(name), parent, group, started: fields[19] ?? '', marked: environment.split('\0').includes(wanted) })
+        } catch {
+          // Process exited mid-read or belongs to another user.
+        }
       }
-    })
+    }
+    await Promise.all(Array.from({ length: Math.min(32, names.length) }, worker))
+    return found
   }
   if (process.platform !== 'darwin') return []
   const proc = Bun.spawn(['/bin/ps', '-axwwE', '-o', 'pid=,ppid=,pgid=,lstart=,command='], { env: { LC_ALL: 'C' }, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' })

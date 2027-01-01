@@ -2,6 +2,7 @@
  * @bundsh/genui: lets the model answer with cards. This half teaches the model how, on demand, and hands the page the
  * WebAssembly module of genui. `src/client` draws the cards.
  */
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SkillCandidate } from '@deepseek-ai/dsh-skill'
@@ -45,13 +46,31 @@ export async function apply(ctx: Context): Promise<void> {
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
     const { connection } = scope as Context & { connection: ApiRouteHost }
+    let cachedWasm: Promise<{ bytes: Uint8Array<ArrayBuffer>; etag: string }> | undefined
+    const loadWasm = () => {
+      cachedWasm ??= readFile(new URL('./vendor/genui_ffi.wasm', import.meta.url)).then((buf) => {
+        const bytes = new Uint8Array(buf)
+        const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`
+        return { bytes, etag }
+      }).catch((error) => {
+        cachedWasm = undefined
+        throw error
+      })
+      return cachedWasm
+    }
     scope.effect(() => connection.fetch.register({
       path: WASM_ROUTE,
       methods: ['GET'],
       requestBody: 'buffered',
-      fetch: async () => new Response(await readFile(new URL('./vendor/genui_ffi.wasm', import.meta.url)), {
-        headers: { 'content-type': 'application/wasm', 'cache-control': 'no-cache' },
-      }),
+      fetch: async (request) => {
+        const { bytes, etag } = await loadWasm()
+        if (request.headers.get('if-none-match') === etag) {
+          return new Response(null, { status: 304, headers: { etag, 'cache-control': 'no-cache' } })
+        }
+        return new Response(bytes, {
+          headers: { 'content-type': 'application/wasm', 'cache-control': 'no-cache', etag },
+        })
+      },
     }), 'bundsh-genui: module')
   })
 }

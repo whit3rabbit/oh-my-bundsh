@@ -273,6 +273,7 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
   const failures = useRef(0)
   const changes = useRef(0)
   const reads = useRef(0)
+  const loadSeq = useRef(0)
 
   /** An older answer that comes late must not replace a newer one. */
   const readStatus = useCallback(async (): Promise<void> => {
@@ -283,8 +284,10 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
 
   const load = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
+    const seq = ++loadSeq.current
     try {
       const settings = valueOf(await remote.settings.describe())
+      if (seq !== loadSeq.current) return
       const view = settings.namespaces.find(({ ns }) => ns === AUTO_NS)
       if (view === undefined) throw new Error('The engine has no settings for this plugin')
       revision.current = view.revision
@@ -293,10 +296,12 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
       saved.current = next
       setChoice(next)
       const key = keyOf(next)
-      setKeyState(key === undefined ? undefined : valueOf(await remote.credentials.describe([key]))[key])
+      const described = key === undefined ? undefined : valueOf(await remote.credentials.describe([key]))[key]
+      if (seq !== loadSeq.current) return
+      setKeyState(described)
       await readStatus()
     } catch (cause) {
-      setError(localError(messageOf(cause)))
+      if (seq === loadSeq.current) setError(localError(messageOf(cause)))
     }
   }, [remote, readStatus, localError])
 
@@ -319,15 +324,23 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
     let timer: ReturnType<typeof setTimeout> | undefined
     let closed = false
     const later = (): void => {
+      clearTimeout(timer)
+      if (closed || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return
       timer = setTimeout(() => {
         // One that fails says nothing about auto mode, and the next one may work.
         void readStatus().catch(() => {}).then(() => { if (!closed) later() })
       }, ASK_AGAIN)
     }
+    const onVisibility = (): void => {
+      clearTimeout(timer)
+      if (document.visibilityState !== 'hidden') later()
+    }
     later()
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     return () => {
       closed = true
       clearTimeout(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [waiting, readStatus])
 

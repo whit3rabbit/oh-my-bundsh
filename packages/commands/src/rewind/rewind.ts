@@ -66,13 +66,14 @@ export class Rewind {
   /** The turn that `/undo` or `/redo` is about. */
   async next(session: Session, direction: Direction, signal: AbortSignal): Promise<number | undefined> {
     if (direction === 'redo') return this.undone.get(session)?.at(-1)?.seq
+    const events = await session.readEvents()
     const latest = new Map<number, number>()
-    for (const event of await session.readEvents()) if (event.type === 'workspace/changes' as never) latest.set((event.data as { turn: number }).turn, event.seq)
+    for (const event of events) if (event.type === 'workspace/changes' as never) latest.set((event.data as { turn: number }).turn, event.seq)
     let blocked: number | undefined
     for (const [, seq] of [...latest].sort(([a], [b]) => b - a)) {
       if ((this.changes.summary(session.id, seq)?.files.length ?? 0) === 0) continue
       // A turn of which nothing can be put back may stay so, and must not hide the turns before it.
-      if ((await this.plan(session, seq, 'undo', signal)).some(isReady)) return seq
+      if ((await this.plan(session, seq, 'undo', signal, undefined, events)).some(isReady)) return seq
       // If no turn can be undone, the newest one says why. What is left of one that was undone in part is no news.
       if (!this.isUndone(session, seq)) blocked ??= seq
     }
@@ -93,14 +94,15 @@ export class Rewind {
   async view(agent: Agent | undefined, session: Session, seq: number, signal: AbortSignal, direction?: Direction): Promise<FilesView | undefined> {
     const summary = this.changes.summary(session.id, seq)
     if (summary === undefined) return undefined
+    const events = await session.readEvents()
     let undone = direction === 'redo'
-    let steps = await this.plan(session, seq, direction ?? 'undo', signal)
+    let steps = await this.plan(session, seq, direction ?? 'undo', signal, undefined, events)
     if (direction === undefined && this.isUndone(session, seq) && !steps.some(isReady)) {
       undone = true
-      steps = await this.plan(session, seq, 'redo', signal)
+      steps = await this.plan(session, seq, 'redo', signal, undefined, events)
     }
     const refused = this.refusal(agent, session)
-    const again = repeatOf(await session.readEvents(), summary.turn)
+    const again = repeatOf(events, summary.turn)
     return {
       undone, files: steps.map(({ view }) => view), omitted: summary.total - summary.files.length,
       ...refused === undefined ? {} : { refused }, ...again === undefined ? {} : { again },
@@ -114,8 +116,7 @@ export class Rewind {
     const undone = this.undoneFiles(session, seq)
     if (direction === 'redo' && undone.size === 0) throw new RewindError('This turn is not undone.')
     if (direction === 'undo' && undone.size > 0 && chosen.every(index => undone.has(index))) throw new RewindError('This turn is undone already.')
-    this.busy.add(session)
-    try {
+    const perform = async (): Promise<Outcome> => {
       const outcome: Outcome = { done: [], failed: [], lostExecutable: [] }
       const finished = new Set<number>()
       for (const step of await this.plan(session, seq, direction, signal, new Set(chosen))) {
@@ -132,6 +133,11 @@ export class Rewind {
       this.remember(session, seq, direction, finished)
       if (outcome.done.length > 0) this.tell(agent, direction, outcome.done)
       return outcome
+    }
+    this.busy.add(session)
+    try {
+      const maintenance = (agent as Agent & { runMaintenance?: (fn: () => Promise<Outcome>) => Promise<Outcome> }).runMaintenance
+      return typeof maintenance === 'function' ? await maintenance.call(agent, perform) : await perform()
     } finally {
       this.busy.delete(session)
     }
@@ -161,7 +167,7 @@ export class Rewind {
     agent.inject(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'bundsh-rewind' } as never }))
   }
 
-  private async plan(session: Session, seq: number, direction: Direction, signal: AbortSignal, chosen?: ReadonlySet<number>): Promise<Step[]> {
+  private async plan(session: Session, seq: number, direction: Direction, signal: AbortSignal, chosen?: ReadonlySet<number>, events?: readonly SessionEvent[]): Promise<Step[]> {
     const summary = this.changes.summary(session.id, seq)
     if (summary === undefined) throw new RewindError('The files of this turn are not kept any more.')
     const undone = this.undoneFiles(session, seq)
@@ -187,7 +193,7 @@ export class Rewind {
         let checked = await this.check(root, move, signal)
         // Redo deletes only what undo wrote.
         if (typeof checked !== 'string' && direction === 'undo' && move.to === null) {
-          created ??= this.createdBy(session, seq, signal)
+          created ??= this.createdBy(session, seq, signal, events)
           if (!await (await created)(checked, moves.length > 1)) checked = NOT_SHOWN
         }
         if (typeof checked === 'string') {
@@ -205,9 +211,9 @@ export class Rewind {
    * ignores, so a file also looks new when it was there and only the rules changed. Whatever is not certain is a no,
    * because the file would be gone for good.
    */
-  private async createdBy(session: Session, seq: number, signal: AbortSignal): Promise<(ready: Ready, renamed: boolean) => Promise<boolean>> {
+  private async createdBy(session: Session, seq: number, signal: AbortSignal, cachedEvents?: readonly SessionEvent[]): Promise<(ready: Ready, renamed: boolean) => Promise<boolean>> {
     const turn = this.changes.summary(session.id, seq)?.turn
-    const events = await session.readEvents()
+    const events = cachedEvents ?? await session.readEvents()
     const start = events.findIndex(event => event.type === 'turn/start' && event.data.turn === turn)
     const startedAt = events[start]?.time ?? Number.POSITIVE_INFINITY
     // The write tool notes when there was no file before.

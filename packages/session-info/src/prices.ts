@@ -7,9 +7,9 @@ import { modelKey } from './model-key.ts'
 import type { Cost, Facts, Price, Usage } from './shared.ts'
 
 /** In US dollars for a million tokens: input, output, cache read, cache write. Null where the list names none. */
-type Rates = readonly [input: number, output: number, cacheRead: number | null, cacheWrite: number | null]
+export type Rates = readonly [input: number, output: number, cacheRead: number | null, cacheWrite: number | null]
 /** The rates, then those that count for the whole call once its input is larger than `size`. */
-type Row = readonly [...Rates, (readonly (readonly [size: number, ...Rates])[])?]
+export type Row = readonly [...Rates, (readonly (readonly [size: number, ...Rates])[])?]
 export interface PriceList {
   /** The day it was fetched, as `2026-12-28`. */
   date: string

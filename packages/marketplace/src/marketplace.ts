@@ -239,12 +239,14 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       return `${lines.join('\n')}\nInstalled plugins change with /marketplace upgrade.`
     },
     async remove([name = '']) {
-      const { marketplaces, plugins } = store.read()
-      if (!isName(name) || !marketplaces[name]) throw new Error(`There is no marketplace "${name}".`)
-      const used = Object.keys(plugins).filter(id => id.endsWith(`@${name}`))
-      if (used.length > 0) throw new Error(`Uninstall these first: ${used.join(', ')}`)
-      await store.update((state) => { delete state.marketplaces[name] })
-      store.dropCatalog(name)
+      if (!isName(name)) throw new Error(`There is no marketplace "${name}".`)
+      await store.update((state) => {
+        if (!state.marketplaces[name]) throw new Error(`There is no marketplace "${name}".`)
+        const used = Object.keys(state.plugins).filter(id => id.endsWith(`@${name}`))
+        if (used.length > 0) throw new Error(`Uninstall these first: ${used.join(', ')}`)
+        delete state.marketplaces[name]
+        store.dropCatalog(name)
+      })
       await shared.refresh()
       return `Removed ${name}.`
     },
@@ -279,7 +281,9 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       await store.update((state) => { delete state.plugins[id] })
       await servers.stop(id)
       await shared.refresh()
-      rmSync(store.folder(id), { recursive: true, force: true })
+      await store.update((state) => {
+        if (!state.plugins[id]) rmSync(store.folder(id), { recursive: true, force: true })
+      })
       return `Uninstalled ${id}. Files it wrote for itself stay in ${store.data(id)}.`
     },
     enable: ([text]) => toggle(text, true),

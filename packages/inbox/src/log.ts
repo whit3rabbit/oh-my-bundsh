@@ -107,27 +107,42 @@ export class RunLog {
     this.#lock = this.#db = undefined
   }
 
-  /** Rows of a bundsh that ended while its run worked. */
-  #recover(db: Database): void {
+  #lastRecoveryAt = 0
+  #cachedLimits: { value: Limits; version: number } | undefined
+
+  /** Rows of a bundsh that ended while its run worked. Rate-limited so polls do not churn SQLite locks. */
+  #recover(db: Database, force = false): void {
+    const now = this.now()
+    if (!force && now - this.#lastRecoveryAt < 10_000) return
+    this.#lastRecoveryAt = now
     if (this.#lock || db.query('SELECT 1 FROM runs WHERE ended_at IS NULL').get() === null) return
     const lock = this.#take()
     if (!lock) return
     try {
-      db.query(`UPDATE runs SET status = 'interrupted', reason = 'bundsh ended while it worked.', ended_at = ? WHERE ended_at IS NULL`).run(this.now())
+      db.query(`UPDATE runs SET status = 'interrupted', reason = 'bundsh ended while it worked.', ended_at = ? WHERE ended_at IS NULL`).run(now)
     } finally {
       lock.close()
     }
   }
 
   limits(): Limits {
-    return this.#open(false)?.query('SELECT runs, minutes, tokens FROM limits').get() as Limits | null ?? DEFAULTS
+    const db = this.#open(false)
+    if (!db) return DEFAULTS
+    const version = (db.query('PRAGMA data_version').get() as { data_version: number }).data_version
+    if (this.#cachedLimits !== undefined && this.#cachedLimits.version === version) return this.#cachedLimits.value
+    const value = db.query('SELECT runs, minutes, tokens FROM limits').get() as Limits | null ?? DEFAULTS
+    this.#cachedLimits = { value, version }
+    return value
   }
 
   setLimits(limits: Limits): void {
     for (const [name, [least, most]] of Object.entries(LIMIT_RANGES) as [keyof Limits, readonly [number, number]][]) {
       if (!Number.isSafeInteger(limits[name]) || limits[name] < least || limits[name] > most) throw new InboxError(`The limit for ${name} must be a whole number from ${least} to ${most}.`)
     }
-    this.#open(true)!.query('INSERT OR REPLACE INTO limits (id, runs, minutes, tokens) VALUES (1, ?, ?, ?)').run(limits.runs, limits.minutes, limits.tokens)
+    const db = this.#open(true)!
+    db.query('INSERT OR REPLACE INTO limits (id, runs, minutes, tokens) VALUES (1, ?, ?, ?)').run(limits.runs, limits.minutes, limits.tokens)
+    const version = (db.query('PRAGMA data_version').get() as { data_version: number }).data_version
+    this.#cachedLimits = { value: { ...limits }, version }
   }
 
   used(): { runs: number; tokens: number } {
@@ -145,7 +160,7 @@ export class RunLog {
   /** Only one run works at a time, in all processes together, and none starts once a limit is reached. */
   begin(run: NewRun): number {
     const db = this.#open(true)!
-    this.#recover(db)
+    this.#recover(db, true)
     const lock = this.#lock ? undefined : this.#take()
     if (!lock) throw new InboxError('Another run works now. Wait for it, or stop it.')
     try {

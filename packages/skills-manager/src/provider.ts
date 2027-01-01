@@ -107,29 +107,32 @@ export class SkillsManagerProvider {
     this.invalidate()
   }
 
+  private migration: Promise<void> = Promise.resolve()
+
   setBridge(bridge: MarketplaceBridge | undefined): void {
     this.bridge = bridge
     if (bridge) {
-      const localDisabled = this.store.read().disabledSkills.filter(isSkillName)
-      if (localDisabled.length > 0) {
-        void (async () => {
-          const migrated: string[] = []
-          for (const name of localDisabled) {
-            try {
-              await bridge.setSkillDisabled(name, true)
-              migrated.push(name)
-            } catch {
-              // Keep failed entries locally disabled so we retry rather than re-enabling them silently.
-            }
+      this.migration = this.migration.then(async () => {
+        const localDisabled = this.store.read().disabledSkills.filter(isSkillName)
+        if (localDisabled.length === 0) return
+        const migrated: string[] = []
+        for (const name of localDisabled) {
+          // Re-check in case the user toggled this skill concurrently while migration ran.
+          if (!this.store.read().disabledSkills.includes(name)) continue
+          try {
+            await bridge.setSkillDisabled(name, true)
+            migrated.push(name)
+          } catch {
+            // Keep failed entries locally disabled so we retry rather than re-enabling them silently.
           }
-          if (migrated.length > 0) {
-            await this.store.update((state) => {
-              state.disabledSkills = state.disabledSkills.filter(name => !migrated.includes(name))
-            }).catch(() => {})
-          }
-          this.invalidate()
-        })()
-      }
+        }
+        if (migrated.length > 0) {
+          await this.store.update((state) => {
+            state.disabledSkills = state.disabledSkills.filter(name => !migrated.includes(name))
+          }).catch(() => {})
+        }
+        this.invalidate()
+      })
     }
     this.invalidate()
   }

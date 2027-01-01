@@ -587,10 +587,12 @@ async function attachFsWatch(
           ws.send(JSON.stringify({ dir, ok: false }))
       },
     )
-    ws.on('close', () => { watchers.close() })
-    ws.on('error', () => { watchers.close() })
+    const watchedDirs = new Map<string, string>()
+    let frameQueue: Promise<void> = Promise.resolve()
+    ws.on('close', () => { watchers.close(); watchedDirs.clear() })
+    ws.on('error', () => { watchers.close(); watchedDirs.clear() })
     ws.on('message', (data) => {
-      void handleFsWatchFrame(ctx, ws, watchers, sessionId, data)
+      frameQueue = frameQueue.then(() => handleFsWatchFrame(ctx, ws, watchers, watchedDirs, sessionId, data)).catch(() => {})
     })
   }
   catch (error) {
@@ -605,6 +607,7 @@ async function attachFsWatch(
  * @param ctx - host plugin context.
  * @param ws - the owning socket.
  * @param watchers - the socket's watcher set.
+ * @param watchedDirs - raw path -> resolved dir registered by this socket.
  * @param sessionId - the session the socket was opened for.
  * @param data - the raw frame text.
  */
@@ -612,6 +615,7 @@ async function handleFsWatchFrame(
   ctx: Context,
   ws: WebSocket,
   watchers: DirectoryWatchers,
+  watchedDirs: Map<string, string>,
   sessionId: string,
   data: unknown,
 ): Promise<void> {
@@ -630,17 +634,31 @@ async function handleFsWatchFrame(
   if (path === undefined || path === '')
     return
   try {
-    const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
-    if (ws.readyState !== WebSocket.OPEN)
-      return
-    const dir = resolveTarget(cwd, path)
     if (frame.op === 'unwatch') {
-      watchers.remove(dir)
+      const registered = watchedDirs.get(path)
+      if (registered !== undefined) {
+        watchedDirs.delete(path)
+        watchers.remove(registered)
+        return
+      }
+      const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
+      if (ws.readyState !== WebSocket.OPEN)
+        return
+      watchers.remove(resolveTarget(cwd, path))
       return
     }
     if (frame.op !== 'watch')
       return
+    const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
+    if (ws.readyState !== WebSocket.OPEN)
+      return
+    const dir = resolveTarget(cwd, path)
+    const previous = watchedDirs.get(path)
+    if (previous !== undefined && previous !== dir)
+      watchers.remove(previous)
     const ok = watchers.add(dir)
+    if (ok)
+      watchedDirs.set(path, dir)
     if (ws.readyState === WebSocket.OPEN)
       ws.send(JSON.stringify({ dir, ok }))
   }

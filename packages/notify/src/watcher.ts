@@ -76,6 +76,11 @@ export class Watcher<Id extends string> {
       this.#shown.delete(id)
       close()
     }
+    for (const id of this.#worked) if (!statuses.has(id)) this.#worked.delete(id)
+    for (const id of this.#ended) if (!statuses.has(id)) this.#ended.delete(id)
+    for (const id of [...this.#waiting.keys()]) if (!statuses.has(id)) this.#cancel(id)
+    const cutoff = Date.now() - TOLD
+    for (const [id, at] of this.#told) if (at < cutoff) this.#told.delete(id)
   }
 
   /** Another tab showed this session, or the user is looking at it there. */
