@@ -8,7 +8,79 @@ window.__ModuleLoader__.load({
     const SCOPE = '@bundsh/'
     const PRODUCT = 'Oh My BunDSH'
 
+    /** UI copy: zh first, en typed to its keys. Titles and descriptions of the plugins themselves are the engine's. */
+    const NS = 'bundsh-gallery'
+    const zh = {
+      toggleSwitchLabel: '打开或关闭 {name}',
+      didNotStart: '{name} 没有启动：{diagnostic}',
+      statusOn: '开',
+      statusOff: '关',
+      switching: '切换中…',
+      turnOn: '打开',
+      turnOff: '关闭',
+      turnAria: '{state} {name}',
+      stateOn: '打开',
+      stateOff: '关闭',
+      previewAlt: '{name} 能做什么',
+      details: '详情',
+      packageLabel: '包名',
+      inTerminal: '在终端里',
+      refused: '{name} 无法{state}。',
+      refusedDiagnostic: '{name} 无法{state}。{diagnostic}',
+      overridden: '{name} 由你自己的设置决定。请在 cordis.patch.yml 中查找它的条目。',
+      restartRequired: '已保存。重启 bundsh 以{state} {name}。',
+    }
+    const en = {
+      toggleSwitchLabel: 'Turn {name} on or off',
+      didNotStart: '{name} did not start: {diagnostic}',
+      statusOn: 'On',
+      statusOff: 'Off',
+      switching: 'Switching…',
+      turnOn: 'Turn on',
+      turnOff: 'Turn off',
+      turnAria: 'Turn {name} {state}',
+      stateOn: 'on',
+      stateOff: 'off',
+      previewAlt: 'What {name} does',
+      details: 'Details',
+      packageLabel: 'Package',
+      inTerminal: 'In a terminal',
+      refused: '{name} could not be turned {state}.',
+      refusedDiagnostic: '{name} could not be turned {state}.{diagnostic}',
+      overridden: 'Your own settings decide this for {name}. Look for its entry in cordis.patch.yml.',
+      restartRequired: 'Saved. Restart bundsh to turn {name} {state}.',
+    }
+
+    /** `{name}` placeholders, without expanding `$&` and friends in a value. */
+    function fill(text, params) {
+      if (params === undefined) return text
+      let out = text
+      for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
+      return out
+    }
+
+    /** English by default, or Chinese when the browser speaks it. Without the host's locale service. */
+    function browserT(key, params) {
+      const language = typeof navigator === 'undefined' ? undefined : navigator.language
+      const dicts = (language ?? 'en').toLowerCase().startsWith('zh') ? zh : en
+      return fill(dicts[key] ?? key, params)
+    }
+
+    /** With the host's locale service, `t` follows the Language setting live. Registered once. */
+    let registered = false
+    function makeT(ctx) {
+      const service = ctx.locale
+      if (service === undefined || typeof service.register !== 'function') return browserT
+      if (!registered) {
+        service.register(NS, { zh, en })
+        registered = true
+      }
+      const host = service.bind(NS)
+      return (key, params) => fill(host(key, params), params)
+    }
+
     function apply(ctx) {
+      const t = makeT(ctx)
       const listeners = new Set()
       /** Ids of the plugins that are being switched. */
       const busy = new Set()
@@ -32,7 +104,7 @@ window.__ModuleLoader__.load({
             entries: entries.map(plugin => ({
               id: plugin.id, label: plugin.title, enabled: plugin.enabled, iconSrc: plugin.icon,
               toggle: {
-                checked: plugin.enabled, disabled: plugin.locked || busy.has(plugin.id), label: `Turn ${plugin.title} on or off`,
+                checked: plugin.enabled, disabled: plugin.locked || busy.has(plugin.id), label: t('toggleSwitchLabel', { name: plugin.title }),
                 onChange: enabled => { void set(plugin, enabled) },
               },
             })),
@@ -68,9 +140,9 @@ window.__ModuleLoader__.load({
         try {
           const answer = await ctx.remote.pluginManager.setPluginEnabled(plugin.entryId, enabled)
           await load()
-          message = refusal(answer, plugin.title, enabled)
+          message = refusal(answer, plugin.title, enabled, t)
         } catch {
-          message = refusal({ ok: false }, plugin.title, enabled)
+          message = refusal({ ok: false }, plugin.title, enabled, t)
         } finally {
           busy.delete(plugin.id)
         }
@@ -129,31 +201,32 @@ window.__ModuleLoader__.load({
         const plugin = useGallery(current => current).entries.find(({ id }) => id === entryId)
         if (!plugin) return null
         const { id, title, enabled, diagnostic } = plugin
-        const message = problem?.id === id ? problem.message : enabled && diagnostic ? `${title} did not start: ${diagnostic}` : undefined
+        const message = problem?.id === id ? problem.message : enabled && diagnostic ? t('didNotStart', { name: title, diagnostic }) : undefined
         return renderFactorySlot('plugins.detail.shell', {
-          title, iconSrc: plugin.icon, description: plugin.description, statusTag: enabled ? 'On' : 'Off',
+          title, iconSrc: plugin.icon, description: plugin.description, statusTag: enabled ? t('statusOn') : t('statusOff'),
           notice: message === undefined ? undefined : { message },
           primaryAction: plugin.locked ? undefined : {
-            label: busy.has(id) ? 'Switching…' : enabled ? 'Turn off' : 'Turn on', ariaLabel: `Turn ${title} ${enabled ? 'off' : 'on'}`,
+            label: busy.has(id) ? t('switching') : enabled ? t('turnOff') : t('turnOn'),
+            ariaLabel: t('turnAria', { name: title, state: enabled ? t('stateOff') : t('stateOn') }),
             onClick: () => { void set(plugin, !enabled) },
           },
-          preview: { src: `/bundsh-gallery/${id}.svg`, alt: `What ${title} does` },
-          facts: { title: 'Details', items: [
-            { label: 'Package', value: `${SCOPE}${id}`, mono: true, packageName: true },
-            { label: 'In a terminal', value: `bundsh plugin ${enabled ? 'disable' : 'enable'} ${id}`, mono: true },
+          preview: { src: `/bundsh-gallery/${id}.svg`, alt: t('previewAlt', { name: title }) },
+          facts: { title: t('details'), items: [
+            { label: t('packageLabel'), value: `${SCOPE}${id}`, mono: true, packageName: true },
+            { label: t('inTerminal'), value: `bundsh plugin ${enabled ? 'disable' : 'enable'} ${id}`, mono: true },
           ] },
         })
       }))
     }
 
     /** What to tell the user when the switch did not do what they asked. */
-    function refusal(answer, title, enabled) {
-      const wanted = enabled ? 'on' : 'off'
-      if (!answer.ok) return `${title} could not be turned ${wanted}.`
+    function refusal(answer, title, enabled, t) {
+      const state = enabled ? 'stateOn' : 'stateOff'
+      if (!answer.ok) return t('refused', { name: title, state: t(state) })
       const { application, error } = answer.value
-      if (application === 'failed') return `${title} could not be turned ${wanted}.${error?.diagnostic ? ` ${error.diagnostic}` : ''}`
-      if (application === 'overridden') return `Your own settings decide this for ${title}. Look for its entry in cordis.patch.yml.`
-      if (application === 'restart-required') return `Saved. Restart bundsh to turn ${title} ${wanted}.`
+      if (application === 'failed') return t('refusedDiagnostic', { name: title, state: t(state), diagnostic: error?.diagnostic ? ` ${error.diagnostic}` : '' })
+      if (application === 'overridden') return t('overridden', { name: title })
+      if (application === 'restart-required') return t('restartRequired', { name: title, state: t(state) })
       return undefined
     }
 

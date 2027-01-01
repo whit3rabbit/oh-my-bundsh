@@ -1,4 +1,5 @@
 /** What the label beside the message box shows, from the state that the engine's panel streams. */
+import { en, fill, type Key, type Translate } from './client/locales.ts'
 
 /** The parts of the engine's `ForgePanelState` that we read. Its package is not on npm. */
 export interface PanelState {
@@ -60,7 +61,12 @@ function plain(name: string): string {
   return line.length > MAX_NAME ? `${line.slice(0, MAX_NAME)}...` : line
 }
 
-const CHECKS = { none: 'No checks', pending: 'Checks are running', success: 'All checks passed', failure: 'Checks failed' } as const
+const CHECKS: Record<'none' | 'pending' | 'success' | 'failure', Key> = {
+  none: 'checksNone',
+  pending: 'checksPending',
+  success: 'checksSuccess',
+  failure: 'checksFailure',
+}
 const TONES: Record<keyof typeof CHECKS, Tone> = { none: 'quiet', pending: 'pending', success: 'success', failure: 'failure' }
 
 /** Open ones first, those that need the user before the others. Of equals, the newest. */
@@ -70,30 +76,35 @@ function urgency({ snapshot }: ChangeRequest): number {
   return snapshot.checksRollup === 'failure' ? 3 : 2
 }
 
-function helpOf({ repository, readiness }: PanelState): Label | null {
+function helpOf({ repository, readiness }: PanelState, w: Translate): Label | null {
   if (repository === null || readiness === null || readiness.state === 'ready') return null
   const command = PROGRAM[repository.forge]
   const tool = command && INSTALL[command]
   const product = tool?.product ?? repository.host
   if (readiness.state === 'unauthenticated') {
-    return { kind: 'help', text: `Sign in to ${product}`, explanation: `To see and review changes on ${repository.host}, run this in a terminal:`, command: readiness.signIn?.command ?? null }
+    return { kind: 'help', text: w('helpSignIn', { product }), explanation: w('helpRunThis', { host: repository.host }), command: readiness.signIn?.command ?? null }
   }
   if (readiness.state === 'tool-missing' && tool) {
-    return { kind: 'help', text: `${command} not found`, explanation: `To see and review changes on ${repository.host}, install ${tool.tool} from ${tool.page} and sign in with it. Then restart bundsh.`, command: `${command} auth login ${tool.host} ${repository.host}` }
+    return { kind: 'help', text: w('helpNotFound', { command: command ?? '' }), explanation: w('helpInstall', { host: repository.host, tool: tool.tool, page: tool.page }), command: `${command} auth login ${tool.host} ${repository.host}` }
   }
-  return { kind: 'help', text: `${product} not reached`, explanation: readiness.message ?? `${repository.host} did not answer.`, command: null }
+  return { kind: 'help', text: w('helpNotReached', { product }), explanation: readiness.message ?? w('hostNoAnswer', { host: repository.host }), command: null }
 }
 
-export function labelOf(state: PanelState): Label | null {
+/**
+ * `tr` translates what the user reads. Without it — the tests, or a caller
+ * that only picks a request — every word comes back in English.
+ */
+export function labelOf(state: PanelState, tr?: Translate): Label | null {
+  const w: Translate = tr ?? ((key, params) => fill(en[key] ?? key, params))
   const request = state.changeRequests.reduce<ChangeRequest | undefined>((best, next) => best === undefined || urgency(next) >= urgency(best) ? next : best, undefined)
   // Without a sign-in nothing is known about a request, and what is known is old.
-  const help = helpOf(state)
+  const help = helpOf(state, w)
   if (help !== null) return help
   if (request?.ref == null || request.snapshot === null) return null
 
   const { ref, snapshot, forge, url } = request
   const merge = forge?.changeRequestNoun === 'merge-request'
-  const noun = merge ? 'merge request' : 'pull request'
+  const noun = w(merge ? 'nounMergeRequest' : 'nounPullRequest')
   const text = `${merge ? '!' : '#'}${ref.number}`
   const open = snapshot.state === 'open'
   const failed = snapshot.checks.filter(check => check.state === 'failure').map(check => plain(check.name)).filter(Boolean)
@@ -102,12 +113,15 @@ export function labelOf(state: PanelState): Label | null {
   const safeUrl = isWebPage(url) && !/[\p{C}\s]/u.test(url) ? url : ''
   return {
     kind: 'request', text, noun, title: snapshot.title, url, failed,
-    host: forge?.label ?? 'the website',
-    state: open ? snapshot.draft ? 'Draft' : 'Open' : snapshot.state === 'merged' ? 'Merged' : 'Closed',
-    checks: CHECKS[snapshot.checksRollup],
+    host: forge?.label ?? w('theWebsite'),
+    state: open ? snapshot.draft ? w('stateDraft') : w('stateOpen') : snapshot.state === 'merged' ? w('stateMerged') : w('stateClosed'),
+    checks: w(CHECKS[snapshot.checksRollup]),
     tone: open ? TONES[snapshot.checksRollup] : 'quiet',
     fix: open && snapshot.checksRollup === 'failure'
-      ? `Checks failed on ${noun} ${text} of ${ref.repository.owner}/${ref.repository.name}${named === '' ? '' : `: ${named}${more > 0 ? ` and ${more} more` : ''}`}. Read their logs, find the cause and fix it here. Do not push before I have seen the change.${safeUrl ? `\n\n${safeUrl}` : ''}`
+      ? w('fixPrompt', {
+          noun, text, repo: `${ref.repository.owner}/${ref.repository.name}`,
+          list: named === '' ? '' : w('fixList', { more: more > 0 ? w('fixMore', { count: more }) : '', names: named }),
+        }) + (safeUrl ? `\n\n${safeUrl}` : '')
       : undefined,
   }
 }

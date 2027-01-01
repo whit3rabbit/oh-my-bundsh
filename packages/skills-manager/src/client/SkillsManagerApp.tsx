@@ -1,9 +1,10 @@
 /** Main Skills Manager view shared by the sidebar panel and Settings section. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EntryLocation, ManagerStateView, NpxRemoveResult, NpxSkill, SkillDetail, SkillItem, TrashItem } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import { localDay } from './date.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import { trOf, type Translate } from './locales.ts'
 import { MarketplaceTab } from './MarketplaceTab.tsx'
 import { AddNpxSkillsModal, canTrash, CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
 import { SourceIcon } from './SourceIcon.tsx'
@@ -13,8 +14,8 @@ type TabKey = 'global' | 'project' | 'marketplace' | 'trash'
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'invalid'
 
 /** The other apps that use the same copy of a skill, through a link. */
-function LinkedApps({ labels }: { labels: { key: string; label: string }[] }) {
-  const text = `Also in ${labels.map(({ label }) => label).join(', ')}`
+function LinkedApps({ labels, tr }: { labels: { key: string; label: string }[]; tr: Translate }) {
+  const text = tr('alsoIn', { list: labels.map(({ label }) => label).join(', ') })
   return (
     <span className="bsm-linked" role="img" aria-label={text} title={text}>
       {labels.map(({ key, label }) => <SourceIcon key={key} source={key} label={label} size={13} />)}
@@ -24,14 +25,19 @@ function LinkedApps({ labels }: { labels: { key: string; label: string }[] }) {
 
 export function SkillsManagerApp({
   ui,
+  t,
   entryLocation,
   onLocationChange,
 }: {
   ui: DshPrimitives
+  /** The framework's `t` seat for the panel's locale namespace, when it arrived. */
+  t?: Translate
   entryLocation: EntryLocation
   onLocationChange: (next: EntryLocation) => void
 }) {
   ensureStyles()
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
 
   const [tab, setTab] = useState<TabKey>('global')
   const [workspace, setWorkspace] = useState<string>('')
@@ -119,7 +125,7 @@ export function SkillsManagerApp({
     setBusyKey(item.id)
     try {
       await apiPost('/toggle-skill', { name: item.name, enabled: next })
-      notify(`${item.name} ${next ? 'enabled' : 'disabled'}.`, true)
+      notify(next ? tr('enabledNotice', { name: item.name }) : tr('disabledNotice', { name: item.name }), true)
       await loadState(tab)
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), false)
@@ -132,7 +138,7 @@ export function SkillsManagerApp({
     setBusyKey(`src:${rootKey}`)
     try {
       await apiPost('/toggle-source', { rootKey, enabled: next })
-      notify(`${label} ${next ? 'enabled' : 'disabled'}.`, true)
+      notify(next ? tr('enabledNotice', { name: label }) : tr('disabledNotice', { name: label }), true)
       await loadState(tab)
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), false)
@@ -165,7 +171,7 @@ export function SkillsManagerApp({
         ...(item.scope === 'project' && state?.workspace ? { workspace: state.workspace } : {}),
       })
       setDetail(null)
-      notify(`Moved "${item.name}" to Trash.`, true)
+      notify(tr('movedToTrash', { name: item.name }), true)
       await loadState(tab)
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), false)
@@ -176,16 +182,16 @@ export function SkillsManagerApp({
 
   const removeNpx = async (skill: NpxSkill): Promise<void> => {
     if (!window.confirm([
-      `Remove "${skill.name}", installed from ${skill.source}?`,
-      skill.apps.length > 0 ? `These apps lose it too: ${skill.apps.join(', ')}.` : '',
-      skill.edited ? 'You changed the installed files. Your changes are lost.' : '',
-      'It is deleted, not moved to Trash.',
+      tr('removeNpxTitle', { name: skill.name, source: skill.source }),
+      skill.apps.length > 0 ? tr('removeNpxApps', { apps: skill.apps.join(', ') }) : '',
+      skill.edited ? tr('removeNpxEdited') : '',
+      tr('removeNpxPermanent'),
     ].filter(Boolean).join('\n\n'))) return
     setBusyKey(`npx:${skill.name}`)
     try {
       await apiPost<NpxRemoveResult>('/npx/remove', { ...project === undefined ? { scope: 'global' } : { scope: 'project', workspace: project }, name: skill.name })
       setDetail(null)
-      notify(`Removed "${skill.name}".`, true)
+      notify(tr('removedNpx', { name: skill.name }), true)
       await Promise.all([loadState(tab), loadNpx()])
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), false)
@@ -198,7 +204,7 @@ export function SkillsManagerApp({
     setBusyKey(`restore:${item.id}`)
     try {
       await apiPost('/trash/restore', { id: item.id })
-      notify(`Restored "${item.name}".`, true)
+      notify(tr('restored', { name: item.name }), true)
       await loadState('trash')
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), false)
@@ -208,11 +214,11 @@ export function SkillsManagerApp({
   }
 
   const deleteTrash = async (item: TrashItem): Promise<void> => {
-    if (!window.confirm(`Permanently delete "${item.name}" from Trash? This cannot be undone.`)) return
+    if (!window.confirm(tr('confirmDelete', { name: item.name }))) return
     setBusyKey(`del:${item.id}`)
     try {
       await apiPost('/trash/delete', { id: item.id })
-      notify(`Permanently deleted "${item.name}".`, true)
+      notify(tr('deletedForever', { name: item.name }), true)
       await loadState('trash')
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), false)
@@ -246,42 +252,42 @@ export function SkillsManagerApp({
     <div className="bsm-root">
       <div className="bsm-header">
         <div className="bsm-title-block">
-          <h2 className="bsm-title">Skills</h2>
+          <h2 className="bsm-title">{tr('title')}</h2>
           <p className="bsm-subtitle">
-            Browse, toggle, create, import, and organize local, project, external-agent, and marketplace skills.
+            {tr('subtitle')}
           </p>
         </div>
         <div className="bsm-actions">
           <ui.SegmentedControl
             id="bsm-entry-location"
             value={entryLocation}
-            label="Entry placement"
+            label={tr('entryPlacement')}
             options={[
-              { value: 'both', label: 'Both' },
-              { value: 'sidebar', label: 'Sidebar' },
-              { value: 'settings', label: 'Settings' },
+              { value: 'both', label: tr('placeBoth') },
+              { value: 'sidebar', label: tr('placeSidebar') },
+              { value: 'settings', label: tr('placeSettings') },
             ]}
             onChange={onLocationChange}
           />
-          <ui.Button variant="outline" size="sm" onClick={refresh} disabled={loading && tab !== 'marketplace'}>Refresh</ui.Button>
-          <ui.Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Import</ui.Button>
+          <ui.Button variant="outline" size="sm" onClick={refresh} disabled={loading && tab !== 'marketplace'}>{tr('refresh')}</ui.Button>
+          <ui.Button variant="outline" size="sm" onClick={() => setShowImport(true)}>{tr('importButton')}</ui.Button>
           {(tab === 'global' || project !== undefined) && (
-            <ui.Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>Add skills</ui.Button>
+            <ui.Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>{tr('addSkills')}</ui.Button>
           )}
-          <ui.Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>Create skill</ui.Button>
+          <ui.Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>{tr('createSkill')}</ui.Button>
         </div>
       </div>
 
       <div className="bsm-tabs-row">
         <ui.SegmentedTabs
-          label="Skills manager views"
+          label={tr('viewsAria')}
           value={tab}
           onChange={next => setTab(next as TabKey)}
           items={[
-            { value: 'global', label: 'Global', id: 'bsm-tab-global', panelId: 'bsm-panel-global' },
-            { value: 'project', label: 'Project', id: 'bsm-tab-project', panelId: 'bsm-panel-project' },
-            { value: 'marketplace', label: 'Marketplace', id: 'bsm-tab-marketplace', panelId: 'bsm-panel-marketplace' },
-            { value: 'trash', label: `Trash${state?.trashCount ? ` (${state.trashCount})` : ''}`, id: 'bsm-tab-trash', panelId: 'bsm-panel-trash' },
+            { value: 'global', label: tr('tabGlobal'), id: 'bsm-tab-global', panelId: 'bsm-panel-global' },
+            { value: 'project', label: tr('tabProject'), id: 'bsm-tab-project', panelId: 'bsm-panel-project' },
+            { value: 'marketplace', label: tr('tabMarketplace'), id: 'bsm-tab-marketplace', panelId: 'bsm-panel-marketplace' },
+            { value: 'trash', label: tr('tabTrash', { more: state?.trashCount ? tr('trashCountSuffix', { count: state.trashCount }) : '' }), id: 'bsm-tab-trash', panelId: 'bsm-panel-trash' },
           ]}
         />
         {tab === 'project' && workspaces.length > 0 && (
@@ -289,7 +295,7 @@ export function SkillsManagerApp({
             className="bsm-select"
             value={workspace || state?.workspace || ''}
             onChange={e => setWorkspace(e.target.value)}
-            aria-label="Select workspace"
+            aria-label={tr('selectWorkspaceAria')}
           >
             {workspaces.map(w => (
               <option key={w.path} value={w.path}>{w.label}</option>
@@ -302,10 +308,10 @@ export function SkillsManagerApp({
       {state?.stateProblem && (
         <div className="bsm-banner bsm-banner-err" role="alert">
           <span>
-            {state.stateProblem.file} cannot be read: {state.stateProblem.reason}.{' '}
+            {tr('stateProblem', { file: state.stateProblem.file, reason: state.stateProblem.reason })}
             {state.stateProblem.lastKnown
-              ? 'Your settings from before are still in use. The next change here writes them to a new file, and keeps the damaged one beside it as state.damaged-….json.'
-              : 'It says which sources and skills you switched off, so every source is off until it can be read, and you cannot change these settings. Repair the file, or delete it to start with the defaults. Then choose Refresh.'}
+              ? tr('stateProblemKept')
+              : tr('stateProblemReset')}
           </span>
         </div>
       )}
@@ -313,17 +319,17 @@ export function SkillsManagerApp({
       {notice && (
         <div className={`bsm-banner ${notice.ok === undefined ? '' : notice.ok ? 'bsm-banner-ok' : 'bsm-banner-err'}`}>
           <span>{notice.text}</span>
-          <ui.Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Dismiss</ui.Button>
+          <ui.Button variant="ghost" size="sm" onClick={() => setNotice(null)}>{tr('dismiss')}</ui.Button>
         </div>
       )}
 
       {tab === 'marketplace' && (
-        <MarketplaceTab ui={ui} refreshNonce={refreshNonce} onMutated={() => void loadState('global')} onNotice={notify} />
+        <MarketplaceTab ui={ui} t={t} refreshNonce={refreshNonce} onMutated={() => void loadState('global')} onNotice={notify} />
       )}
 
       {tab === 'trash' && (
         trash.length === 0 ? (
-          <div className="bsm-empty">Trash is empty.</div>
+          <div className="bsm-empty">{tr('trashEmpty')}</div>
         ) : (
           <div className="bsm-group">
             {trash.map(item => (
@@ -345,7 +351,7 @@ export function SkillsManagerApp({
                     disabled={busyKey !== null}
                     onClick={() => void restoreTrash(item)}
                   >
-                    Restore
+                    {tr('restore')}
                   </ui.Button>
                   <ui.Button
                     variant="outline"
@@ -354,7 +360,7 @@ export function SkillsManagerApp({
                     disabled={busyKey !== null}
                     onClick={() => void deleteTrash(item)}
                   >
-                    Delete forever
+                    {tr('deleteForever')}
                   </ui.Button>
                 </div>
               </div>
@@ -366,20 +372,20 @@ export function SkillsManagerApp({
       {(tab === 'global' || tab === 'project') && (
         <>
           {tab === 'project' && workspaces.length === 0 && (
-            <div className="bsm-empty">No registered workspaces found. Open a project session in bundsh first.</div>
+            <div className="bsm-empty">{tr('noWorkspaces')}</div>
           )}
 
           {(tab === 'global' || workspaces.length > 0) && (
             <>
               {summary && (
                 <div className="bsm-summary">
-                  <span><strong>{summary.active}</strong> active</span>
-                  <span>~<strong>{summary.activePromptTokens}</strong> prompt tokens</span>
-                  {summary.manualOnly > 0 && <span><strong>{summary.manualOnly}</strong> manual-only</span>}
-                  {summary.disabled > 0 && <span><strong>{summary.disabled}</strong> disabled</span>}
-                  {summary.shadowed > 0 && <span><strong>{summary.shadowed}</strong> shadowed</span>}
-                  {summary.invalid > 0 && <span style={{ color: 'var(--dsw-alias-state-error-primary,#ef4444)' }}><strong>{summary.invalid}</strong> invalid</span>}
-                  {state?.marketplaceAvailable && <ui.Tag tone="info">Marketplace synced</ui.Tag>}
+                  <span><strong>{summary.active}</strong> {tr('summaryActive')}</span>
+                  <span>~<strong>{summary.activePromptTokens}</strong> {tr('summaryTokens')}</span>
+                  {summary.manualOnly > 0 && <span><strong>{summary.manualOnly}</strong> {tr('summaryManualOnly')}</span>}
+                  {summary.disabled > 0 && <span><strong>{summary.disabled}</strong> {tr('summaryDisabled')}</span>}
+                  {summary.shadowed > 0 && <span><strong>{summary.shadowed}</strong> {tr('summaryShadowed')}</span>}
+                  {summary.invalid > 0 && <span style={{ color: 'var(--dsw-alias-state-error-primary,#ef4444)' }}><strong>{summary.invalid}</strong> {tr('summaryInvalid')}</span>}
+                  {state?.marketplaceAvailable && <ui.Tag tone="info">{tr('marketplaceSynced')}</ui.Tag>}
                 </div>
               )}
 
@@ -387,29 +393,29 @@ export function SkillsManagerApp({
                 <input
                   type="search"
                   className="bsm-input bsm-search"
-                  placeholder="Search skills by name, description, or source…"
+                  placeholder={tr('searchPlaceholder')}
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  aria-label="Search skills"
+                  aria-label={tr('searchAria')}
                 />
                 <ui.SegmentedControl
                   id="bsm-status-filter"
                   value={statusFilter}
-                  label="Filter by status"
+                  label={tr('filterLabel')}
                   options={[
-                    { value: 'all', label: 'All' },
-                    { value: 'enabled', label: 'Active' },
-                    { value: 'disabled', label: 'Disabled' },
-                    { value: 'invalid', label: 'Invalid' },
+                    { value: 'all', label: tr('filterAll') },
+                    { value: 'enabled', label: tr('filterActive') },
+                    { value: 'disabled', label: tr('filterDisabled') },
+                    { value: 'invalid', label: tr('filterInvalid') },
                   ]}
                   onChange={setStatusFilter}
                 />
               </div>
 
               {loading && !state ? (
-                <div className="bsm-empty">Loading skills…</div>
+                <div className="bsm-empty">{tr('loadingSkills')}</div>
               ) : groups.length === 0 ? (
-                <div className="bsm-empty">No skills match your filter.</div>
+                <div className="bsm-empty">{tr('noMatch')}</div>
               ) : (
                 <div className="bsm-groups">
                   {groups.map(({ root, skills }) => {
@@ -422,8 +428,8 @@ export function SkillsManagerApp({
                             <SourceIcon source={root.key} label={root.label} />
                             <span className="bsm-group-title">{root.label}</span>
                             <ui.Tag tone="neutral">{skills.length}</ui.Tag>
-                            {root.linked > 0 && <ui.Tag tone="outline">+{root.linked} linked from {sharedLabel}</ui.Tag>}
-                            {!root.writable && <ui.Tag tone="outline">Read-only</ui.Tag>}
+                            {root.linked > 0 && <ui.Tag tone="outline">{tr('linkedFrom', { count: root.linked, label: sharedLabel })}</ui.Tag>}
+                            {!root.writable && <ui.Tag tone="outline">{tr('readOnlyTag')}</ui.Tag>}
                             <span className="bsm-group-path">{root.path}</span>
                           </button>
                           <div className="bsm-group-meta">
@@ -432,7 +438,7 @@ export function SkillsManagerApp({
                               <ui.Switch
                                 checked={root.enabled}
                                 disabled={busyKey !== null}
-                                label={`Toggle ${root.label}`}
+                                label={tr('toggleLabel', { name: root.label })}
                                 onChange={next => void toggleSource(root.key, root.label, next)}
                               />
                             )}
@@ -442,7 +448,7 @@ export function SkillsManagerApp({
                           <div className="bsm-list">
                             {skills.length === 0 ? (
                               <div className="bsm-row" style={{ color: 'var(--dsw-alias-label-tertiary)', fontSize: 12 }}>
-                                No skills in this folder yet.
+                                {tr('noSkillsInFolder')}
                               </div>
                             ) : skills.map((item) => {
                               const added = npx.find(skill => item.kind === 'bundle' && skill.folders.includes(item.folder))
@@ -453,25 +459,25 @@ export function SkillsManagerApp({
                                     <span className={`bsm-skill-name${item.status === 'disabled' ? ' bsm-skill-name-muted' : ''}`}>
                                       {item.name}
                                     </span>
-                                    <span className="bsm-tok">~{item.descriptionTokens} tok</span>
+                                    <span className="bsm-tok">{tr('tokCount', { count: item.descriptionTokens })}</span>
                                     {item.status === 'shadowed' && item.shadowedBy && (
-                                      <ui.Tag tone="warning">Shadowed by {item.shadowedBy}</ui.Tag>
+                                      <ui.Tag tone="warning">{tr('shadowedBy', { name: item.shadowedBy })}</ui.Tag>
                                     )}
-                                    {item.status === 'invalid' && <ui.Tag tone="danger">Invalid</ui.Tag>}
-                                    {!item.invocation.modelInvocable && <ui.Tag tone="info">Manual only</ui.Tag>}
-                                    {item.kind === 'flat' && <ui.Tag tone="outline">Flat .md</ui.Tag>}
+                                    {item.status === 'invalid' && <ui.Tag tone="danger">{tr('invalidTag')}</ui.Tag>}
+                                    {!item.invocation.modelInvocable && <ui.Tag tone="info">{tr('manualOnly')}</ui.Tag>}
+                                    {item.kind === 'flat' && <ui.Tag tone="outline">{tr('flatMd')}</ui.Tag>}
                                     {item.provenance && <ui.Tag tone="outline">{item.provenance.source}</ui.Tag>}
-                                    {item.provenance?.edited && <ui.Tag tone="warning">Edited</ui.Tag>}
+                                    {item.provenance?.edited && <ui.Tag tone="warning">{tr('editedTag')}</ui.Tag>}
                                     {added && <ui.Tag tone="outline">{added.source}</ui.Tag>}
-                                    {added?.edited && <ui.Tag tone="warning">Edited</ui.Tag>}
-                                    {item.linkedFrom && <LinkedApps labels={item.linkedFrom.map(key => ({ key, label: labelOf(key) }))} />}
+                                    {added?.edited && <ui.Tag tone="warning">{tr('editedTag')}</ui.Tag>}
+                                    {item.linkedFrom && <LinkedApps tr={tr} labels={item.linkedFrom.map(key => ({ key, label: labelOf(key) }))} />}
                                   </div>
                                   <div className="bsm-skill-desc">{item.description}</div>
                                   {item.error && <div className="bsm-skill-err">{item.error}</div>}
                                 </div>
                                 <div className="bsm-row-actions">
                                   <ui.Button variant="ghost" size="sm" onClick={() => void openDetail(item)}>
-                                    Details
+                                    {tr('details')}
                                   </ui.Button>
                                   {added && (
                                     <ui.Button
@@ -480,7 +486,7 @@ export function SkillsManagerApp({
                                       disabled={busyKey !== null}
                                       onClick={() => void removeNpx(added)}
                                     >
-                                      {busyKey === `npx:${added.name}` ? 'Removing…' : 'Remove'}
+                                      {busyKey === `npx:${added.name}` ? tr('removing') : tr('remove')}
                                     </ui.Button>
                                   )}
                                   {canTrash(item) && (
@@ -490,15 +496,15 @@ export function SkillsManagerApp({
                                       disabled={busyKey !== null}
                                       onClick={() => void moveToTrash(item)}
                                     >
-                                      Trash
+                                      {tr('trashButton')}
                                     </ui.Button>
                                   )}
                                   {item.status !== 'invalid' && (
                                     <ui.Switch
                                       checked={item.enabled}
                                       disabled={busyKey !== null || !item.sourceEnabled}
-                                      title={!item.sourceEnabled ? `Source "${item.rootLabel}" is disabled` : undefined}
-                                      label={`Toggle ${item.name}`}
+                                      title={!item.sourceEnabled ? tr('sourceDisabledTitle', { name: item.rootLabel }) : undefined}
+                                      label={tr('toggleLabel', { name: item.name })}
                                       onChange={next => void toggleSkill(item, next)}
                                     />
                                   )}
@@ -520,6 +526,7 @@ export function SkillsManagerApp({
 
       <SkillDetailModal
         ui={ui}
+        t={t}
         detail={detail}
         onClose={() => setDetail(null)}
         onTrash={item => void moveToTrash(item)}
@@ -527,6 +534,7 @@ export function SkillsManagerApp({
       {showAdd && (
         <AddNpxSkillsModal
           ui={ui}
+          t={t}
           workspace={project === undefined ? undefined : workspaces.find(item => item.path === project) ?? { path: project, label: project }}
           onClose={() => setShowAdd(false)}
           onDone={(message, ok) => {
@@ -540,12 +548,13 @@ export function SkillsManagerApp({
       {showCreate && (
         <CreateSkillModal
           ui={ui}
+          t={t}
           workspaces={workspaces}
           defaultRootKey={tab === 'project' && workspaces.length > 0 ? 'project-dsh' : 'dsh'}
           defaultWorkspace={workspace || state?.workspace}
           onClose={() => setShowCreate(false)}
           onCreated={(name) => {
-            notify(`Created skill "${name}".`, true)
+            notify(tr('createdSkill', { name }), true)
             void loadState(tab)
           }}
         />
@@ -553,12 +562,13 @@ export function SkillsManagerApp({
       {showImport && (
         <ImportSkillModal
           ui={ui}
+          t={t}
           workspaces={workspaces}
           defaultRootKey={tab === 'project' && workspaces.length > 0 ? 'project-dsh' : 'dsh'}
           defaultWorkspace={workspace || state?.workspace}
           onClose={() => setShowImport(false)}
           onImported={(name) => {
-            notify(`Imported skill "${name}".`, true)
+            notify(tr('importedSkill', { name }), true)
             void loadState(tab)
           }}
         />

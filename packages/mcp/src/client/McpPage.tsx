@@ -1,16 +1,26 @@
 /** The MCP servers of the profile, and what each is doing. */
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconPlusOutlineRegular, Modal, StateDot, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RECONNECT_ROUTE, REMOVE_ROUTE, SWITCH_ROUTE, TEST_ROUTE, type OtherServer, type Server, type State, type TestResult } from '../shared.ts'
 import { messageOf, post, useServers } from './api.ts'
 import { Confirm, type Local } from './Confirm.tsx'
+import { en, type Key, type Tr } from './locales.ts'
 import { ServerForm } from './ServerForm.tsx'
 import { connectionText, errorOf, statusOf, targetOf } from './text.ts'
 import css from './McpPage.module.css'
 
 type Dialog = { kind: 'add' } | { kind: 'edit' | 'remove' | 'start'; server: Server }
 interface Note { readonly failed: boolean; readonly text: string }
+
+export interface PageInjected { readonly t?: Tr }
+
+/** English text for a key, with `{name}` interpolation. Compositions without an injected `t` (the tests) read it. */
+const enOf = (key: Key, params?: Record<string, string | number>): string => {
+  let text = en[key] ?? key
+  if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+  return text
+}
 
 function localOf({ name, raw }: Server): Local {
   const folder = String(raw?.cwd ?? '')
@@ -20,14 +30,14 @@ function localOf({ name, raw }: Server): Local {
   }
 }
 
-function resultOf(result: TestResult): Note {
-  if (!result.ok) return { failed: true, text: `The test failed: ${result.message}` }
-  if (result.tools.length === 0) return { failed: false, text: 'It works, but has no tools.' }
-  return { failed: false, text: `It works. Tools: ${result.tools.join(', ')}${result.truncated ? ' and more' : ''}` }
+function resultOf(result: TestResult, tr: Tr): Note {
+  if (!result.ok) return { failed: true, text: tr('testFailed', { message: result.message }) }
+  if (result.tools.length === 0) return { failed: false, text: tr('worksNoTools') }
+  return { failed: false, text: tr('worksTools', { tools: result.tools.join(', ') }) + (result.truncated ? tr('worksMore') : '') }
 }
 
-function Other({ name, connection }: OtherServer) {
-  const { dot, text } = connectionText(connection)
+function Other({ name, connection, tr }: OtherServer & { tr: Tr }) {
+  const { dot, text } = connectionText(connection, tr)
   const error = errorOf({ connection })
   return (
     <li className={css.row}>
@@ -39,40 +49,41 @@ function Other({ name, connection }: OtherServer) {
   )
 }
 
-function Row({ server, busy, note, account, onSwitch, onTest, onReconnect, onOpen }: {
+function Row({ server, busy, note, account, tr, onSwitch, onTest, onReconnect, onOpen }: {
   server: Server
   busy: boolean
   note: Note | undefined
   account: ReactNode
+  tr: Tr
   onSwitch: (on: boolean) => void
   onTest: () => void
   onReconnect: () => void
   onOpen: (kind: 'edit' | 'remove') => void
 }) {
   const { name, state, raw, inherited } = server
-  const { dot, text } = statusOf(server)
+  const { dot, text } = statusOf(server, tr)
   const error = errorOf(server)
   return (
     <li className={css.row} data-server={name}>
       <StateDot state={dot} />
       <div className={css.name}>{name}</div>
       <span className={css.status}>{text}</span>
-      <Switch label={`Use ${name}`} checked={state !== 'off'} disabled={busy} onChange={onSwitch} />
-      <div className={css.target}>{targetOf(server)}</div>
+      <Switch label={tr('useServer', { name })} checked={state !== 'off'} disabled={busy} onChange={onSwitch} />
+      <div className={css.target}>{targetOf(server, tr)}</div>
       {error !== undefined && <p className={css.error}>{error}</p>}
       {account}
       <div className={css.actions}>
-        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} onClick={onTest}>Test</Button>}
-        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} onClick={onReconnect}>Reconnect</Button>}
-        {raw !== undefined && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('edit') }}>Edit</Button>}
-        {!inherited && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('remove') }}>Remove</Button>}
+        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} onClick={onTest}>{tr('test')}</Button>}
+        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} onClick={onReconnect}>{tr('reconnect')}</Button>}
+        {raw !== undefined && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('edit') }}>{tr('edit')}</Button>}
+        {!inherited && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('remove') }}>{tr('remove')}</Button>}
       </div>
       {note !== undefined && <p className={note.failed ? css.error : css.note} role="status">{note.text}</p>}
     </li>
   )
 }
 
-function Servers({ state, refresh, renderFactorySlot }: { state: Extract<State, { available: true }>; refresh: () => Promise<State | undefined> } & PropsRenderFactories) {
+function Servers({ state, refresh, renderFactorySlot, tr }: { state: Extract<State, { available: true }>; refresh: () => Promise<State | undefined>; tr: Tr } & PropsRenderFactories) {
   const [dialog, setDialog] = useState<Dialog>()
   const [busy, setBusy] = useState<string>()
   const [notes, setNotes] = useState<Readonly<Record<string, Note | undefined>>>({})
@@ -100,20 +111,20 @@ function Servers({ state, refresh, renderFactorySlot }: { state: Extract<State, 
     <>
       <section className={css.group} aria-labelledby="bundsh-mcp-yours">
         <div className={css.heading}>
-          <h2 id="bundsh-mcp-yours">Your servers</h2>
-          <Button size="sm" variant="outline" icon={<IconPlusOutlineRegular size={13} />} onClick={() => { setDialog({ kind: 'add' }) }}>Add a server</Button>
+          <h2 id="bundsh-mcp-yours">{tr('yourServers')}</h2>
+          <Button size="sm" variant="outline" icon={<IconPlusOutlineRegular size={13} />} onClick={() => { setDialog({ kind: 'add' }) }}>{tr('addServer')}</Button>
         </div>
         {servers.length === 0
-          ? <p className={css.empty}>No servers yet. A server gives the agent more tools, such as those of an issue tracker or a database.</p>
+          ? <p className={css.empty}>{tr('noServers')}</p>
           : (
               <ul className={css.rows}>
                 {servers.map(server => (
-                  <Row key={server.id} server={server} busy={busy !== undefined} note={busy === server.id ? { failed: false, text: 'One moment…' } : notes[server.id]}
+                  <Row key={server.id} server={server} busy={busy !== undefined} note={busy === server.id ? { failed: false, text: tr('oneMoment') } : notes[server.id]} tr={tr}
                     account={server.state === 'on' && server.raw?.oauth !== undefined
                       ? <div className={css.account}>{renderFactorySlot('connector.account', { account: `mcp:${server.name}`, presentation: 'section' })}</div>
                       : null}
                     onSwitch={(on) => { turn(server, on) }}
-                    onTest={() => { void act(server.id, async () => resultOf(await post<TestResult>(TEST_ROUTE, { name: server.name }))) }}
+                    onTest={() => { void act(server.id, async () => resultOf(await post<TestResult>(TEST_ROUTE, { name: server.name }), tr)) }}
                     onReconnect={() => { void act(server.id, async () => { await post(RECONNECT_ROUTE, { name: server.name }); return undefined }) }}
                     onOpen={(kind) => { setDialog({ kind, server }) }} />
                 ))}
@@ -122,39 +133,41 @@ function Servers({ state, refresh, renderFactorySlot }: { state: Extract<State, 
       </section>
       {others.length > 0 && (
         <section className={css.group} aria-labelledby="bundsh-mcp-others">
-          <h2 id="bundsh-mcp-others">Other servers</h2>
-          <p className={css.note}>From Claude Code plugins, which you manage under Skills, or from the settings of the engine.</p>
-          <ul className={css.rows}>{others.map(other => <Other key={other.name} {...other} />)}</ul>
+          <h2 id="bundsh-mcp-others">{tr('otherServers')}</h2>
+          <p className={css.note}>{tr('othersNote')}</p>
+          <ul className={css.rows}>{others.map(other => <Other key={other.name} {...other} tr={tr} />)}</ul>
         </section>
       )}
-      {dialog?.kind === 'add' && <ServerForm state={state} server={undefined} refresh={refresh} onClose={close} />}
-      {dialog?.kind === 'edit' && <ServerForm state={state} server={dialog.server} refresh={refresh} onClose={close} />}
-      {dialog?.kind === 'start' && <Confirm local={localOf(dialog.server)} action="Start" onCancel={close} onConfirm={() => { change(dialog.server, SWITCH_ROUTE, { enabled: true }) }} />}
+      {dialog?.kind === 'add' && <ServerForm state={state} server={undefined} refresh={refresh} onClose={close} tr={tr} />}
+      {dialog?.kind === 'edit' && <ServerForm state={state} server={dialog.server} refresh={refresh} onClose={close} tr={tr} />}
+      {dialog?.kind === 'start' && <Confirm local={localOf(dialog.server)} action={tr('confirmStart')} onCancel={close} onConfirm={() => { change(dialog.server, SWITCH_ROUTE, { enabled: true }) }} tr={tr} />}
       {dialog?.kind === 'remove' && (
-        <Modal open title={`Remove ${dialog.server.name}?`} closeLabel="Close" onClose={close}
+        <Modal open title={tr('removeConfirm', { name: dialog.server.name })} closeLabel={tr('close')} onClose={close}
           footer={(
             <>
-              <Button variant="outline" onClick={close}>Cancel</Button>
-              <Button variant="primary" onClick={() => { change(dialog.server, REMOVE_ROUTE) }}>Remove</Button>
+              <Button variant="outline" onClick={close}>{tr('cancel')}</Button>
+              <Button variant="primary" onClick={() => { change(dialog.server, REMOVE_ROUTE) }}>{tr('remove')}</Button>
             </>
           )}>
-          <p className={css.confirm}>This also deletes the secrets and the sign-in that bundsh saved for it.</p>
+          <p className={css.confirm}>{tr('removeNote')}</p>
         </Modal>
       )}
     </>
   )
 }
 
-export function McpPage({ renderFactorySlot }: PropsRuntime<'main'> & PropsRenderFactories) {
+export function McpPage({ renderFactorySlot, t }: PropsRuntime<'main'> & PropsRenderFactories & PageInjected) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? enOf, [t])
   const { state, error, refresh } = useServers()
   return (
     <main className={css.main}>
       <div className={css.column}>
-        <h1>MCP</h1>
-        <p className={css.intro}>Connect the agent to the tools of other programs and services.</p>
+        <h1>{tr('title')}</h1>
+        <p className={css.intro}>{tr('intro')}</p>
         {error !== undefined && <p className={css.error} role="alert">{error}</p>}
-        {state?.available === false && <p className={css.empty}>This profile has no support for MCP servers.</p>}
-        {state?.available && <Servers state={state} refresh={refresh} renderFactorySlot={renderFactorySlot} />}
+        {state?.available === false && <p className={css.empty}>{tr('noSupport')}</p>}
+        {state?.available && <Servers state={state} refresh={refresh} renderFactorySlot={renderFactorySlot} tr={tr} />}
       </div>
     </main>
   )

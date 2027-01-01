@@ -2,64 +2,72 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { contextOf, type Detail, type Entry, type Json, type Network, type Overview, type Price, type Prompt, type Totals } from '../shared.ts'
 import { bytes, compact, costText, count, dollars, duration, estimate, moment, percent } from '../format.ts'
+import { engineAnswered, useTranslate, type Translate } from './locales.ts'
 import { Block, Copy, Figures, Fold, Json as JsonView, Mono, Pairs, Raw } from './parts.tsx'
 import { networkFigures, type Target } from './NetworkSection.tsx'
 import { fetchEvent } from './TraceSection.tsx'
 import css from './SessionInfo.module.css'
 
 /** Sums, as the figures show them. */
-export function usageFigures({ usage, modelCalls, toolCalls, errors, cost }: Totals): (readonly [string, ReactNode])[] {
+export function usageFigures(tr: Translate, { usage, modelCalls, toolCalls, errors, cost }: Totals): (readonly [string, ReactNode])[] {
   const context = contextOf(usage)
   return [
-    ['Model calls', count(modelCalls)],
-    ['Tool calls', count(toolCalls)],
-    ['Errors', <span className={errors > 0 ? css.error : undefined} key="errors">{count(errors)}</span>],
-    ['Input', compact(context)],
-    ['Output', compact(usage.output)],
-    ['Cache hit', percent(usage.cacheRead, context)],
-    ['Cost', costText(cost, modelCalls)],
+    [tr('modelCalls'), count(modelCalls)],
+    [tr('toolCalls'), count(toolCalls)],
+    [tr('errors'), <span className={errors > 0 ? css.error : undefined} key="errors">{count(errors)}</span>],
+    [tr('input'), compact(context)],
+    [tr('output'), compact(usage.output)],
+    [tr('cacheHit'), percent(usage.cacheRead, context)],
+    [tr('cost'), costText(cost, modelCalls)],
   ]
 }
 
 /** What a price is, for the pointer: the amounts for a million tokens. */
-function priceTitle(price: Price | null): string {
-  if (price === null) return 'No price is known for this model. You can set one under Settings > Prices.'
+function priceTitle(tr: Translate, price: Price | null): string {
+  if (price === null) return tr('priceUnknown')
   const { input, output, cacheRead, cacheWrite, larger, from } = price
-  return `${from === 'own' ? 'Your price' : 'From the price list'}, for a million tokens: input ${dollars(input)}, output ${dollars(output)}, cache read ${dollars(cacheRead ?? input)}, cache write ${dollars(cacheWrite ?? input)}${larger.length > 0 ? '. Calls with a large input cost more' : ''}`
+  return tr('priceTitle', {
+    cacheRead: dollars(cacheRead ?? input),
+    cacheWrite: dollars(cacheWrite ?? input),
+    from: tr(from === 'own' ? 'yourPrice' : 'fromList'),
+    input: dollars(input),
+    output: dollars(output),
+  }) + (larger.length > 0 ? tr('priceLarger') : '')
 }
 
 /** The session as the engine has it, with its usage by model, its subagents and the engine's process. */
-export function OverviewSection({ overview, network, go }: { overview: Overview; network: Network | undefined; go: (target: Target) => void }) {
+export function OverviewSection({ overview, network, go, t }: { overview: Overview; network: Network | undefined; go: (target: Target) => void; t: Translate | undefined }) {
+  const tr = useTranslate(t)
   const { session, totals } = overview
   return (
     <>
-      <Figures figures={[['Runs', count(overview.turns)], ...usageFigures(totals)]} />
+      <Figures figures={[[tr('runs'), count(overview.turns)], ...usageFigures(tr, totals)]} />
       {network === undefined || network.requests === 0 ? null : (
-        <Block end={<button className={css.link} onClick={() => { go({ section: 'network' }) }} type="button">Open Network</button>} title="Network">
-          <Figures figures={networkFigures(network)} />
+        <Block end={<button className={css.link} onClick={() => { go({ section: 'network' }) }} type="button">{tr('openNetwork')}</button>} title={tr('sectionNetwork')}>
+          <Figures figures={networkFigures(tr, network)} />
         </Block>
       )}
-      <Block title="Session">
+      <Block title={tr('session')}>
         <Pairs pairs={[
-          ['Session id', <Mono key="id">{session.id}</Mono>],
-          ['Created', moment(session.createdAt)],
-          ['State', overview.state === null ? 'No agent' : <span key="state">{overview.state}</span>],
-          ['Model', session.model],
-          ['Provider', session.provider === null ? null : <Mono key="provider">{session.provider}</Mono>],
-          ['Reasoning', session.effort],
-          ['Context window', session.contextWindow === null ? null : compact(session.contextWindow)],
-          ['Folder', session.cwd === null ? null : <Mono key="cwd">{session.cwd}</Mono>],
-          ['Preset', session.preset],
-          ['Parent', session.parent === null ? null : <Mono key="parent">{session.parent}</Mono>],
-          ['Origin', session.origin],
-          ['Entries', count(session.entries)],
+          [tr('sessionId'), <Mono key="id">{session.id}</Mono>],
+          [tr('created'), moment(session.createdAt)],
+          [tr('state'), overview.state === null ? tr('noAgent') : <span key="state">{overview.state}</span>],
+          [tr('model'), session.model],
+          [tr('provider'), session.provider === null ? null : <Mono key="provider">{session.provider}</Mono>],
+          [tr('reasoning'), session.effort],
+          [tr('contextWindow'), session.contextWindow === null ? null : compact(session.contextWindow)],
+          [tr('folder'), session.cwd === null ? null : <Mono key="cwd">{session.cwd}</Mono>],
+          [tr('preset'), session.preset],
+          [tr('parent'), session.parent === null ? null : <Mono key="parent">{session.parent}</Mono>],
+          [tr('origin'), session.origin],
+          [tr('entries'), count(session.entries)],
         ]} />
       </Block>
       {overview.models.length === 0 ? null : (
-        <Block title="Usage by model" note={`Every model call in the session, failed and interrupted ones included. Cost is an estimate with prices of ${overview.pricesFrom}, not your bill, and leaves out subagents. ${totals.cost.unknown > 0 ? `${count(totals.cost.unknown)} of ${count(totals.modelCalls)} calls are not in it: their price or tokens are not known. ` : ''}See Settings > Prices.`}>
+        <Block title={tr('usageByModel')} note={tr('usageNote', { date: overview.pricesFrom, unknown: totals.cost.unknown > 0 ? tr('usageUnknownNote', { count: count(totals.cost.unknown), total: count(totals.modelCalls) }) : '' })}>
           <table className={css.table}>
             <thead>
-              <tr><th>Model</th><th className={css.number}>Calls</th><th className={css.number}>Input</th><th className={css.number}>Cache read</th><th className={css.number}>Cache write</th><th className={css.number}>Output</th><th className={css.number}>Cost</th></tr>
+              <tr><th>{tr('model')}</th><th className={css.number}>{tr('calls')}</th><th className={css.number}>{tr('input')}</th><th className={css.number}>{tr('cacheRead')}</th><th className={css.number}>{tr('cacheWrite')}</th><th className={css.number}>{tr('output')}</th><th className={css.number}>{tr('cost')}</th></tr>
             </thead>
             <tbody>
               {overview.models.map(({ model, calls, usage, cost, price }) => (
@@ -70,7 +78,7 @@ export function OverviewSection({ overview, network, go }: { overview: Overview;
                   <td className={css.number}>{compact(usage.cacheRead)}</td>
                   <td className={css.number}>{compact(usage.cacheWrite)}</td>
                   <td className={css.number}>{compact(usage.output)}</td>
-                  <td className={css.number} title={priceTitle(price)}>{costText(cost, calls)}</td>
+                  <td className={css.number} title={priceTitle(tr, price)}>{costText(cost, calls)}</td>
                 </tr>
               ))}
             </tbody>
@@ -78,27 +86,27 @@ export function OverviewSection({ overview, network, go }: { overview: Overview;
         </Block>
       )}
       {overview.children.length === 0 ? null : (
-        <Block title="Subagents" note="Sessions this session started, with their state now.">
+        <Block note={tr('subagentsNote')} title={tr('subagents')}>
           <table className={css.table}>
-            <thead><tr><th>Name</th><th>Mode</th><th>State</th></tr></thead>
+            <thead><tr><th>{tr('name')}</th><th>{tr('mode')}</th><th>{tr('state')}</th></tr></thead>
             <tbody>
               {overview.children.map((child) => (
                 <tr key={child.id}>
-                  <td><span>{child.name === '' ? 'Unnamed' : child.name}</span> <span className={`${css.faded} ${css.mono}`}>{child.id}</span></td>
+                  <td><span>{child.name === '' ? tr('unnamed') : child.name}</span> <span className={`${css.faded} ${css.mono}`}>{child.id}</span></td>
                   <td>{child.mode}</td>
-                  <td className={child.state === 'running' ? undefined : css.faded}>{child.state ?? 'closed'}</td>
+                  <td className={child.state === 'running' ? undefined : css.faded}>{child.state ?? tr('closed')}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </Block>
       )}
-      <Block title="Engine process">
+      <Block title={tr('engineProcess')}>
         <Figures figures={[
-          ['Process id', String(overview.process.pid)],
-          ['Runtime', overview.process.runtime],
-          ['Up for', duration(overview.process.uptimeMs)],
-          ['Memory', bytes(overview.process.memory)],
+          [tr('processId'), String(overview.process.pid)],
+          [tr('runtime'), overview.process.runtime],
+          [tr('upFor'), duration(overview.process.uptimeMs)],
+          [tr('memory'), bytes(overview.process.memory)],
         ]} />
       </Block>
     </>
@@ -109,98 +117,109 @@ export function OverviewSection({ overview, network, go }: { overview: Overview;
 const toolSize = (tool: Prompt['tools'][number]): number => tool.description.length + JSON.stringify(tool.parameters).length
 
 /** The system prompt the model has, section by section, and the tools declared to it. */
-export function PromptSection({ detail }: { detail: Detail }) {
+export function PromptSection({ detail, t }: { detail: Detail; t: Translate | undefined }) {
+  const tr = useTranslate(t)
   const { prompt } = detail
   const whole = [prompt.content, ...prompt.sections.map((section) => section.text)].filter(Boolean).join('\n\n')
   const tools = prompt.tools.reduce((sum, tool) => sum + toolSize(tool), 0)
   return (
     <>
       <Block
-        end={<span className={css.faded}>{count(prompt.sections.length)} sections · {estimate(whole.length)}</span>}
-        note="What the model was sent, replayed from the system messages of the session, in their order. It is not a fresh render."
-        title="System prompt in effect"
+        end={<span className={css.faded}>{tr('promptSectionsCount', { count: count(prompt.sections.length), size: estimate(whole.length) })}</span>}
+        note={tr('promptNote')}
+        title={tr('systemPromptInEffect')}
       >
-        <div className={css.rawBar}>{whole === '' ? null : <Copy label="Copy the prompt" text={whole} />}</div>
+        <div className={css.rawBar}>{whole === '' ? null : <Copy label={tr('copyPrompt')} text={whole} t={t} />}</div>
         {prompt.content === '' ? null : (
-          <Fold end={<span className={css.faded}>{estimate(prompt.content.length)}</span>} title="Text outside the sections">
-            <Raw text={prompt.content} />
+          <Fold end={<span className={css.faded}>{estimate(prompt.content.length)}</span>} title={tr('textOutsideSections')}>
+            <Raw text={prompt.content} t={t} />
           </Fold>
         )}
         {prompt.sections.map((section) => (
           <Fold end={<span className={css.faded}>{estimate(section.text.length)}</span>} key={section.name} title={<Mono>{section.name}</Mono>}>
-            <Raw text={section.text} />
+            <Raw text={section.text} t={t} />
           </Fold>
         ))}
-        {prompt.sections.length === 0 && prompt.content === '' ? <p className={css.note}>The model has no system prompt.</p> : null}
+        {prompt.sections.length === 0 && prompt.content === '' ? <p className={css.note}>{tr('noSystemPrompt')}</p> : null}
       </Block>
-      <Block end={<span className={css.faded}>{count(prompt.tools.length)} tools · {estimate(tools)}</span>} title="Tools in effect">
+      <Block end={<span className={css.faded}>{tr('toolsCount', { count: count(prompt.tools.length), size: estimate(tools) })}</span>} title={tr('toolsInEffect')}>
         {prompt.tools.map((tool) => (
           <Fold
-            end={<span className={css.faded}>{estimate(toolSize(tool))}{tool.deferred ? ' · deferred' : ''}</span>}
+            end={<span className={css.faded}>{estimate(toolSize(tool))}{tool.deferred ? tr('deferredSuffix') : ''}</span>}
             key={tool.name}
             title={<Mono>{tool.name}</Mono>}
           >
-            <Raw text={tool.description} />
-            <JsonView value={tool.parameters} />
+            <Raw text={tool.description} t={t} />
+            <JsonView t={t} value={tool.parameters} />
           </Fold>
         ))}
-        {prompt.tools.length === 0 ? <p className={css.note}>No tools are declared to the model.</p> : null}
+        {prompt.tools.length === 0 ? <p className={css.note}>{tr('noTools')}</p> : null}
       </Block>
     </>
   )
 }
 
-const ROLES: Record<Detail['context']['messages'][number]['role'], string> = { system: 'System', developer: 'Developer', user: 'User', assistant: 'Assistant', tool: 'Tool results' }
+/** A message's role, as the pane names it. */
+const roleLabel = (tr: Translate, role: Detail['context']['messages'][number]['role']): string => {
+  switch (role) {
+    case 'system': return tr('roleSystem')
+    case 'developer': return tr('roleDeveloper')
+    case 'user': return tr('user')
+    case 'assistant': return tr('assistant')
+    case 'tool': return tr('toolResults')
+  }
+}
 
 /** What the next request sends, by part, beside the provider's count of the last request. */
-export function ContextSection({ detail }: { detail: Detail }) {
+export function ContextSection({ detail, t }: { detail: Detail; t: Translate | undefined }) {
+  const tr = useTranslate(t)
   const { prompt, context } = detail
   const sum = (role: Detail['context']['messages'][number]['role']): number => context.messages.filter((message) => message.role === role).reduce((total, message) => total + message.chars, 0)
   const parts = [
-    { key: 'partSystem', label: 'System prompt', chars: prompt.content.length + prompt.sections.reduce((total, section) => total + section.text.length, 0) },
-    { key: 'partTools', label: 'Tools', chars: prompt.tools.reduce((total, tool) => total + toolSize(tool), 0) },
-    { key: 'partUser', label: 'User', chars: sum('user') + sum('developer') },
-    { key: 'partAssistant', label: 'Assistant', chars: sum('assistant') },
-    { key: 'partTool', label: 'Tool results', chars: sum('tool') },
+    { chars: prompt.content.length + prompt.sections.reduce((total, section) => total + section.text.length, 0), key: 'partSystem', label: tr('partSystemPrompt') },
+    { chars: prompt.tools.reduce((total, tool) => total + toolSize(tool), 0), key: 'partTools', label: tr('tools') },
+    { chars: sum('user') + sum('developer'), key: 'partUser', label: tr('user') },
+    { chars: sum('assistant'), key: 'partAssistant', label: tr('assistant') },
+    { chars: sum('tool'), key: 'partTool', label: tr('toolResults') },
   ]
   const total = Math.max(1, parts.reduce((sum, part) => sum + part.chars, 0))
   const last = context.last
   return (
     <>
-      <Block note="Sizes are estimated from characters, about four a token. The last request's tokens are the provider's own count." title="Context of the next request">
+      <Block note={tr('contextNote')} title={tr('contextTitle')}>
         <div className={css.stack}>
           {parts.map((part) => (
-            <div className={css[part.key]} key={part.key} style={{ width: `${(part.chars / total) * 100}%` }} title={`${part.label}: ${estimate(part.chars)}`} />
+            <div className={css[part.key]} key={part.key} style={{ width: `${(part.chars / total) * 100}%` }} title={tr('labelSize', { label: part.label, size: estimate(part.chars) })} />
           ))}
         </div>
         <Figures figures={parts.map((part) => [part.label, <span key={part.key}><span className={`${css.swatch} ${css[part.key]}`} />{estimate(part.chars)}</span>])} />
         <Pairs pairs={[
-          ['Starts at', context.startsAt === null ? 'The start of the session' : `Entry ${count(context.startsAt)}, after a compaction`],
-          ['Messages', count(context.count)],
+          [tr('startsAt'), context.startsAt === null ? tr('sessionStart') : tr('entryAfterCompaction', { count: count(context.startsAt) })],
+          [tr('messages'), count(context.count)],
         ]} />
       </Block>
       {last === null ? null : (
-        <Block title="Last request">
+        <Block title={tr('lastRequest')}>
           <Figures figures={[
-            ['Started', moment(last.at)],
-            ['Model', last.model],
-            ['Input', count(contextOf(last.usage))],
-            ['Cache read', count(last.usage.cacheRead)],
-            ['Cache write', count(last.usage.cacheWrite)],
-            ['Output', count(last.usage.output)],
+            [tr('started'), moment(last.at)],
+            [tr('model'), last.model],
+            [tr('input'), count(contextOf(last.usage))],
+            [tr('cacheRead'), count(last.usage.cacheRead)],
+            [tr('cacheWrite'), count(last.usage.cacheWrite)],
+            [tr('output'), count(last.usage.output)],
           ]} />
         </Block>
       )}
-      <Fold title={`Messages · ${count(context.messages.length)}`}>
+      <Fold title={tr('messagesFold', { count: count(context.messages.length) })}>
         <table className={css.table}>
-          <thead><tr><th className={css.number}>#</th><th>Role</th><th>Tool</th><th className={css.number}>Size</th></tr></thead>
+          <thead><tr><th className={css.number}>#</th><th>{tr('roleColumn')}</th><th>{tr('tool')}</th><th className={css.number}>{tr('size')}</th></tr></thead>
           <tbody>
             {context.messages.map((message, index) => (
               <tr key={index}>
                 <td className={css.number}>{index + 1}</td>
-                <td>{ROLES[message.role]}</td>
+                <td>{roleLabel(tr, message.role)}</td>
                 <td className={css.mono}>{message.tool ?? ''}</td>
-                <td className={css.number}>{estimate(message.chars)}{message.images > 0 ? ` · ${count(message.images)} image${message.images === 1 ? '' : 's'}` : ''}</td>
+                <td className={css.number}>{estimate(message.chars)}{message.images > 0 ? tr('imagesSuffix', { count: count(message.images), s: message.images === 1 ? '' : 's' }) : ''}</td>
               </tr>
             ))}
           </tbody>
@@ -211,14 +230,15 @@ export function ContextSection({ detail }: { detail: Detail }) {
 }
 
 /** The whole event of one entry, loaded on demand. */
-function EventJson({ session, seq }: { session: string; seq: number }) {
+function EventJson({ session, seq, t }: { session: string; seq: number; t: Translate | undefined }) {
+  const tr = useTranslate(t)
   const [entry, setEntry] = useState<Json | undefined>(undefined)
   useEffect(() => {
     let current = true
     void fetchEvent(session, seq).then((value) => { if (current) setEntry(value) }, (error: unknown) => { if (current) setEntry({ error: error instanceof Error ? error.message : String(error) }) })
     return () => { current = false }
   }, [session, seq])
-  return entry === undefined ? <p className={css.note}>Loading…</p> : <JsonView value={entry} />
+  return entry === undefined ? <p className={css.note}>{tr('loading')}</p> : <JsonView t={t} value={entry} />
 }
 
 /** What the pane's data section needs. */
@@ -230,26 +250,28 @@ export interface DataProps {
   busy: boolean
   error: string | undefined
   earlier: () => void
+  t: Translate | undefined
 }
 
 /** The session's record and every entry as stored, newest first, each opening to its JSON. */
-export function DataSection({ session, overview, entries, more, busy, error, earlier }: DataProps) {
+export function DataSection({ session, overview, entries, more, busy, error, earlier, t }: DataProps) {
+  const tr = useTranslate(t)
   return (
     <>
       {overview === undefined ? null : (
-        <Block title="Session record">
-          <JsonView value={overview.session} />
+        <Block title={tr('sessionRecord')}>
+          <JsonView t={t} value={overview.session} />
         </Block>
       )}
-      <Block title="Entries" note="Every event of the session as the engine stored it. Images and files are references, never bytes.">
-        {error === undefined ? null : <p className={css.error}>{error}</p>}
+      <Block note={tr('entriesNote')} title={tr('entries')}>
+        {error === undefined ? null : <p className={css.error}>{engineAnswered(tr, error)}</p>}
         {[...entries].reverse().map((entry) => (
           <Fold end={<span className={css.faded}>{entry.kind}</span>} key={entry.seq} title={<Mono>#{entry.seq} {entry.type}</Mono>}>
-            <EventJson seq={entry.seq} session={session} />
+            <EventJson seq={entry.seq} session={session} t={t} />
           </Fold>
         ))}
-        {entries.length === 0 && error === undefined ? <p className={css.note}>Loading…</p> : null}
-        {more ? <button className={css.link} disabled={busy} onClick={earlier} type="button">{busy ? 'Loading…' : 'Load earlier entries'}</button> : null}
+        {entries.length === 0 && error === undefined ? <p className={css.note}>{tr('loading')}</p> : null}
+        {more ? <button className={css.link} disabled={busy} onClick={earlier} type="button">{busy ? tr('loading') : tr('loadEarlier')}</button> : null}
       </Block>
     </>
   )

@@ -4,6 +4,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+- Simplified Chinese throughout: the Plugins page, every settings page of our plugins, and the launcher speak your language. English stays the default; the app follows **Settings > General > Language**, and the launcher follows the system language, or set `BUNDSH_LANG`. Model-facing text, such as tool descriptions, stays English.
 - **Ink Lake** in **Settings > Themes** pairs light and dark palettes with a 4K lake landscape, drifting mist and rippling reflections.
 
 ## [0.0.8] - 2026-12-31

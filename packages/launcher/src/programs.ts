@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
+import { t } from './locale.ts'
 
 export interface Program { command: string; purpose: string; page: string }
 
@@ -67,10 +68,11 @@ export function findInstalledBrowser(
 /** Lines to print after the built-in browser was turned on. */
 export function browserProgramLines(found: string | null = findInstalledBrowser() ?? null): string[] {
   return [
-    'It uses a Chromium-based browser that you install yourself:',
+    t('It uses a Chromium-based browser that you install yourself:', '它使用的 Chromium 内核浏览器需要你自己安装：'),
     found !== null
-      ? `  browser  found (${found})`
-      : '  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings',
+      ? t(`  browser  found (${found})`, `  browser  已找到（${found}）`)
+      : t('  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings',
+        '  browser  未找到。请安装 Chrome、Edge、Brave 或 Chromium，或在插件 > Browser > 设置中填入它的路径'),
   ]
 }
 
@@ -78,6 +80,11 @@ export function browserProgramLines(found: string | null = findInstalledBrowser(
 export function programLines(programs: readonly Program[], has = installed): string[] {
   if (programs.length === 0) return []
   const width = Math.max(...programs.map(({ command }) => command.length))
-  return ['It uses programs that you install yourself:', ...programs.map(({ command, purpose, page }) =>
-    `  ${command.padEnd(width)}  ${purpose}: ${has(command) ? 'found' : `not found, see ${page}`}`)]
+  const [head, found, missing] = [
+    t('It uses programs that you install yourself:', '它使用的程序需要你自己安装：'),
+    t('found', '已找到'),
+    t('not found, see', '未找到，见'),
+  ]
+  return [head, ...programs.map(({ command, purpose, page }) =>
+    `  ${command.padEnd(width)}  ${purpose}: ${has(command) ? found : `${missing} ${page}`}`)]
 }

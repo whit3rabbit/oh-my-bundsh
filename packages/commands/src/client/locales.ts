@@ -1,0 +1,103 @@
+/**
+ * UI copy for `@bundsh/commands` (the button below an answer): zh first, en
+ * typed to its keys. The client apply registers both into the host's locale
+ * service (`ctx.locale`), so the Language setting switches the panel live.
+ * Without the service — the tests, standalone compositions — `t()` reads the
+ * browser language, English by default. A key a language lacks falls back to
+ * English, like the host's own chain.
+ */
+
+export const NS = 'bundsh-rewind'
+
+export const zh = {
+  buttonUndone: '已撤销更改',
+  buttonUndo: '撤销更改',
+  panelUndoAria: '撤销本轮的更改',
+  panelRedoAria: '重做本轮的更改',
+  comparing: '正在比较文件…',
+  undoRestore: '放回',
+  undoCreate: '带回',
+  undoDelete: '删除',
+  undoRename: '改回原名',
+  redoRestore: '再次更改',
+  redoCreate: '再次创建',
+  redoDelete: '再次删除',
+  redoRename: '再次重命名',
+  staysWith: '保持不变：{reason}',
+  omittedOne: '还有 1 个文件的更改未列出。它们保持不变。',
+  omittedMany: '还有 {count} 个文件的更改未列出。它们保持不变。',
+  undoOne: '撤销 1 个文件',
+  undoMany: '撤销 {count} 个文件',
+  redoOne: '重做 1 个文件',
+  redoMany: '重做 {count} 个文件',
+  againPlain: '在新会话中编辑消息',
+  againUndo: '撤销并在新会话中编辑消息',
+  attachmentsNote: '消息的附件不会一同复制。',
+}
+
+export type Key = keyof typeof zh
+
+export const en: Record<Key, string> = {
+  buttonUndone: 'Changes undone',
+  buttonUndo: 'Undo changes',
+  panelUndoAria: 'Undo the changes of this turn',
+  panelRedoAria: 'Redo the changes of this turn',
+  comparing: 'Comparing the files…',
+  undoRestore: 'put back',
+  undoCreate: 'bring back',
+  undoDelete: 'delete',
+  undoRename: 'rename back',
+  redoRestore: 'change again',
+  redoCreate: 'create again',
+  redoDelete: 'delete again',
+  redoRename: 'rename again',
+  staysWith: 'stays: {reason}',
+  omittedOne: '1 file more changed than the engine lists. They stay as they are.',
+  omittedMany: '{count} files more changed than the engine lists. They stay as they are.',
+  undoOne: 'Undo 1 file',
+  undoMany: 'Undo {count} files',
+  redoOne: 'Redo 1 file',
+  redoMany: 'Redo {count} files',
+  againPlain: 'Edit message in a new session',
+  againUndo: 'Undo and edit message in a new session',
+  attachmentsNote: 'Attachments of the message are not copied.',
+}
+
+interface LocaleService {
+  register(ns: string, dicts: Record<string, Record<string, string>>): () => void
+  bind(ns: string): (key: string, params?: Record<string, string | number>) => string
+}
+
+/** `{name}` placeholders, without expanding `$&` and friends in a value. */
+function fill(text: string, params?: Record<string, string | number>): string {
+  if (params === undefined) return text
+  let out = text
+  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
+  return out
+}
+
+/** English by default, or Chinese when the browser speaks it. */
+function activeLanguage(): string {
+  const language = typeof navigator !== 'undefined' ? navigator.language : undefined
+  return (language ?? 'en').toLowerCase()
+}
+
+function fallback(key: Key, params?: Record<string, string | number>): string {
+  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+}
+
+/**
+ * Register the dictionaries and return `t()`. With the host's locale service,
+ * `t` is its bound function, so the Language setting switches the panel live.
+ * Without it, `t` reads the browser language.
+ */
+export function localeOf(ctx: {
+  locale?: LocaleService
+  effect?: (task: () => () => void, name: string) => unknown
+}): (key: Key, params?: Record<string, string | number>) => string {
+  const service = ctx.locale
+  if (service === undefined) return fallback
+  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  const host = service.bind(NS)
+  return (key, params) => fill(host(key, params), params)
+}

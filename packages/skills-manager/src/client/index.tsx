@@ -4,16 +4,11 @@ import { useEffect, useState } from 'react'
 import type { EntryLocation } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import type { ClientContext, DshPrimitives, LayoutService } from './dsh-types.ts'
+import { NS, zh, en, type Translate } from './locales.ts'
 import { SkillsManagerApp } from './SkillsManagerApp.tsx'
 import { ensureStyles } from './styles.ts'
 
-const NS = 'bundsh-skills-manager'
 const PANEL_ID = 'bundsh-skills-manager'
-
-const EN_DICT: Record<string, string> = {
-  title: 'Skills',
-  nav: 'Skills',
-}
 
 function SkillsIcon({ size = 16 }: { size?: number }) {
   return (
@@ -40,7 +35,7 @@ export const inject = ['slots', 'locale']
 export function apply(ctx: ClientContext): void {
   ensureStyles()
   const ui = primitives as unknown as DshPrimitives
-  ctx.effect(() => ctx.locale.register(NS, { en: EN_DICT }), 'bundsh-skills-manager: locale')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'bundsh-skills-manager: locale')
   const t = ctx.locale.bind(NS)
 
   let entryLocation: EntryLocation = 'both'
@@ -58,7 +53,7 @@ export function apply(ctx: ClientContext): void {
     for (const listener of listeners) listener(entryLocation)
   }
 
-  function PanelWrapper() {
+  function PanelWrapper({ t }: { t?: Translate }) {
     const [loc, setLoc] = useState<EntryLocation>(entryLocation)
     useEffect(() => {
       setLoc(entryLocation)
@@ -69,6 +64,7 @@ export function apply(ctx: ClientContext): void {
     return (
       <SkillsManagerApp
         ui={ui}
+        t={t}
         entryLocation={loc}
         onLocationChange={next => void setLocation(next)}
       />
@@ -84,7 +80,9 @@ export function apply(ctx: ClientContext): void {
       if (!offPanel) {
         const res = ctx.slots.register(
           { name: 'main', key: PANEL_ID, locale: NS },
-          () => <div className="bsm-main-panel"><PanelWrapper /></div>,
+          // The framework hands the panel a `t` seat for the locale namespace;
+          // a render without one (the tests) reads English.
+          (runtime?: { t?: Translate }) => <div className="bsm-main-panel"><PanelWrapper t={runtime?.t} /></div>,
         )
         offPanel = typeof res === 'function' ? res : () => {}
       }
@@ -107,7 +105,7 @@ export function apply(ctx: ClientContext): void {
       if (!offSettings) {
         const res = ctx.slots.register(
           { name: 'settings.section', id: PANEL_ID, order: 45, label: () => t('nav'), locale: NS },
-          () => <PanelWrapper />,
+          (runtime?: { t?: Translate }) => <PanelWrapper t={runtime?.t} />,
         )
         offSettings = typeof res === 'function' ? res : () => {}
       }

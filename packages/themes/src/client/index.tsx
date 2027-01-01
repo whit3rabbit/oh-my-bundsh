@@ -33,7 +33,7 @@ export function apply(ctx: ClientContext): void {
   const removeBootStyle = (): void => { document.getElementById(BOOT_STYLE_ID)?.remove() }
   ctx.effect(() => addStyles(), 'bundsh-themes: styles')
   ctx.effect(() => removeBootStyle, 'bundsh-themes: first paint')
-  ctx.effect(() => ctx.locale.register(NS, { en: { nav: 'Themes' } }), 'bundsh-themes: locale')
+  ctx.effect(() => ctx.locale.register(NS, { zh: { nav: '主题' }, en: { nav: 'Themes' } }), 'bundsh-themes: locale')
   const t = ctx.locale.bind(NS)
 
   const layer = createLayer(ctx)

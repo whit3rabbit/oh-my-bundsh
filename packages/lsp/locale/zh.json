@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "代码导航",
+    "description": "让智能体跳转到定义处、查找所有引用、发现错误并安全重命名。TypeScript、JavaScript 和 Python 开箱即用；Go、C、C++ 和 Rust 需要先安装对应的语言服务器。"
+  }
+}

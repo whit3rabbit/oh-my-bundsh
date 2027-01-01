@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, relative, isAbsolute } from 'node:path'
 import { removeIcon } from './desktop.ts'
 import { engineDir } from './engine.ts'
+import { t } from './locale.ts'
 import { profileDir, unlinkPackages } from './profile.ts'
 
 /**
@@ -43,10 +44,10 @@ export function purgeable(home: string): string[] {
   const real = realpathSync(home)
   const toUser = relative(real, realpathSync(homedir()))
   // Without `..`, the user's own directory is this one or inside it. That covers the root of a disk too.
-  if (!toUser.startsWith('..') && !isAbsolute(toUser)) throw new Error(`${home} contains your home directory. Nothing was deleted`)
-  if (!existsSync(join(profileDir(home), 'package.json'))) throw new Error(`${home} does not look like a bundsh directory. Nothing was deleted`)
+  if (!toUser.startsWith('..') && !isAbsolute(toUser)) throw new Error(t(`${home} contains your home directory. Nothing was deleted`, `${home} 包含你的主目录。没有删除任何内容`))
+  if (!existsSync(join(profileDir(home), 'package.json'))) throw new Error(t(`${home} does not look like a bundsh directory. Nothing was deleted`, `${home} 看起来不是 bundsh 的目录。没有删除任何内容`))
   const entries = readdirSync(home).sort()
-  if (entries.includes('.git')) throw new Error(`${home} is a Git repository. Nothing was deleted. Delete it yourself if you want to`)
+  if (entries.includes('.git')) throw new Error(t(`${home} is a Git repository. Nothing was deleted. Delete it yourself if you want to`, `${home} 是一个 Git 仓库。没有删除任何内容。想删就自己动手`))
   return entries
 }
 

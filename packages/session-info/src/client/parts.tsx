@@ -1,6 +1,7 @@
 /** The tab's building blocks: a titled block, a row of figures, key and value pairs, a fold, and raw text or JSON with Copy. */
 import { useState, type ReactNode } from 'react'
 import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useTranslate, type Translate } from './locales.ts'
 import css from './SessionInfo.module.css'
 
 /** A section's block: its heading with what stands at its end, an optional note, and its content. */
@@ -60,25 +61,26 @@ export function Fold({ title, end, open: initial = false, children }: { title: R
 }
 
 /** Text as stored, selectable, with a Copy button. */
-export function Raw({ text }: { text: string }) {
+export function Raw({ text, t }: { text: string; t: Translate | undefined }) {
   return (
     <div className={css.raw}>
-      <div className={css.rawBar}><Copy text={text} /></div>
+      <div className={css.rawBar}><Copy text={text} t={t} /></div>
       <pre className={css.pre}>{text}</pre>
     </div>
   )
 }
 
 /** A JSON value pretty-printed (see `Raw`). */
-export function Json({ value }: { value: unknown }) {
-  return <Raw text={JSON.stringify(value, null, 2) ?? 'undefined'} />
+export function Json({ value, t }: { value: unknown; t: Translate | undefined }) {
+  return <Raw text={JSON.stringify(value, null, 2) ?? 'undefined'} t={t} />
 }
 
 /** How long the button says that it copied. */
 const COPIED_MS = 1500
 
 /** Copies `text` to the clipboard, and says so for a moment. */
-export function Copy({ text, label = 'Copy' }: { text: string; label?: string }) {
+export function Copy({ text, label, t }: { text: string; label?: string; t: Translate | undefined }) {
+  const tr = useTranslate(t)
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
   const copy = async (): Promise<void> => {
     setCopied(await writeClipboard(text) ? 'done' : 'failed')
@@ -86,7 +88,7 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
   }
   return (
     <button className={css.copy} onClick={() => { void copy() }} type="button">
-      {copied === 'done' ? 'Copied' : copied === 'failed' ? 'Could not copy' : label}
+      {copied === 'done' ? tr('copied') : copied === 'failed' ? tr('copyFailed') : label ?? tr('copy')}
     </button>
   )
 }

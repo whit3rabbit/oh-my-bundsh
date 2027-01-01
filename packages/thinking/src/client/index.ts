@@ -9,20 +9,30 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { CommandUiContract, SelectOption } from '@deepseek-ai/dsh-client-commands/client'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { buildEffortChoices, cycleEffortChoice, effectiveEffortOf } from '../effort.ts'
+import { localeOf, NS, type Key } from './locales.ts'
 import { cycleDefaults } from './shortcut.ts'
 import { EffortControl, findCurrentModel, type EffortControlInjected } from './EffortControl.tsx'
 
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    'bundsh-thinking': Key
+  }
+}
+
 const CYCLE = 'thinking.cycle' as ShortcutCommandId
 
-export const inject = ['slots', 'commandUi', 'modelDirectories', 'sessions', 'shortcuts']
+export const inject = ['slots', 'commandUi', 'modelDirectories', 'sessions', 'shortcuts', 'locale']
 
 export function apply(ctx: Context): void {
+  const t = localeOf(ctx)
   const isSelectable = (sessionId: SessionId): boolean => {
     const address = ctx.sessions.subagentAddress(sessionId)
     return address === undefined || address.mode === 'continuable'
@@ -35,9 +45,9 @@ export function apply(ctx: Context): void {
     ui: {
       kind: 'popupSelect',
       searchLabels: () => ({
-        placeholder: 'Filter thinking effort...',
-        empty: 'No thinking efforts available for this model',
-        noResults: 'No matching effort level',
+        placeholder: t('filterPlaceholder'),
+        empty: t('emptyModel'),
+        noResults: t('noResults'),
       }),
       options: async (session) => {
         const state = await ctx.modelDirectories.directoryFor(session.sessionId).load()
@@ -56,13 +66,13 @@ export function apply(ctx: Context): void {
         const directory = ctx.modelDirectories.directoryFor(session.sessionId)
         const state = directory.store.getSnapshot()
         if (state.current === null) {
-          throw new Error('No model is selected for this session.')
+          throw new Error(t('noModel'))
         }
         const model = findCurrentModel(state)
         const choice = buildEffortChoices(model?.reasoning, state.current.provider)
           .find(item => item.key === option.id)
         if (choice === undefined) {
-          throw new Error('The selected effort level is no longer available.')
+          throw new Error(t('choiceGone'))
         }
         const result = await directory.select({
           provider: state.current.provider,
@@ -80,12 +90,14 @@ export function apply(ctx: Context): void {
     name: 'conversation.input.right',
     id: 'bundsh-thinking-effort',
     order: 0,
+    locale: NS,
     inject: (sessionId): EffortControlInjected => {
       const directory = ctx.modelDirectories.directoryFor(sessionId)
       const available = isSelectable(sessionId)
       return {
         available,
         directory: directory.store,
+        t,
         shortcuts: ctx.shortcuts.catalog,
         shortcutKeys: () => {
           const keys = ctx.shortcuts.catalog.getSnapshot().find(entry => entry.id === CYCLE)?.keys ?? []
@@ -104,7 +116,7 @@ export function apply(ctx: Context): void {
 
   ctx.effect(() => ctx.shortcuts.register({
     id: CYCLE,
-    label: () => 'Cycle thinking effort',
+    label: () => t('shortcutLabel'),
     aliases: ['thinking effort', 'reasoning effort', 'effort'],
     defaults: cycleDefaults,
     regions: ['page', 'editable'],
@@ -114,17 +126,17 @@ export function apply(ctx: Context): void {
         ?? document.querySelector<HTMLElement>('[data-conversation-session]')
       const sessionId = el?.dataset.conversationSession as SessionId | undefined
       if (!sessionId || !isSelectable(sessionId)) {
-        return { status: 'blocked', reason: 'No active session' }
+        return { status: 'blocked', reason: t('blockedNoSession') }
       }
       let directory: ReturnType<typeof ctx.modelDirectories.directoryFor>
       try {
         directory = ctx.modelDirectories.directoryFor(sessionId)
       } catch {
-        return { status: 'blocked', reason: 'No active session' }
+        return { status: 'blocked', reason: t('blockedNoSession') }
       }
       const state = directory.store.getSnapshot()
       if (state.current === null) {
-        return { status: 'blocked', reason: 'No model is selected for this session' }
+        return { status: 'blocked', reason: t('blockedNoModel') }
       }
       const model = findCurrentModel(state)
       const choices = buildEffortChoices(model?.reasoning, state.current.provider)
@@ -132,12 +144,12 @@ export function apply(ctx: Context): void {
         return {
           status: 'blocked',
           reason: choices.length === 0
-            ? 'Current model does not support thinking effort'
-            : 'Current model has only one thinking effort level',
+            ? t('modelNoEffort')
+            : t('modelOneEffort'),
         }
       }
       if (state.pending !== null && (state.pending.provider !== state.current.provider || state.pending.model !== state.current.model)) {
-        return { status: 'blocked', reason: 'Model switch in progress' }
+        return { status: 'blocked', reason: t('modelSwitching') }
       }
       const baseEffort = state.pending !== null
         ? state.pending.reasoningEffort
@@ -145,7 +157,7 @@ export function apply(ctx: Context): void {
       const effective = effectiveEffortOf(baseEffort, model?.reasoning)
       const next = cycleEffortChoice(choices, effective, 1)
       if (next === undefined) {
-        return { status: 'blocked', reason: 'Current model does not support thinking effort' }
+        return { status: 'blocked', reason: t('modelNoEffort') }
       }
       const { provider, model: modelId } = state.current
       return {

@@ -1,11 +1,12 @@
 /** Directory-scoped Git identity profiles using standard Git `[includeIf "gitdir:..."]`. */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   isProfileId, keyBaseName, normalizeProfileDir, PROFILE_DELETE_ROUTE, PROFILE_SAVE_ROUTE, profilePreview, signingChanges, signingOf, wrongValue,
   type GitProfile, type State, type Values,
 } from '../shared.ts'
 import { ask, messageOf } from './api.ts'
+import { en, type Key as LocaleKey, type Translate } from './locales.ts'
 import css from './GitPage.module.css'
 
 interface ProfileDraft {
@@ -23,7 +24,13 @@ const slugOf = (label: string): string =>
 
 const EMPTY: ProfileDraft = { id: '', label: '', directory: '', name: '', email: '', signing: '', existing: false }
 
-export function ProfilesSection({ state, onChange }: { state: State; onChange: (more: Partial<State>) => void }) {
+export function ProfilesSection({ state, onChange, t }: { state: State; onChange: (more: Partial<State>) => void; t?: Translate }) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: LocaleKey, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
   const profiles = state.profiles ?? []
   const [draft, setDraft] = useState<ProfileDraft | null>(null)
   const [busy, setBusy] = useState(false)
@@ -68,8 +75,8 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
   const normDir = draft ? normalizeProfileDir(draft.directory) : undefined
   const nameErr = draft && draft.name.trim() !== '' ? wrongValue('user.name', draft.name.trim()) : undefined
   const emailErr = draft && draft.email.trim() !== '' ? wrongValue('user.email', draft.email.trim()) : undefined
-  const dirErr = draft && draft.directory.trim() !== '' && !normDir ? 'Directory must start with ~/, /, or a drive letter (e.g. ~/work/).' : undefined
-  const idErr = draft && !draft.existing && effectiveId !== '' && !isProfileId(effectiveId) ? 'Use lowercase letters, digits, and hyphens.' : undefined
+  const dirErr = draft && draft.directory.trim() !== '' && !normDir ? tr('dirErr') : undefined
+  const idErr = draft && !draft.existing && effectiveId !== '' && !isProfileId(effectiveId) ? tr('idErr') : undefined
   const canSave = draft !== null && draft.label.trim() !== '' && isProfileId(effectiveId) && normDir !== undefined && !nameErr && !emailErr && (draft.name.trim() !== '' || draft.email.trim() !== '' || draft.signing !== '')
 
   const save = async (): Promise<void> => {
@@ -86,7 +93,7 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
       })
       onChange({ profiles: result.profiles })
       setDraft(null)
-      setNote({ text: `Saved profile "${draft.label.trim()}" for ${normDir}.` })
+      setNote({ text: tr('profileSaved', { label: draft.label.trim(), dir: normDir }) })
     } catch (cause) {
       setNote({ text: messageOf(cause), bad: true })
     } finally {
@@ -101,7 +108,7 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
       const result = await ask<{ profiles: GitProfile[] }>(PROFILE_DELETE_ROUTE, { id: profile.id })
       onChange({ profiles: result.profiles })
       if (draft?.id === profile.id) setDraft(null)
-      setNote({ text: `Removed profile "${profile.label}".` })
+      setNote({ text: tr('profileRemoved', { label: profile.label }) })
     } catch (cause) {
       setNote({ text: messageOf(cause), bad: true })
     } finally {
@@ -111,12 +118,12 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
 
   return (
     <section className={css.part}>
-      <h3 className={css.subtitle}>Identity profiles (by folder)</h3>
+      <h3 className={css.subtitle}>{tr('profilesTitle')}</h3>
       <p className={css.hint}>
-        Switch Git name, email, and signing key automatically for folders like <code>~/work/</code> or <code>~/oss/</code> using standard Git <code>includeIf &quot;gitdir:...&quot;</code> rules. Works in your terminal, editors, and the agent.
+        {tr('profIntro1')}<code>~/work/</code>{tr('profIntro2')}<code>~/oss/</code>{tr('profIntro3')}<code>includeIf &quot;gitdir:...&quot;</code>{tr('profIntro4')}
       </p>
 
-      {profiles.length === 0 && draft === null && <p className={css.hint}>No folder profiles yet.</p>}
+      {profiles.length === 0 && draft === null && <p className={css.hint}>{tr('noProfiles')}</p>}
       {profiles.length > 0 && (
         <ul className={css.list}>
           {profiles.map(profile => (
@@ -125,17 +132,17 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
                 <div className={css.hostMeta}>
                   <div className={css.badges}>
                     <strong>{profile.label}</strong>
-                    <span className={`${css.badge} ${profile.active ? css.badgeOk : css.badgeWarn}`}>{profile.active ? 'Active' : 'Missing includeIf'}</span>
+                    <span className={`${css.badge} ${profile.active ? css.badgeOk : css.badgeWarn}`}>{profile.active ? tr('activeBadge') : tr('missingInclude')}</span>
                   </div>
                   <div className={css.hint}>
                     <code>{profile.directory}</code>
                     {' · '}
-                    {[profile.values['user.name'], profile.values['user.email']].filter(Boolean).join(' ') || 'No identity set'}
-                    {profile.values['user.signingkey'] ? ` · signed` : ''}
+                    {[profile.values['user.name'], profile.values['user.email']].filter(Boolean).join(' ') || tr('noIdentity')}
+                    {profile.values['user.signingkey'] ? tr('signedSuffix') : ''}
                   </div>
                 </div>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => { editExisting(profile) }}>Edit</Button>
-                <Button variant="ghost" size="sm" disabled={busy} aria-label={`Remove profile ${profile.label}`} onClick={() => { void remove(profile) }}>Remove</Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => { editExisting(profile) }}>{tr('edit')}</Button>
+                <Button variant="ghost" size="sm" disabled={busy} aria-label={tr('ariaRemoveProfile', { name: profile.label })} onClick={() => { void remove(profile) }}>{tr('remove')}</Button>
               </div>
             </li>
           ))}
@@ -146,11 +153,11 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
         <div className={css.card}>
           <div className={css.pair}>
             <div className={css.field}>
-              <label className={css.label} htmlFor="bundsh-git-profile-label">Profile label</label>
+              <label className={css.label} htmlFor="bundsh-git-profile-label">{tr('profileLabel')}</label>
               <input id="bundsh-git-profile-label" className={css.input} placeholder="Work" value={draft.label} disabled={busy} onChange={(event) => { setDraft({ ...draft, label: event.currentTarget.value }) }} />
             </div>
             <div className={css.field}>
-              <label className={css.label} htmlFor="bundsh-git-profile-dir">Applies to folder</label>
+              <label className={css.label} htmlFor="bundsh-git-profile-dir">{tr('appliesToFolder')}</label>
               <input id="bundsh-git-profile-dir" className={css.input} placeholder="~/work/" spellCheck={false} autoComplete="off" value={draft.directory} disabled={busy} onChange={(event) => { setDraft({ ...draft, directory: event.currentTarget.value }) }} />
               {dirErr && <p className={css.error}>{dirErr}</p>}
             </div>
@@ -158,43 +165,43 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
           {!draft.existing && effectiveId !== '' && idErr && <p className={css.error}>{idErr}</p>}
           <div className={css.pair}>
             <div className={css.field}>
-              <label className={css.label} htmlFor="bundsh-git-profile-name">Profile Git name</label>
+              <label className={css.label} htmlFor="bundsh-git-profile-name">{tr('profileName')}</label>
               <input id="bundsh-git-profile-name" className={css.input} placeholder="Ada Lovelace" autoComplete="off" value={draft.name} disabled={busy} onChange={(event) => { setDraft({ ...draft, name: event.currentTarget.value }) }} />
               {nameErr && <p className={css.error}>{nameErr}</p>}
             </div>
             <div className={css.field}>
-              <label className={css.label} htmlFor="bundsh-git-profile-email">Profile Git email</label>
+              <label className={css.label} htmlFor="bundsh-git-profile-email">{tr('profileEmail')}</label>
               <input id="bundsh-git-profile-email" className={css.input} placeholder="ada@company.com" autoComplete="off" value={draft.email} disabled={busy} onChange={(event) => { setDraft({ ...draft, email: event.currentTarget.value }) }} />
               {emailErr && <p className={css.error}>{emailErr}</p>}
             </div>
           </div>
           <div className={css.field}>
-            <label className={css.label} htmlFor="bundsh-git-profile-signing">Profile signing key</label>
+            <label className={css.label} htmlFor="bundsh-git-profile-signing">{tr('profileSigning')}</label>
             <select id="bundsh-git-profile-signing" className={css.input} value={draft.signing} disabled={busy} onChange={(event) => { setDraft({ ...draft, signing: event.currentTarget.value }) }}>
-              <option value="">Inherit default signing setting</option>
+              <option value="">{tr('inheritSigning')}</option>
               {state.keys.map(entry => (
                 <option key={entry.source === 'agent' ? entry.fingerprint : entry.name} value={entry.source === 'agent' ? `agent:${entry.fingerprint}` : `key:${keyBaseName(entry.name)}`}>
-                  {entry.source === 'agent' ? `ssh-agent key ${entry.name}` : entry.source === 'pub-only' ? `Public key ${entry.name}` : `SSH key ${entry.name}`}
+                  {entry.source === 'agent' ? tr('optAgentKey', { name: entry.name }) : entry.source === 'pub-only' ? tr('optPubKey', { name: entry.name }) : tr('optSshKey', { name: entry.name })}
                 </option>
               ))}
             </select>
           </div>
           {canSave && normDir && (
             <div className={css.changes} role="status">
-              <p>Save adds this rule to <code>{state.userConfigFile || '~/.gitconfig'}</code>:</p>
+              <p>{tr('saveAddsRule')}<code>{state.userConfigFile || '~/.gitconfig'}</code>{tr('saveAddsRuleEnd')}</p>
               <pre>{profilePreview(normDir, `${state.profilesFolder ?? ''}/${effectiveId}.gitconfig`, valuesOf(draft))}</pre>
             </div>
           )}
           <div className={css.actions}>
-            <Button variant="primary" size="sm" disabled={busy || !canSave} onClick={() => { void save() }}>Save profile</Button>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft(null) }}>Cancel</Button>
+            <Button variant="primary" size="sm" disabled={busy || !canSave} onClick={() => { void save() }}>{tr('saveProfile')}</Button>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft(null) }}>{tr('cancel')}</Button>
           </div>
         </div>
       )}
 
       {draft === null && (
         <div className={css.actions}>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => { setNote(null); setDraft(EMPTY) }}>Add profile</Button>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => { setNote(null); setDraft(EMPTY) }}>{tr('addProfile')}</Button>
         </div>
       )}
       {note !== null && <p className={note.bad ? css.error : css.hint} role="status">{note.text}</p>}
