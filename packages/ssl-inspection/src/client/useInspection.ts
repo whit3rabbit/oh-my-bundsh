@@ -39,6 +39,14 @@ function useRepeated(run: (signal: AbortSignal) => Promise<void>, ms: number): v
   }, [run, ms])
 }
 
+/** The engine sends only what changed. The rows that did not stay the same objects, so that they are not drawn again. */
+function merged(before: State | undefined, next: State): State {
+  if (next.whole || !before) return next
+  const rows = new Map(before.exchanges.map(exchange => [exchange.id, exchange]))
+  for (const exchange of next.exchanges) rows.set(exchange.id, exchange)
+  return { ...next, exchanges: [...rows.values()].filter(({ id }) => id >= next.oldest).sort((a, b) => b.id - a.id) }
+}
+
 export function useBrief(): Brief {
   const [brief, setBrief] = useState<Brief>({ running: false, waiting: 0 })
   useRepeated(useCallback(async (signal) => {
@@ -69,8 +77,8 @@ export function useInspection(): Inspection {
   /** An answer that was on its way during a change is older than the change. */
   const sent = useRef(0)
   const take = (next: State): void => {
-    latest.current = next
-    setState(next)
+    latest.current = merged(latest.current, next)
+    setState(latest.current)
   }
   useRepeated(useCallback(async (signal) => {
     const before = sent.current

@@ -5,6 +5,7 @@ export const DETAIL_ROUTE = '/api/bundsh-ssl-inspection/detail'
 export const CERTIFICATE_ROUTE = '/api/bundsh-ssl-inspection/certificate'
 export const SETTINGS_ROUTE = '/api/bundsh-ssl-inspection/settings'
 export const CA_ROUTE = '/api/bundsh-ssl-inspection/ca'
+export const PAUSED_ROUTE = '/api/bundsh-ssl-inspection/paused'
 export const DECIDE_ROUTE = '/api/bundsh-ssl-inspection/decide'
 export const CLEAR_ROUTE = '/api/bundsh-ssl-inspection/clear'
 
@@ -16,7 +17,7 @@ export type Shell = 'posix' | 'fish' | 'powershell'
 /** What the connection to the server agreed on, and who issued its certificate. */
 export interface TlsInfo { version?: string; cipher?: string; sni?: string; alpn?: string; issuer?: string; validTo?: string }
 
-/** One request or connection of a program that uses the proxy. Paths, headers and content are only in a `Detail`. */
+/** One request or connection of a program that uses the proxy. Headers and content are only in a `Detail`. */
 export interface Exchange {
   id: number
   at: number
@@ -25,6 +26,10 @@ export interface Exchange {
   method?: string
   host: string
   port: number
+  /** With its query, masked and cut. */
+  path?: string
+  /** What the answer holds, such as `application/json`. */
+  type?: string
   address?: string
   sent: number
   received: number
@@ -60,14 +65,11 @@ export interface Detail {
   received?: Body
 }
 
-/** A request that waits for the user, masked like a `Detail`. */
-export interface Paused {
-  id: number
-  protocol: 'http' | 'https'
-  host: string
-  port: number
-  method: string
-  path: string
+/** A request that waits, for the list of them. The path is masked. */
+export interface Waiting { id: number; at: number; protocol: 'http' | 'https'; host: string; port: number; method: string; path: string }
+
+/** All of it, masked like a `Detail`. */
+export interface Paused extends Waiting {
   headers: [string, string][]
   body: Body
   /** Only text that is all here, and was not compressed, can be changed. */
@@ -116,10 +118,13 @@ export interface State extends Brief {
   /** For browsers, which ask for it. It is also in `env`. */
   login?: { user: string; password: string }
   error?: string
-  /** The latest first. */
+  /** The latest first. All of them if `whole`, and otherwise those that changed since the revision that the page named. */
   exchanges: Exchange[]
-  /** The one that waits longest. */
-  paused?: Paused
+  whole: boolean
+  /** The number of the first one that is still kept. */
+  oldest: number
+  /** What waits, the longest first. */
+  queue: Waiting[]
 }
 
 export interface SettingsChange {

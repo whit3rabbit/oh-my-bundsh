@@ -11,7 +11,7 @@ import { Log } from './log.ts'
 import { codeOf, InspectionProxy, USER } from './proxy.ts'
 import { isPort, Settings } from './settings.ts'
 import {
-  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Brief, type Edit, type SettingsChange, type State,
 } from './shared.ts'
 import { shellOf } from './view.ts'
@@ -23,8 +23,6 @@ interface ApiRouteHost {
     register(route: { path: string; methods: readonly string[]; requestBody: 'buffered'; fetch: (request: Request) => Promise<Response> }): () => void
   }
 }
-
-const MAX_SHOWN = 300
 
 const headers = { 'cache-control': 'no-store' }
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers })
@@ -58,27 +56,22 @@ export function apply(ctx: Context): void {
   const settings = new Settings(home)
   const log = new Log()
   const ca = new CertificateAuthority(home)
-  /**
-   * Moves with what the log does not know of. It starts with the time, in steps that are finer than changes can come, so
-   * that a page that stayed open over a restart does not take the new state for the one that it has.
-   */
-  let changes = Date.now() * 1_000
   let disposed = false
   let error: string | undefined
-  const intercept = new Intercept(() => settings.saved.interceptHosts, () => { changes++ })
+  const intercept = new Intercept(() => settings.saved.interceptHosts, () => { log.touch() })
   const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => settings.saved.passthrough, password: () => settings.password })
 
   const brief = (): Brief => ({ running: proxy.port !== undefined, waiting: intercept.count })
-  const state = (): State => {
+  /** `since` is the revision that the page has. */
+  const state = (since?: number): State => {
     const info = ca.info()
     const env = proxy.env()
     const browserFlags = proxy.browserFlags()
-    const paused = intercept.next()
     const { autoStart, port, mode, passthrough, interceptHosts } = settings.saved
     return {
-      ...brief(), revision: log.revision + changes, ...proxy.port !== undefined && { port: proxy.port }, platform: process.platform, shell: shellOf(process.platform, process.env.SHELL), wantedPort: port, autoStart, mode, passthrough,
+      ...brief(), revision: log.revision, ...proxy.port !== undefined && { port: proxy.port }, platform: process.platform, shell: shellOf(process.platform, process.env.SHELL), wantedPort: port, autoStart, mode, passthrough,
       intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
-      exchanges: log.latest(MAX_SHOWN), ...paused && { paused },
+      ...log.since(since), queue: intercept.list(),
     }
   }
 
@@ -102,7 +95,7 @@ export function apply(ctx: Context): void {
   /** One change after the other, because two pages can be open. */
   let work: Promise<unknown> = Promise.resolve()
   function inTurn<T>(run: () => Promise<T>): Promise<T> {
-    const result = work.then(run).finally(() => { changes++ })
+    const result = work.then(run).finally(() => { log.touch() })
     work = result.catch(() => {})
     return result
   }
@@ -172,9 +165,14 @@ export function apply(ctx: Context): void {
     route('GET', STATE_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)
       if (searchParams.has('brief')) return reply(200, brief())
-      const now = state()
+      // A missing number is 0, which is older than every revision.
+      const since = Number(searchParams.get('since'))
       // The page asks each second, and mostly nothing happened.
-      return searchParams.get('since') === String(now.revision) ? new Response(null, { status: 204, headers }) : reply(200, now)
+      return since === log.revision ? new Response(null, { status: 204, headers }) : reply(200, state(since))
+    })
+    route('GET', PAUSED_ROUTE, (request) => {
+      const paused = intercept.shown(Number(new URL(request.url).searchParams.get('id')))
+      return paused ? reply(200, paused) : reply(404, { error: 'This request does not wait any more.' })
     })
     route('GET', DETAIL_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)

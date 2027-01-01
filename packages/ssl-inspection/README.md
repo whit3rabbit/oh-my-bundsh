@@ -23,10 +23,18 @@ A shell writes what you paste to its history file, here with the password. The l
 
 Git would save the password of the proxy where it saves yours, such as in the keychain of a Mac. The variables turn that off for this proxy only. They use `GIT_CONFIG_COUNT`, so settings that you pass to Git in that way do not apply in that terminal.
 
+## Look at the requests
+
+**Requests** is a table of the latest 1,000, with the time, method, host, path, result, type, size and duration. Choose a row to see its headers and content beside it, or below it in a narrow window. They grow while an answer still arrives.
+
+- **The filter** takes words, which can stand in any part of a row except its content: `post example.com messages` finds `POST https://example.com/v1/messages`. The menus beside it choose a method and a result, such as **5xx: server error** or **Changed by you**.
+- **Copy as curl** gives you a request as a command for bash or zsh. Keys in it are `[masked]`, so put in the real values. The button is missing when the content is not text or not kept as a whole.
+
 ## Pause, change, drop
 
 **Pause requests** holds each request, or only those to the hosts that you list, until you press **Forward** or **Drop**. A dropped one gets the answer 403.
 
+- When several wait, the list shows them all. Choose one, or start with the oldest, which is open at first.
 - While it is on, nothing to these hosts gets by, except to hosts that are not opened up. When 50 requests wait, the next one gets the answer 503.
 - A dropped request can still be opened under **Requests**.
 - Keys are shown as `[masked]`. A field that you leave as it is goes out exactly as the program sent it, keys included. To change a field that has a masked part, write the real value.

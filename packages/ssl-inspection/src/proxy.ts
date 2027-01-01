@@ -375,6 +375,7 @@ export class InspectionProxy {
 
   private async exchange(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, sent: Outgoing): Promise<void> {
     const { intercept, log } = this.options
+    log.describe(exchange, sent.path, sent.headers)
     const gone = new AbortController()
     response.once('close', () => { if (!response.writableFinished) gone.abort() })
     let request = sent
@@ -396,6 +397,7 @@ export class InspectionProxy {
       if (decision.action !== 'forward') return
       request = decision.request
       log.update(exchange, { method: request.method, intercept: decision.changed ? 'changed' : 'forwarded' })
+      log.describe(exchange, request.path, request.headers)
     }
     this.send(source, response, target, exchange, request, gone.signal)
   }
@@ -446,10 +448,11 @@ export class InspectionProxy {
     this.follow(server, exchange, secure ? name : undefined, failed)
     server.on('response', attempt((answer: IncomingMessage) => {
       answer.on('error', failed)
-      const rows = pairs(answer.rawHeaders)
-      log.captures.respond(id, rows)
+      const answered = pairs(answer.rawHeaders)
+      log.captures.respond(id, answered)
+      log.describe(exchange, path, rows, answered)
       log.update(exchange, { status: answer.statusCode ?? 502 })
-      response.writeHead(answer.statusCode ?? 502, answer.statusMessage, outgoing(rows))
+      response.writeHead(answer.statusCode ?? 502, answer.statusMessage, outgoing(answered))
       // An event stream can start with nothing.
       response.flushHeaders()
       answer.on('data', (chunk: Buffer) => { log.add(exchange, 'received', chunk) })

@@ -19,7 +19,7 @@ import { InspectionProxy, USER, type ProxyOptions } from '../packages/ssl-inspec
 import { apply as plugin } from '../packages/ssl-inspection/src/index.ts'
 import { isPort, Settings } from '../packages/ssl-inspection/src/settings.ts'
 import {
-  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Detail, type Exchange, type Paused, type State,
 } from '../packages/ssl-inspection/src/shared.ts'
 import { browserCommand, draftOf, editOf, matchesHost, outcomeOf, parseHosts, setVariables, shellOf, targetOf, trustCommands, type Shell } from '../packages/ssl-inspection/src/view.ts'
@@ -403,7 +403,7 @@ describe('the proxy', () => {
       // Pausing holds these, too.
       intercept.on = true
       tunnel.write(`GET /three HTTP/1.1\r\nHost: 127.0.0.1:${plainPort}\r\n\r\n`)
-      expect((await until(() => intercept.next())).path).toBe('/three')
+      expect((await until(() => intercept.shown())).path).toBe('/three')
       tunnel.destroy()
       await until(() => intercept.count === 0)
     })
@@ -555,7 +555,7 @@ describe('the proxy', () => {
       intercept.on = true
       for (const trust of [undefined, ca.certificate()!]) {
         const answered = ask(port, '/allowed', { trust })
-        const shown = await until(() => intercept.next())
+        const shown = await until(() => intercept.shown())
         expect(headerOf(shown, 'proxy-authorization')).toEqual([])
         intercept.forward(shown.id, {})
         expect((await answered).status).toBe(200)
@@ -643,6 +643,41 @@ describe('the proxy', () => {
     })
   })
 
+  test('lists the path and the kind of answer, without keys', async () => {
+    await running(async ({ port, ca, log }) => {
+      await ask(port, '/v1/list?api_key=SECRET-QUERY&page=2', { trust: ca.certificate()! })
+      // Only the answer shows that this is a key.
+      await ask(port, '/of/SECRET-COOKIE-1')
+      await ask(port, `/long?token=${'S'.repeat(3_000)}&a=${'b'.repeat(3_000)}`)
+      const [long, cookie, first] = log.latest(3)
+      expect([first, cookie]).toMatchObject([{ path: `/v1/list?api_key=${MASK}&page=2`, type: 'application/json' }, { path: `/of/${MASK}` }])
+      expect([long!.path!.startsWith(`/long?token=${MASK}&a=bbb`), long!.path!.length]).toEqual([true, 2_000])
+      expect(JSON.stringify(log.latest(3))).not.toMatch(/SECRET|SSS/u)
+    })
+  })
+
+  test('tells a page only what changed, and all of it after a clear or a restart', () => {
+    const log = new Log(3)
+    const open = (host: string): Exchange => log.open({ protocol: 'https', host, port: 443 })
+    const hosts = (since?: number): unknown[] => { const { whole, oldest, exchanges } = log.since(since); return [whole, oldest, ...exchanges.map(({ host }) => host)] }
+    const [a] = [open('a'), open('b')]
+    expect([hosts(), hosts(0), hosts(Number.NaN), hosts(log.revision + 1)]).toEqual(Array.from({ length: 4 }, () => [true, 1, 'b', 'a']))
+    let seen = log.revision
+    expect(hosts(seen)).toEqual([false, 1])
+    log.add(a, 'sent', Buffer.from('x'))
+    expect(hosts(seen)).toEqual([false, 1, 'a'])
+    // `a` and `b` make room.
+    for (const host of ['c', 'd', 'e']) open(host)
+    expect(hosts(seen)).toEqual([false, 3, 'e', 'd', 'c'])
+    seen = log.revision
+    log.clear()
+    expect([hosts(seen), hosts(log.revision)]).toEqual([[true, 6], [false, 6]])
+    // One that is not in the list any more brings nothing back.
+    log.update(a, { state: 'done' })
+    expect(hosts()).toEqual([true, 6])
+    expect(new Log().since(seen).whole).toBe(true)
+  })
+
   test('takes the same port again, and keeps running when it cannot move', async () => {
     await running(async ({ proxy, port }) => {
       await proxy.stop()
@@ -679,7 +714,7 @@ describe('the proxy', () => {
 })
 
 describe('a paused request', () => {
-  const paused = (intercept: Intercept): Promise<Paused> => until(() => intercept.next())
+  const paused = (intercept: Intercept): Promise<Paused> => until(() => intercept.shown())
   const rows = ({ headers }: Paused): { name: string; value: string; from: number }[] => headers.map(([name, value], from) => ({ name, value, from }))
 
   test('is masked everywhere, and goes out exactly as it came when nobody changed it', async () => {
@@ -850,7 +885,7 @@ describe('the page', () => {
   })
 
   test('sends only what the user changed', () => {
-    const request: Paused = { id: 1, protocol: 'https', host: 'a', port: 443, method: 'GET', path: '/', headers: [['a', '1'], ['b', '2']], body: { bytes: 0 }, editable: true }
+    const request: Paused = { id: 1, at: 1, protocol: 'https', host: 'a', port: 443, method: 'GET', path: '/', headers: [['a', '1'], ['b', '2']], body: { bytes: 0 }, editable: true }
     const draft = draftOf(request)
     expect(editOf(draft, request)).toEqual({})
     expect(editOf({ ...draft, path: '/x', body: 'y' }, request)).toEqual({ path: '/x', body: 'y' })
@@ -1053,7 +1088,7 @@ describe('in the real engine', () => {
       expect(await state()).toMatchObject({ running: false, waiting: 0, intercepting: false, autoStart: false, mode: 'memory', exchanges: [] })
       expect(existsSync(folder(env))).toBe(false)
       const post: RequestInit = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"running":true}' }
-      for (const path of [STATE_ROUTE, `${DETAIL_ROUTE}?id=1&at=1`, CERTIFICATE_ROUTE]) expect([401, 403]).toContain((await fetch(new URL(path, url))).status)
+      for (const path of [STATE_ROUTE, `${PAUSED_ROUTE}?id=1`, `${DETAIL_ROUTE}?id=1&at=1`, CERTIFICATE_ROUTE]) expect([401, 403]).toContain((await fetch(new URL(path, url))).status)
       for (const path of [SETTINGS_ROUTE, CA_ROUTE, DECIDE_ROUTE, CLEAR_ROUTE]) {
         expect([401, 403]).toContain((await fetch(new URL(path, url), post)).status)
         expect((await ask(path, { ...post, headers: { 'content-type': 'application/json', origin: 'https://evil.example' } })).status).toBe(403)
@@ -1080,11 +1115,14 @@ describe('in the real engine', () => {
       expect(readdirSync(folder(env)).some(name => name === 'ca')).toBe(false)
 
       const answered = ask0(begun.port!, '/engine?key=SECRET-QUERY', password)
-      const waiting = await until(async () => { const now = await state(); return now.paused && now })
+      const waiting = await until(async () => { const now = await state(); return now.queue[0] && now })
       expect(await (await ask(`${STATE_ROUTE}?brief=1`)).json()).toEqual({ running: true, waiting: 1 })
       expect((await ask(`${STATE_ROUTE}?since=${waiting.revision}`)).status).toBe(204)
       expect(JSON.stringify(waiting)).not.toContain('SECRET')
-      const { id } = waiting.paused!
+      const { id } = waiting.queue[0]!
+      const paused = await (await ask(`${PAUSED_ROUTE}?id=${id}`)).json() as Paused
+      expect([paused.path, JSON.stringify(paused).includes('SECRET')]).toEqual(['/engine?key=[masked]', false])
+      expect((await ask(`${PAUSED_ROUTE}?id=99`)).status).toBe(404)
       for (const edit of [{ path: '/a b' }, { method: 'A B' }, { headers: [{ name: 'a\r\nb', value: '' }] }, { headers: [{ name: 'a', value: 'b\r\nc' }] }]) {
         const refused = await send(DECIDE_ROUTE, { action: 'forward', id, edit })
         expect([refused.status, Object.keys(await refused.json() as object)]).toEqual([400, ['error']])

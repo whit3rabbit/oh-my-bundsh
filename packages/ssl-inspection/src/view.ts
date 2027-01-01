@@ -1,5 +1,5 @@
 /** Small things that the page and the engine both need. */
-import type { CaInfo, Edit, Exchange, Paused, Shell } from './shared.ts'
+import type { CaInfo, Detail, Edit, Exchange, Paused, Shell } from './shared.ts'
 
 const MAX_HOSTS = 200
 
@@ -76,6 +76,39 @@ export function outcomeOf({ state, status, error, intercept, passthrough }: Exch
   if (state === 'open') return { text: intercept === 'paused' ? 'paused' : status === undefined ? 'open' : `${status}, open`, tone: 'open' }
   if (status !== undefined) return { text: String(status), tone: status >= 400 ? 'failed' : 'done' }
   return { text: passthrough ? 'not opened up' : 'closed', tone: 'done' }
+}
+
+/** What the list can be narrowed down to. The numbers are the first one of a status. */
+export const OUTCOMES = ['all', 'open', '2', '3', '4', '5', 'failed', 'passed', 'changed'] as const
+export type Outcome = typeof OUTCOMES[number]
+export interface Filters { text: string; method: string; outcome: Outcome }
+
+function hasOutcome({ state, status, passthrough, intercept }: Exchange, outcome: Outcome): boolean {
+  if (outcome === 'all') return true
+  if (outcome === 'open' || outcome === 'failed') return state === outcome
+  if (outcome === 'passed') return passthrough === true
+  return outcome === 'changed' ? intercept === 'changed' : state !== 'failed' && String(status).startsWith(outcome)
+}
+
+/** Every word has to be somewhere in the row, in any order. */
+export function matchesFilter(exchange: Exchange, { text, method, outcome }: Filters): boolean {
+  if ((method !== '' && exchange.method !== method) || !hasOutcome(exchange, outcome)) return false
+  const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
+  if (words.length === 0) return true
+  const row = [exchange.method, `${exchange.protocol}://${targetOf(exchange)}${exchange.path ?? ''}`, exchange.address, exchange.status, exchange.type, exchange.error].join(' ').toLowerCase()
+  return words.every(word => row.includes(word))
+}
+
+/** The request as a command for bash or zsh, still masked. Undefined when what was sent is not known as it was sent. */
+export function curlOf({ method, url, requestHeaders, sent }: Detail): string | undefined {
+  if (!sent || sent.cut || (sent.bytes > 0 && sent.text === undefined)) return undefined
+  if (requestHeaders.some(([name]) => name.toLowerCase() === 'content-encoding')) return undefined
+  return [
+    // Without `-g`, curl takes `[masked]` for a range. With `--compressed` it asks for what it can unpack itself.
+    `curl -g --compressed -X ${posix(method)} ${posix(url)}`,
+    ...requestHeaders.filter(([name]) => !/^(?:accept-encoding|content-length|host)$/iu.test(name)).map(([name, value]) => `-H ${posix(`${name}: ${value}`)}`),
+    ...sent.text ? [`--data-raw ${posix(sent.text)}`] : [],
+  ].join(' ')
 }
 
 type Words = (key: 'sizeBytes' | 'sizeKb' | 'sizeMb' | 'durMs' | 'durS', params: Record<string, string | number>) => string

@@ -4,7 +4,7 @@
  * else goes out as the program sent it.
  */
 import { Captures, MASK } from './capture.ts'
-import type { Edit, Exchange, Paused } from './shared.ts'
+import type { Edit, Exchange, Paused, Waiting as Listed } from './shared.ts'
 import { matchesHost } from './view.ts'
 
 /** What a program sent. `body` is only the start when `whole` is false; the rest follows by itself. */
@@ -18,12 +18,14 @@ const MAX_WAITING = 50
 export const MAX_BODY = 512 * 1024
 const MAX_HEADERS = 200
 const MAX_LENGTH = 64 * 1024
+/** As much of a path as the list has. */
+const MAX_LISTED = 2_000
 
 const TOKEN = /^[!#$%&'*+.^_`|~\da-z-]+$/iu
 const PATH = /^\/[!-~]*$/u
 const VALUE = /^[\t -~\u0080-\u00ff]*$/u
 
-function show({ id, protocol, host, port }: Exchange, { method, path, headers, body, whole }: Outgoing): Paused {
+function show({ id, at, protocol, host, port }: Exchange, { method, path, headers, body, whole }: Outgoing): Paused {
   const captures = new Captures(MAX_BODY, MAX_BODY)
   // Only the path is of interest, and a host could look like a key.
   captures.start(id, 0, method, `http://host${path}`, headers)
@@ -32,7 +34,7 @@ function show({ id, protocol, host, port }: Exchange, { method, path, headers, b
   // A text field turns every line break into the short one, which would break a body that needs the long one.
   const text = body.length === 0 || (sent!.text !== undefined && !sent!.text.includes('\r'))
   return {
-    id, protocol, host, port, method, path: url.slice('http://host'.length), headers: requestHeaders, body: { ...sent!, ...!whole && { cut: true } },
+    id, at, protocol, host, port, method, path: url.slice('http://host'.length), headers: requestHeaders, body: { ...sent!, ...!whole && { cut: true } },
     editable: whole && !sent!.cut && text && !headers.some(([name]) => name.toLowerCase() === 'content-encoding'),
   }
 }
@@ -78,9 +80,14 @@ export class Intercept {
 
   get count(): number { return this.waiting.size }
 
-  /** The one that waits longest. */
-  next(): Paused | undefined {
-    return this.waiting.values().next().value?.shown
+  /** What waits, the longest first. */
+  list(): Listed[] {
+    return [...this.waiting.values()].map(({ shown: { id, at, protocol, host, port, method, path } }) => ({ id, at, protocol, host, port, method, path: path.slice(0, MAX_LISTED) }))
+  }
+
+  /** One of them, or the one that waits longest. */
+  shown(id?: number): Paused | undefined {
+    return (id === undefined ? this.waiting.values().next().value : this.waiting.get(id))?.shown
   }
 
   /** `gone` ends it when the program gives up. */
