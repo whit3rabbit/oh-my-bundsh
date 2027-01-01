@@ -275,7 +275,7 @@ export const MICROPHONE: Readonly<Record<string, string>> = {
   'ja': 'マイクをクリックした後に話した内容を録音するために使用します。音声はこの Mac 上でテキストに変換されます。',
   'es': 'Para grabar lo que dices después de hacer clic en el micrófono. Se convierte en texto en este Mac.',
   'fr': 'Pour enregistrer ce que vous dites après avoir cliqué sur le microphone. La conversion en texte se fait sur ce Mac.',
-  'de': 'Um aufzunehmen, was Sie nach dem Klick auf das Mikrofon sagen. Es wird auf diesem Mac in Text umgewandelt.',
+  'de': 'Um aufzunehmen, was du nach dem Klick auf das Mikrofon sagst. Es wird auf diesem Mac in Text umgewandelt.',
   'ru': 'Чтобы записывать то, что вы говорите после нажатия на микрофон. Речь преобразуется в текст на этом Mac.',
   'pt': 'Para gravar o que você diz depois de clicar no microfone. A fala é convertida em texto neste Mac.',
 }

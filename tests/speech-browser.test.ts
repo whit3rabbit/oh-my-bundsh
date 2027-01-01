@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
+import { de, en, es, fr, ja, pt, ru, zh } from '../packages/speech/src/client/locales.ts'
 import { MODELS } from '../packages/speech/src/models.generated.ts'
 import { INCLUDED, MODELS_DIR } from '../scripts/speech-models.ts'
 import { freshEnv, launch, scripted, temp, type Outcome, type Scenario, type Step } from './helpers.ts'
@@ -17,6 +18,8 @@ interface Setup {
   installed: string[]
   source?: string
   locale?: string
+  /** What the user speaks, if not the language of the page. */
+  language?: string
   /** What the microphone hears. Without it, the user refuses. */
   microphone?: string
   /** An agent that works meanwhile. */
@@ -47,7 +50,7 @@ function fakeMicrophone(recording: string | undefined): void {
 }
 
 /** Opens the app in the host's Chrome with a new session in a project. */
-async function inChrome({ installed, source, locale = 'en-US', microphone, agent }: Setup, work: (page: Page, output: string) => Promise<void>): Promise<void> {
+async function inChrome({ installed, source, locale = 'en-US', language, microphone, agent }: Setup, work: (page: Page, output: string) => Promise<void>): Promise<void> {
   const executablePath = process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : Bun.which('google-chrome') ?? Bun.which('chromium') ?? Bun.which('chromium-browser') ?? undefined
   const browser = await chromium.launch({ executablePath })
@@ -55,7 +58,7 @@ async function inChrome({ installed, source, locale = 'en-US', microphone, agent
   const models = join(env.BUNDSH_HOME!, 'speech')
   mkdirSync(models, { recursive: true })
   for (const id of installed) copyFileSync(join(MODELS_DIR, `${id}.tzf.gz`), join(models, `${id}.${MODELS[id]!.sha256.slice(0, 12)}.tzf.gz`))
-  const { args, output } = scripted(env, agent === undefined ? {} : { agent }, source === undefined ? [] : [{ id: 'bundsh-speech', config: { source } }])
+  const { args, output } = scripted(env, agent === undefined ? {} : { agent }, [{ id: 'bundsh-speech', config: { ...source !== undefined && { source }, ...language !== undefined && { language } } }])
   const app = launch({ env, args })
   try {
     await app.until('dsh web: http')
@@ -262,3 +265,46 @@ test.concurrent.skipIf(!ready)('gives the agent the text of a file, and the next
     expect(results[4]).toBe(results[1]!)
   })
 }, 90_000)
+
+test.concurrent.skipIf(!ready)('each control without a text explains itself to the mouse and the keyboard, in the language of the page', async () => {
+  const microphone = join(clips, 'en.wav')
+  await inChrome({ installed: ['en-ru-uk'], language: 'en', microphone }, async (first) => {
+    const storageState = await first.context().storageState()
+    for (const [locale, words] of Object.entries({ en, zh, ja, es, fr, de, ru, pt })) {
+      const context = await first.context().browser()!.newContext({ viewport: { width: 1280, height: 900 }, locale, storageState })
+      await context.addInitScript(fakeMicrophone, readFileSync(microphone).toString('base64'))
+      const page = await context.newPage()
+      page.setDefaultTimeout(10_000)
+      await page.goto(first.url())
+      // The engine asks for a provider on each start, in its own words for "Later".
+      await page.getByRole('dialog').waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
+      const says = (text: string) => page.getByRole('tooltip').getByText(text, { exact: true }).waitFor()
+      const record = page.getByRole('button', { name: words.record, exact: true })
+      await record.hover()
+      await says(words.record)
+      await record.click()
+      await row(page, 'recording').waitFor()
+      const stop = row(page, 'recording').getByRole('button', { name: words.stop, exact: true })
+      const language = row(page, 'recording').getByRole('combobox', { name: words.language, exact: true })
+      const cancel = row(page, 'recording').getByRole('button', { name: words.cancel, exact: true })
+      // Stop comes last: it appears under the mouse that started the recording, and then a tooltip would be in the way.
+      await cancel.hover()
+      await says(words.cancel)
+      await language.hover()
+      await says(words.language)
+      await stop.hover()
+      await says(words.stop)
+      // Away from all of them, so that only the keyboard can show one.
+      await page.mouse.move(5, 5)
+      await page.getByRole('tooltip').waitFor({ state: 'detached' })
+      await cancel.focus()
+      await page.keyboard.press('Tab')
+      await says(words.language)
+      await page.keyboard.press('Tab')
+      await says(words.stop)
+      await context.close()
+    }
+  })
+}, 120_000)

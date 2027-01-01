@@ -228,11 +228,11 @@ export function SpeechInput({ sessionId, inputActions, locked, onActiveChange, s
     setSpoken(tag)
     store.choose(tag).catch(() => {})
   }
-  const languageMenu = (
+  const languageMenu = named(t('language'), (
     <select className={css.language} aria-label={t('language')} value={language} onChange={(event) => { choose(event.currentTarget.value) }}>
       {languages(nameOf, active).filter(tag => tag === language || isInstalled(snapshot, tag)).map(tag => <option key={tag} value={tag}>{nameOf(tag)}</option>)}
     </select>
-  )
+  ))
   /** What the row says, in words. */
   const said = (): string => {
     switch (view.phase) {
