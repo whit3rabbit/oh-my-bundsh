@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ProviderCatalogEntry } from '../types.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import { hostText, termsText } from './host-text.ts'
 import { trOf, type Translate } from './locales.ts'
 import {
   answerAttempt,
@@ -140,7 +141,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
       </div>
 
       <div className="bpv-banner bpv-banner-warn bpv-tos">
-        <p>{oauth.tosNote}</p>
+        <p>{termsText(entry.provider, oauth.tosNote, tr)}</p>
         <label className="bpv-tos-accept">
           <input
             type="checkbox"
@@ -180,7 +181,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
           {pasting && (
             <>
               <p className="bpv-hint">
-                {oauth.importHint} {tr('importNote')}
+                {hostText(oauth.importHint, tr)} {tr('importNote')}
               </p>
               <div className="bpv-model-add">
                 <input
@@ -208,7 +209,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
         <div className="bpv-oauth-run">
           {attempt.notices.map((notice, index) => (
             <p key={index} className="bpv-hint">
-              {notice.message}
+              {hostText(notice.message, tr)}
               {notice.url !== undefined && (
                 <> <a className="bpv-link" href={notice.url} target="_blank" rel="noreferrer">{tr('openPage')}</a>
                   {notice.code !== undefined && <span>{tr('andEnter')}<code className="bpv-oauth-code">{notice.code}</code></span>}
@@ -218,7 +219,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
           ))}
           {attempt.prompt !== undefined && (
             <div className="bpv-oauth-prompt">
-              <p className="bpv-hint">{attempt.prompt.message}</p>
+              <p className="bpv-hint">{hostText(attempt.prompt.message, tr)}</p>
               {attempt.prompt.kind === 'select' && attempt.prompt.options !== undefined ? (
                 attempt.prompt.options.map(option => (
                   <ui.Button key={option.id} variant="outline" size="sm" type="button" onClick={() => void reply(attempt.id, option.id)}>
@@ -250,7 +251,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
                 ? saved ? tr('signedInDone') : tr('signedInSave')
                 : attempt.outcome === 'cancelled'
                   ? tr('signInCancelled')
-                  : attempt.error ?? tr('signInFailed')}
+                  : attempt.error === undefined ? tr('signInFailed') : hostText(attempt.error, tr)}
             </div>
           )}
           {!done && (
@@ -259,7 +260,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
         </div>
       )}
 
-      {error !== undefined && <div className="bpv-banner bpv-banner-err">{error}</div>}
+      {error !== undefined && <div className="bpv-banner bpv-banner-err">{hostText(error, tr)}</div>}
 
       {signedIn && !running && (
         <ui.Button variant="ghost" size="sm" type="button" onClick={() => void forget()}>{tr('signOut')}</ui.Button>

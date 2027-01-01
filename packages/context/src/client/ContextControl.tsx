@@ -6,10 +6,8 @@ import { MenuSurface, Tooltip, useDismissOnOutsidePointer } from '@deepseek-ai/d
 import { formatPercent, formatTokens, type Item, type RowId } from '../breakdown.ts'
 import { AUTO_COMPACT_ROUTE, USAGE_ROUTE, type AutoCompactStatus, type Usage } from '../shared.ts'
 import { explainAutoCompact, viewOf } from '../view.ts'
-import { en, type Key } from './locales.ts'
+import { en, type Key, type Translate } from './locales.ts'
 import css from './ContextControl.module.css'
-
-type Translate = (key: Key, params?: Record<string, string | number>) => string
 
 export interface ContextControlInjected {
   readonly t: Translate
@@ -134,7 +132,7 @@ function AutoCompact({ session, status, onSaved, tr }: { session: string; status
         </select>
       </div>
       <p id={`${id}-note`} className={css.note} role={error === null ? undefined : 'alert'}>
-        {error ?? explainAutoCompact(status, formatTokens)}
+        {error ?? explainAutoCompact(status, formatTokens, tr)}
       </p>
     </div>
   )

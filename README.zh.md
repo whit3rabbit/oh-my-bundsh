@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/ab4d735b-622c-4a65-8b3f-2a1f491a9dcb
 
 ![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
-界面会跟随浏览器的语言，也可以在设置中切换为中文。引擎和侧边栏已有中文，其他插件的页面目前大多只有英文，所以下文保留它们的英文名称。链接的文档大多也是英文。
+界面会跟随浏览器的语言，也可以在 **设置 > 通用 > 语言** 中切换。有中文、英文、日文、西班牙文、法文、德文、俄文和葡萄牙文。启动器使用系统的语言，也可以用 `BUNDSH_LANG` 指定，例如 `BUNDSH_LANG=en`。少数消息仍是英文，例如命令的回复和部分错误信息。链接的文档大多也是英文。
 
 <a id="install"></a>
 

@@ -7,8 +7,6 @@
  * default. A key a language lacks falls back to English, like the host's own
  * chain.
  */
-import { useMemo } from 'react'
-
 export const NS = 'bundsh-session-info'
 
 export const zh = {
@@ -100,7 +98,7 @@ export const zh = {
   size: '大小',
   roleSystem: '系统',
   roleDeveloper: '开发者',
-  imagesSuffix: ' · {count} 张图片',
+  imagesMany: ' · {count} 张图片',
   sessionRecord: '会话记录',
   entriesNote: '会话的每一个事件，都是引擎存储的原样。图片和文件只是引用，不含字节。',
   loadEarlier: '加载更早的条目',
@@ -229,6 +227,25 @@ export const zh = {
   copy: '复制',
   copied: '已复制',
   copyFailed: '无法复制',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export type Key = keyof typeof zh
@@ -322,7 +339,7 @@ export const en: Record<Key, string> = {
   size: 'Size',
   roleSystem: 'System',
   roleDeveloper: 'Developer',
-  imagesSuffix: ' · {count} image{s}',
+  imagesMany: ' · {count} images',
   sessionRecord: 'Session record',
   entriesNote: 'Every event of the session as the engine stored it. Images and files are references, never bytes.',
   loadEarlier: 'Load earlier entries',
@@ -451,6 +468,25 @@ export const en: Record<Key, string> = {
   copy: 'Copy',
   copied: 'Copied',
   copyFailed: 'Could not copy',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export const ja: Record<Key, string> = {
@@ -542,7 +578,7 @@ export const ja: Record<Key, string> = {
   size: 'サイズ',
   roleSystem: 'システム',
   roleDeveloper: '開発者',
-  imagesSuffix: ' · 画像 {count} 枚',
+  imagesMany: ' · 画像 {count} 枚',
   sessionRecord: 'セッション記録',
   entriesNote: 'セッションのすべてのイベントを、エンジンが保存したそのままの形で示しています。画像とファイルは参照であり、バイトは含みません。',
   loadEarlier: '前のエントリを読み込む',
@@ -671,6 +707,25 @@ export const ja: Record<Key, string> = {
   copy: 'コピー',
   copied: 'コピーしました',
   copyFailed: 'コピーできませんでした',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export const es: Record<Key, string> = {
@@ -762,7 +817,7 @@ export const es: Record<Key, string> = {
   size: 'Tamaño',
   roleSystem: 'Sistema',
   roleDeveloper: 'Desarrollador',
-  imagesSuffix: ' · {count} imagen(es)',
+  imagesMany: ' · {count} imagen(es)',
   sessionRecord: 'Registro de la sesión',
   entriesNote: 'Cada evento de la sesión tal como lo almacenó el motor. Las imágenes y los archivos son referencias, nunca bytes.',
   loadEarlier: 'Cargar entradas anteriores',
@@ -891,6 +946,25 @@ export const es: Record<Key, string> = {
   copy: 'Copiar',
   copied: 'Copiado',
   copyFailed: 'No se pudo copiar',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export const fr: Record<Key, string> = {
@@ -982,7 +1056,7 @@ export const fr: Record<Key, string> = {
   size: 'Taille',
   roleSystem: 'Système',
   roleDeveloper: 'Développeur',
-  imagesSuffix: ' · {count} image{s}',
+  imagesMany: ' · {count} images',
   sessionRecord: 'Journal de la session',
   entriesNote: 'Chaque événement de la session tel que le moteur l’a stocké. Les images et les fichiers sont des références, jamais des octets.',
   loadEarlier: 'Charger les entrées antérieures',
@@ -1111,6 +1185,25 @@ export const fr: Record<Key, string> = {
   copy: 'Copier',
   copied: 'Copié',
   copyFailed: 'Impossible de copier',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export const de: Record<Key, string> = {
@@ -1202,7 +1295,7 @@ export const de: Record<Key, string> = {
   size: 'Größe',
   roleSystem: 'System',
   roleDeveloper: 'Entwickler',
-  imagesSuffix: ' · {count} Bild(er)',
+  imagesMany: ' · {count} Bild(er)',
   sessionRecord: 'Sitzungsprotokoll',
   entriesNote: 'Jedes Ereignis der Sitzung, so wie der Motor es gespeichert hat. Bilder und Dateien sind Verweise, nie Bytes.',
   loadEarlier: 'Frühere Einträge laden',
@@ -1331,6 +1424,25 @@ export const de: Record<Key, string> = {
   copy: 'Kopieren',
   copied: 'Kopiert',
   copyFailed: 'Das Kopieren ist fehlgeschlagen',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export const ru: Record<Key, string> = {
@@ -1422,7 +1534,7 @@ export const ru: Record<Key, string> = {
   size: 'Размер',
   roleSystem: 'Система',
   roleDeveloper: 'Разработчик',
-  imagesSuffix: ' · изображений: {count}',
+  imagesMany: ' · изображений: {count}',
   sessionRecord: 'Журнал сессии',
   entriesNote: 'Каждое событие сессии в том виде, как его сохранил мотор. Изображения и файлы — ссылки, а не байты.',
   loadEarlier: 'Загрузить более ранние записи',
@@ -1551,6 +1663,25 @@ export const ru: Record<Key, string> = {
   copy: 'Копировать',
   copied: 'Скопировано',
   copyFailed: 'Не удалось скопировать',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 export const pt: Record<Key, string> = {
@@ -1642,7 +1773,7 @@ export const pt: Record<Key, string> = {
   size: 'Tamanho',
   roleSystem: 'Sistema',
   roleDeveloper: 'Desenvolvedor',
-  imagesSuffix: ' · {count} imagem(s)',
+  imagesMany: ' · {count} imagem(s)',
   sessionRecord: 'Registro da sessão',
   entriesNote: 'Cada evento da sessão como o motor o armazenou. Imagens e arquivos são referências, nunca bytes.',
   loadEarlier: 'Carregar entradas anteriores',
@@ -1771,6 +1902,25 @@ export const pt: Record<Key, string> = {
   copy: 'Copiar',
   copied: 'Copiado',
   copyFailed: 'Não foi possível copiar',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{minutes} min {seconds} s',
+  costUnknown: 'Unknown',
+  costOver: 'over ~{cost}',
+  noTokens: '0 tokens',
+  aboutTokens: '~{count} tokens',
+  outcomeOpen: 'open',
+  outcomeClosed: 'closed',
+  outcomeFailed: 'failed',
+  outcomeStatusOpen: '{status}, open',
+  unknownHost: 'unknown',
+  aSubagent: 'a subagent',
+  stateRunning: 'running',
+  stateIdle: 'idle',
+  imagesOne: ' · 1 image',
 }
 
 /** A component's translate function: a dictionary key, with `{name}` values. */
@@ -1781,12 +1931,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -1815,13 +1962,13 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }
 
 /** The `t` a component renders with: the one handed to it, else the browser's language, English by default. */
 export function useTranslate(t: Translate | undefined): Translate {
-  return useMemo(() => t ?? fallback, [t])
+  return t ?? fallback
 }
 
 /** The one failure the browser half raises itself, so that it translates; any other words are the engine's own. */

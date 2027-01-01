@@ -70,7 +70,7 @@ export const inject = [
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(MODEL_SWITCH_NS, { zh, en, ja, es, fr, de, ru, pt }), 'bundsh-model-switch: dictionaries')
 
-  const t = ctx.locale.bind(MODEL_SWITCH_NS) as (key: LocaleKey) => string
+  const t = ctx.locale.bind(MODEL_SWITCH_NS) as (key: LocaleKey, params?: Record<string, string>) => string
   const sessions = ctx.sessions as unknown as SessionsHost
   const remote = ctx.remote as unknown as ClientRemote & ConfigSettingsRemote & RemoteModelsHost
   const store = new ConfigStore(remote)

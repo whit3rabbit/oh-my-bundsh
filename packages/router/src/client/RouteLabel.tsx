@@ -38,7 +38,7 @@ export function RouteLabel({ sessionId, useProjection, useSession, t }: PropsRun
   const selected = selection?.next ?? selection?.lastUsed
   const route = selected?.provider === ROUTER_PROVIDER ? selected.model : undefined
   const [loaded, setLoaded] = useState<{ session: string; status: RouteStatus | null } | null>(null)
-  const [warning, setWarning] = useState<{ id: number; text: string } | null>(null)
+  const [warning, setWarning] = useState<{ id: number; status: RouteStatus } | null>(null)
   /** The last switch that was there when the page looked. Only later ones are news. */
   const seen = useRef<{ session: string; id: number | undefined } | null>(null)
   const rootRef = useRef<HTMLSpanElement | null>(null)
@@ -52,8 +52,7 @@ export function RouteLabel({ sessionId, useProjection, useSession, t }: PropsRun
       if (!current || status === undefined) return
       setLoaded({ session, status })
       const id = status?.cacheLost?.id
-      const text = status === null ? undefined : explainCacheLost(status)
-      if (seen.current?.session === session && id !== undefined && id !== seen.current.id && text !== undefined) setWarning({ id, text })
+      if (status !== null && seen.current?.session === session && id !== undefined && id !== seen.current.id) setWarning({ id, status })
       seen.current = { session, id }
     }
     void load()
@@ -66,7 +65,7 @@ export function RouteLabel({ sessionId, useProjection, useSession, t }: PropsRun
 
   const status = loaded?.session === session ? loaded.status : null
   if (route === undefined || status === null || status.route !== route) return null
-  const why = explain(status)
+  const why = explain(status, tr)
   return (
     <span ref={rootRef} className={css.root}>
       <Tooltip label={why} side="top" delayMs={200} maxWidth={320} portal>
@@ -77,7 +76,7 @@ export function RouteLabel({ sessionId, useProjection, useSession, t }: PropsRun
       {warning !== null && (
         <Toast
           key={warning.id}
-          text={warning.text}
+          text={explainCacheLost(warning.status, tr) ?? ''}
           icon={<IconWarningOutlineRegular />}
           anchor={rootRef.current?.closest<HTMLElement>('[data-composer-card]') ?? null}
           onDone={dismiss}

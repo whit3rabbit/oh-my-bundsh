@@ -19,7 +19,7 @@ afterAll(() => { for (const dir of temps.splice(0)) rmSync(dir, { recursive: tru
 
 /** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr terminal, which bundsh would report to. The language is pinned, so the launcher's words stay the same on every computer. */
 export function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$|LANG$|LC_ALL$)/iu.test(key)))
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$|LANG$|LC_ALL$|LC_MESSAGES$)/iu.test(key)))
   return { ...inherited, LANG: 'en', BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
 }
 

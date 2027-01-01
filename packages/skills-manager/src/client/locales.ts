@@ -223,6 +223,25 @@ export const zh = {
   repoSourcePlaceholder: 'owner/repo 或 /path/to/skills',
   repoInstalled: '已从 {source} 安装 {ok} 个技能（{commit}）。{left}',
   failedList: '失败：{list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export type Key = keyof typeof zh
@@ -440,6 +459,25 @@ export const ja: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo または /path/to/skills',
   repoInstalled: '{source} から {ok} 個のスキルをインストールしました（{commit}）。{left}',
   failedList: '失敗：{list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export const es: Record<Key, string> = {
@@ -655,6 +693,25 @@ export const es: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo o /path/to/skills',
   repoInstalled: 'Se instalaron {ok} habilidad(es) desde {source} ({commit}).{left}',
   failedList: 'Fallaron: {list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export const fr: Record<Key, string> = {
@@ -870,6 +927,25 @@ export const fr: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo ou /path/to/skills',
   repoInstalled: '{ok} compétence(s) installée(s) depuis {source} ({commit}).{left}',
   failedList: 'Échecs : {list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export const de: Record<Key, string> = {
@@ -1085,6 +1161,25 @@ export const de: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo oder /path/to/skills',
   repoInstalled: '{ok} Fähigkeit(en) aus {source} installiert ({commit}).{left}',
   failedList: 'Fehlgeschlagen: {list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export const ru: Record<Key, string> = {
@@ -1300,6 +1395,25 @@ export const ru: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo или /path/to/skills',
   repoInstalled: 'Установлено навыков из {source}: {ok} ({commit}).{left}',
   failedList: 'Неудачи: {list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export const pt: Record<Key, string> = {
@@ -1515,6 +1629,25 @@ export const pt: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo ou /path/to/skills',
   repoInstalled: '{ok} habilidade(s) instalada(s) de {source} ({commit}).{left}',
   failedList: 'Falhas: {list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export const en: Record<Key, string> = {
@@ -1730,22 +1863,45 @@ export const en: Record<Key, string> = {
   repoSourcePlaceholder: 'owner/repo or /path/to/skills',
   repoInstalled: 'Installed {ok} skill(s) from {source} ({commit}).{left}',
   failedList: 'Failed: {list}',
+  notRunning: 'bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.',
+  signInRefused: 'bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.',
+  requestFailed: 'Request failed ({status}).',
+  readFileFailed: 'Failed to read file.',
+  sourceOwn: 'Bundsh skills',
+  sourceShared: 'Shared Agent',
+  sourcePlugins: 'Marketplace plugins',
+  sourceProjectShared: 'Project Agent',
+  sourceProject: 'Project {name}',
+  mcpConnected: 'connected',
+  mcpNotStarted: 'not started',
+  mcpStopped: 'stopped',
+  mcpFailed: 'failed',
+  mcpReconnecting: 'reconnecting',
+  mcpConnecting: 'connecting',
+  mcpClosed: 'closed',
+  mcpDisabled: 'disabled',
+  mcpWaitingCredentials: 'waiting-credentials',
+  mcpWaitingAuthorization: 'waiting-authorization',
 }
 
 export type Translate = (key: Key, params?: Record<string, string | number>) => string
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English, for the compositions that get no `t` seat from the framework. */
 export function fallback(key: Key, params?: Record<string, string | number>): string {
   return fill(en[key] ?? key, params)
 }
+
+let active: Translate = fallback
+/** For text outside the components, which get `t` from their slot. */
+export const say: Translate = (key, params) => active(key, params)
+
+/** From then on `say` follows the Language setting. */
+export function speakWith(t: Translate): void { active = t }
 
 /** The host's `t` seat when one arrived, English otherwise. */
 export function trOf(t: Translate | undefined): Translate {

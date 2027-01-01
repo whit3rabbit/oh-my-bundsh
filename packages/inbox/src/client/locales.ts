@@ -90,7 +90,7 @@ export const zh = {
   minutesFact: '{count} 分钟',
   tokensFact: '{count} 个 token',
   branchFact: '分支 {branch}',
-  refusedFact: '{count} 次调用被拒绝',
+  refusedMany: '{count} 次调用被拒绝',
   runsHeading: '运行',
   runsUnavailable: '要让智能体处理一条条目，请安装 Git，并启用插件 Project picker：bundsh plugin enable project-picker',
   runsNoWorkspaces: '要让智能体处理一条条目，请先把它的仓库所在的文件夹打开为一个工作区。',
@@ -117,7 +117,6 @@ export const zh = {
   factDraft: '草稿',
   sentLink: '{name}已发送',
   sentUnknown: '{name}：不清楚是否已送达',
-  sentBranch: '{name}未打开，但它的{where}在主机上',
   draftTitle: '打开草稿',
   replyTitle: '回答',
   sending: '发送中…',
@@ -128,8 +127,6 @@ export const zh = {
   sendWarning3: '，而这个账户可以写入。这里的内容无法全部识别出来。',
   sendWarningCI: ' 仓库的 CI 可能立即运行新分支的代码，连同它的机密。',
   sentBefore: '之前发送过一些内容，但没有等到回答。请先在主机上查看，否则可能出现两次。',
-  draftAhead: '运行起始于一个提交，其中有 {target} 所没有的 {commits}。草稿也会把这些内容显示出来。',
-  draftSummary: '新分支 {branch} 带着一个提交，以及一个请求把它并入 {target} 的草稿。它更改{files}。每一处更改的行都显示在这里：{paths}。不更改其他人的分支，也不做任何合并。',
   fileNew: '（新）',
   diffAria: '{path} 中的更改',
   titleLabel: '标题，也是提交的标题',
@@ -139,6 +136,20 @@ export const zh = {
   descriptionAria: '草稿的描述',
   answerTextAria: '回答的文本',
   close: '关闭',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export const ja: Record<Key, string> = {
@@ -221,7 +232,7 @@ export const ja: Record<Key, string> = {
   minutesFact: '{count} 分',
   tokensFact: '{count} 個のトークン',
   branchFact: 'ブランチ {branch}',
-  refusedFact: '{count} 件の呼び出しが拒否されました',
+  refusedMany: '{count} 件の呼び出しが拒否されました',
   runsHeading: '実行',
   runsUnavailable: 'エージェントにエントリーを処理させるには、Git をインストールし、プラグイン Project picker をオンにしてください：bundsh plugin enable project-picker',
   runsNoWorkspaces: 'エージェントにエントリーを処理させるには、まずそのリポジトリのフォルダーをワークスペースとして開いてください。',
@@ -248,7 +259,6 @@ export const ja: Record<Key, string> = {
   factDraft: '下書き',
   sentLink: '{name}を送信しました',
   sentUnknown: '{name}：届いたかどうかは分かりません',
-  sentBranch: '{name}は開かれていませんが、その{where}はホスト上にあります',
   draftTitle: '下書きを開く',
   replyTitle: '回答',
   sending: '送信中…',
@@ -259,8 +269,6 @@ export const ja: Record<Key, string> = {
   sendWarning3: '、このアカウントは書き込めます。ここにあるものすべてを見分けることはできません。',
   sendWarningCI: ' リポジトリの CI は、新しいブランチのコードを、そのシークレットもろともすぐ実行することがあります。',
   sentBefore: '以前にも何かを送信しましたが、回答は来ていません。先にホストで確認してください。そうしないと、同じものが二つ現れるかもしれません。',
-  draftAhead: '実行は、{target} にはない {commits} があるコミットから始まりました。下書きにもその内容が表示されます。',
-  draftSummary: '新しいブランチ {branch} に 1 つのコミットがあり、それを {target} に入れるよう求める下書きが付いています。変更するのは {files} です。変更された行はすべてここに表示されます：{paths}。他の人のブランチは変更せず、マージもしません。',
   fileNew: '（新規）',
   diffAria: '{path} の変更',
   titleLabel: 'タイトル。コミットのタイトルでもあります',
@@ -270,6 +278,20 @@ export const ja: Record<Key, string> = {
   descriptionAria: '下書きの説明',
   answerTextAria: '回答のテキスト',
   close: '閉じる',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export const es: Record<Key, string> = {
@@ -352,7 +374,7 @@ export const es: Record<Key, string> = {
   minutesFact: '{count} min',
   tokensFact: '{count} tokens',
   branchFact: 'rama {branch}',
-  refusedFact: '{count} llamadas rechazadas',
+  refusedMany: '{count} llamadas rechazadas',
   runsHeading: 'Ejecuciones',
   runsUnavailable: 'Para que un agente trabaje en una entrada, instala Git y enciende el plugin Project picker: bundsh plugin enable project-picker',
   runsNoWorkspaces: 'Para que un agente trabaje en una entrada, abre antes la carpeta de su repositorio como un espacio de trabajo.',
@@ -379,7 +401,6 @@ export const es: Record<Key, string> = {
   factDraft: 'Borrador',
   sentLink: '{name} se envió',
   sentUnknown: '{name}: no está claro si llegó',
-  sentBranch: '{name} no se abrió, pero su {where} está en el host',
   draftTitle: 'Abrir un borrador',
   replyTitle: 'Responder',
   sending: 'Enviando…',
@@ -390,8 +411,6 @@ export const es: Record<Key, string> = {
   sendWarning3: ', y esta cuenta puede escribir. Nada de aquí puede reconocerlos todos.',
   sendWarningCI: ' El CI del repositorio puede ejecutar enseguida el código de la rama nueva, con sus secretos.',
   sentBefore: 'Antes se envió algo, y no llegó ninguna respuesta. Mira primero el host, o puede estar allí dos veces.',
-  draftAhead: 'La ejecución empezó desde un commit con {commits} que {target} no tiene. El borrador también los mostrará.',
-  draftSummary: 'Una rama nueva {branch} con un commit, y un borrador que pide meterla en {target}. Cambia {files}. Cada línea cambiada se muestra aquí: {paths}. No se cambia la rama de nadie más, y no se fusiona nada.',
   fileNew: ' (nuevo)',
   diffAria: 'Cambios en {path}',
   titleLabel: 'Título, también del commit',
@@ -401,6 +420,20 @@ export const es: Record<Key, string> = {
   descriptionAria: 'Descripción del borrador',
   answerTextAria: 'Texto de la respuesta',
   close: 'Cerrar',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export const fr: Record<Key, string> = {
@@ -483,7 +516,7 @@ export const fr: Record<Key, string> = {
   minutesFact: '{count} min',
   tokensFact: '{count} jetons',
   branchFact: 'branche {branch}',
-  refusedFact: '{count} appels refusés',
+  refusedMany: '{count} appels refusés',
   runsHeading: 'Exécutions',
   runsUnavailable: 'Pour qu’un agent travaille sur une entrée, installez Git et activez le plugin Project picker : bundsh plugin enable project-picker',
   runsNoWorkspaces: 'Pour qu’un agent travaille sur une entrée, ouvrez d’abord le dossier de son dépôt comme un espace de travail.',
@@ -510,7 +543,6 @@ export const fr: Record<Key, string> = {
   factDraft: 'Brouillon',
   sentLink: '{name} envoyé',
   sentUnknown: '{name} : on ne sait pas s’il est arrivé',
-  sentBranch: '{name} non ouvert, mais son {where} est sur l’hôte',
   draftTitle: 'Ouvrir un brouillon',
   replyTitle: 'Répondre',
   sending: 'Envoi…',
@@ -521,8 +553,6 @@ export const fr: Record<Key, string> = {
   sendWarning3: ', et ce compte peut écrire. Rien d’ici ne peut tous les reconnaître.',
   sendWarningCI: ' Le CI du dépôt peut exécuter aussitôt le code de la branche nouvelle, avec ses secrets.',
   sentBefore: 'Quelque chose a été envoyé avant, et aucune réponse n’est venue. Regardez d’abord l’hôte, sinon cela peut s’y trouver deux fois.',
-  draftAhead: 'L’exécution est partie d’un commit avec {commits} que {target} n’a pas. Le brouillon les montrera aussi.',
-  draftSummary: 'Une branche nouvelle {branch} avec un commit, et un brouillon qui demande de la mettre dans {target}. Elle change {files}. Chaque ligne changée est montrée ici : {paths}. La branche de personne d’autre n’est changée, et rien n’est fusionné.',
   fileNew: ' (nouveau)',
   diffAria: 'Changements dans {path}',
   titleLabel: 'Titre, aussi du commit',
@@ -532,6 +562,20 @@ export const fr: Record<Key, string> = {
   descriptionAria: 'Description du brouillon',
   answerTextAria: 'Texte de la réponse',
   close: 'Fermer',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export const de: Record<Key, string> = {
@@ -614,7 +658,7 @@ export const de: Record<Key, string> = {
   minutesFact: '{count} min',
   tokensFact: '{count} Token',
   branchFact: 'Branch {branch}',
-  refusedFact: '{count} Aufrufe abgelehnt',
+  refusedMany: '{count} Aufrufe abgelehnt',
   runsHeading: 'Ausführungen',
   runsUnavailable: 'Damit ein Agent an einem Eintrag arbeitet, installiere Git und schalte das Plugin Project picker ein: bundsh plugin enable project-picker',
   runsNoWorkspaces: 'Damit ein Agent an einem Eintrag arbeitet, öffne zuerst den Ordner seines Repositorys als Arbeitsbereich.',
@@ -641,7 +685,6 @@ export const de: Record<Key, string> = {
   factDraft: 'Entwurf',
   sentLink: '{name} gesendet',
   sentUnknown: '{name}: unklar, ob es ankam',
-  sentBranch: '{name} nicht geöffnet, aber sein {where} ist auf dem Host',
   draftTitle: 'Entwurf öffnen',
   replyTitle: 'Antworten',
   sending: 'Wird gesendet…',
@@ -652,8 +695,6 @@ export const de: Record<Key, string> = {
   sendWarning3: ', und dieses Konto darf schreiben. Nichts hier kann alle davon erkennen.',
   sendWarningCI: ' Der CI des Repositorys kann den Code des neuen Branch sofort ausführen, samt seiner Geheimnisse.',
   sentBefore: 'Vorher wurde etwas gesendet, und keine Antwort kam. Sieh zuerst auf den Host, sonst kann es dort zweimal stehen.',
-  draftAhead: 'Die Ausführung startete von einem Commit mit {commits}, die {target} nicht hat. Der Entwurf wird sie auch zeigen.',
-  draftSummary: 'Ein neuer Branch {branch} mit einem Commit, und ein Entwurf, der verlangt, ihn in {target} zu bringen. Er ändert {files}. Jede geänderte Zeile ist hier gezeigt: {paths}. Der Branch von niemand sonst wird geändert, und nichts wird gemergt.',
   fileNew: ' (neu)',
   diffAria: 'Änderungen in {path}',
   titleLabel: 'Titel, auch des Commits',
@@ -663,6 +704,20 @@ export const de: Record<Key, string> = {
   descriptionAria: 'Beschreibung des Entwurfs',
   answerTextAria: 'Text der Antwort',
   close: 'Schließen',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export const ru: Record<Key, string> = {
@@ -745,7 +800,7 @@ export const ru: Record<Key, string> = {
   minutesFact: '{count} мин',
   tokensFact: '{count} токенов',
   branchFact: 'ветка {branch}',
-  refusedFact: '{count} вызовов отклонено',
+  refusedMany: '{count} вызовов отклонено',
   runsHeading: 'Запуски',
   runsUnavailable: 'Чтобы агент работал над записью, установите Git и включите плагин Project picker: bundsh plugin enable project-picker',
   runsNoWorkspaces: 'Чтобы агент работал над записью, сначала откройте папку его репозитория как рабочую область.',
@@ -772,7 +827,6 @@ export const ru: Record<Key, string> = {
   factDraft: 'Черновик',
   sentLink: '{name} отправлено',
   sentUnknown: '{name}: неясно, дошло ли',
-  sentBranch: '{name} не открыто, но его {where} на хосте',
   draftTitle: 'Открыть черновик',
   replyTitle: 'Ответить',
   sending: 'Отправка…',
@@ -783,8 +837,6 @@ export const ru: Record<Key, string> = {
   sendWarning3: ', и этот аккаунт может писать. Ничто здесь не может распознать их все.',
   sendWarningCI: ' CI репозитория может сразу выполнить код новой ветки вместе с его секретами.',
   sentBefore: 'Раньше что-то отправлялось, и ответа не пришло. Сначала посмотрите на хосте, иначе оно может оказаться там дважды.',
-  draftAhead: 'Запуск начался с коммита, в котором есть {commits}, которых нет в {target}. Черновик тоже покажет их.',
-  draftSummary: 'Новая ветка {branch} с одним коммитом и черновик, который просит включить её в {target}. Она меняет {files}. Каждая изменённая строка показана здесь: {paths}. Чужая ветка не меняется, и ничего не сливается.',
   fileNew: ' (новый)',
   diffAria: 'Изменения в {path}',
   titleLabel: 'Заголовок, он же заголовок коммита',
@@ -794,6 +846,20 @@ export const ru: Record<Key, string> = {
   descriptionAria: 'Описание черновика',
   answerTextAria: 'Текст ответа',
   close: 'Закрыть',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export const pt: Record<Key, string> = {
@@ -876,7 +942,7 @@ export const pt: Record<Key, string> = {
   minutesFact: '{count} min',
   tokensFact: '{count} tokens',
   branchFact: 'branch {branch}',
-  refusedFact: '{count} chamadas recusadas',
+  refusedMany: '{count} chamadas recusadas',
   runsHeading: 'Execuções',
   runsUnavailable: 'Para que um agente trabalhe em uma entrada, instale o Git e ligue o plugin Project picker: bundsh plugin enable project-picker',
   runsNoWorkspaces: 'Para que um agente trabalhe em uma entrada, abra antes a pasta do repositório dele como um workspace.',
@@ -903,7 +969,6 @@ export const pt: Record<Key, string> = {
   factDraft: 'Rascunho',
   sentLink: '{name} enviado',
   sentUnknown: '{name}: não está claro se chegou',
-  sentBranch: '{name} não aberto, mas o seu {where} está no host',
   draftTitle: 'Abrir um rascunho',
   replyTitle: 'Responder',
   sending: 'Enviando…',
@@ -914,8 +979,6 @@ export const pt: Record<Key, string> = {
   sendWarning3: ', e esta conta pode escrever. Nada daqui pode reconhecê-los todos.',
   sendWarningCI: ' O CI do repositório pode executar logo o código da branch nova, com os seus segredos.',
   sentBefore: 'Algo foi enviado antes, e nenhuma resposta veio. Veja primeiro o host, ou pode estar lá duas vezes.',
-  draftAhead: 'A execução começou de um commit com {commits} que o {target} não tem. O rascunho também os mostrará.',
-  draftSummary: 'Uma branch nova {branch} com um commit, e um rascunho que pede para pô-la em {target}. Ela muda {files}. Cada linha mudada é mostrada aqui: {paths}. A branch de mais ninguém é mudada, e nada é mesclado.',
   fileNew: ' (novo)',
   diffAria: 'Mudanças em {path}',
   titleLabel: 'Título, também do commit',
@@ -925,6 +988,20 @@ export const pt: Record<Key, string> = {
   descriptionAria: 'Descrição do rascunho',
   answerTextAria: 'Texto da resposta',
   close: 'Fechar',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 export type Key = keyof typeof zh
@@ -1012,7 +1089,7 @@ export const en: Record<Key, string> = {
   minutesFact: '{count} min',
   tokensFact: '{count} tokens',
   branchFact: 'branch {branch}',
-  refusedFact: '{count} {word} refused',
+  refusedMany: '{count} calls refused',
   runsHeading: 'Runs',
   runsUnavailable: 'To let an agent work on an entry, install Git and turn on the plugin Project picker: bundsh plugin enable project-picker',
   runsNoWorkspaces: 'To let an agent work on an entry, first open the folder of its repository as a workspace.',
@@ -1039,7 +1116,6 @@ export const en: Record<Key, string> = {
   factDraft: 'Draft',
   sentLink: '{name} sent',
   sentUnknown: '{name}: it is not clear whether it arrived',
-  sentBranch: '{name} not opened, but its {where} is on the host',
   draftTitle: 'Open a draft',
   replyTitle: 'Answer',
   sending: 'Sending…',
@@ -1050,8 +1126,6 @@ export const en: Record<Key, string> = {
   sendWarning3: ', and this account may write. Nothing here can recognize all of those.',
   sendWarningCI: ' CI of the repository may run the code of the new branch at once, with its secrets.',
   sentBefore: 'Something was sent before, and no answer came. Look at the host first, or it may be there twice.',
-  draftAhead: 'The run started from a commit with {commits} that {target} does not have. The draft will show {pronoun} too.',
-  draftSummary: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {files}. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
   fileNew: ' (new)',
   diffAria: 'Changes in {path}',
   titleLabel: 'Title, also of the commit',
@@ -1061,6 +1135,20 @@ export const en: Record<Key, string> = {
   descriptionAria: 'Description of the draft',
   answerTextAria: 'Text of the answer',
   close: 'Close',
+  engineAnswered: 'The engine answered {status}.',
+  refusedOne: '1 call refused',
+  sentOnBranch: '{name} not opened, but its branch {branch} is on the host',
+  draftAheadOne: 'The run started from a commit with 1 commit that {target} does not have. The draft will show it too.',
+  draftAheadMany: 'The run started from a commit with {count} commits that {target} does not have. The draft will show them too.',
+  draftSummaryOne: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes 1 file. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  draftSummaryMany: 'A new branch {branch} with one commit, and a draft that asks to put it into {target}. It changes {count} files. Every changed line is shown here: {paths}. Nobody else\'s branch is changed, and nothing is merged.',
+  whyStopped: 'You stopped it.',
+  whyPermissions: 'It asked for wider permissions, which a run never gets.',
+  whyAnswer: 'It asked for something that needs your answer.',
+  whyMinutes: 'It worked for {minutes} minutes, which is the limit you set.',
+  whyTokens: 'The runs of the last 24 hours reached the limit of tokens you set.',
+  whyClosed: 'Its session was closed while it worked.',
+  whyEnded: 'bundsh ended while it worked.',
 }
 
 interface LocaleService {
@@ -1068,12 +1156,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -1090,6 +1175,10 @@ function fallback(key: Key, params?: Record<string, string | number>): string {
   return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
+let active: typeof fallback = fallback
+/** For text outside the components, which get `t` from their slot. */
+export const say: typeof fallback = (key, params) => active(key, params)
+
 /**
  * Register the dictionaries and return `t()`. With the host's locale service,
  * `t` is its bound function, so the Language setting switches the page live.
@@ -1102,6 +1191,7 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  active = service.bind(NS)
+  return active
 }

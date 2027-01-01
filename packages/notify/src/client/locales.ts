@@ -21,6 +21,12 @@ export const zh = {
   obstacleInsecure: '你的浏览器只允许在 localhost 或 HTTPS 下使用通知。',
   obstacleUnsupported: '此窗口无法显示通知。请在浏览器中使用 bundsh。',
   obstacleDenied: '此地址的通知已被阻止。请在浏览器设置中允许通知，然后重新加载。',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export const ja: Record<Key, string> = {
@@ -35,6 +41,12 @@ export const ja: Record<Key, string> = {
   obstacleInsecure: 'このブラウザーでは、localhost または HTTPS でのみ通知を使えます。',
   obstacleUnsupported: 'このウィンドウは通知を表示できません。通知には、ブラウザーで bundsh を使ってください。',
   obstacleDenied: 'このアドレスの通知はブロックされています。ブラウザーの設定で通知を許可してから、再読み込みしてください。',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export const es: Record<Key, string> = {
@@ -49,6 +61,12 @@ export const es: Record<Key, string> = {
   obstacleInsecure: 'Tu navegador solo lo permite en localhost o por HTTPS.',
   obstacleUnsupported: 'Esta ventana no puede mostrar notificaciones. Usa bundsh en un navegador para tenerlas.',
   obstacleDenied: 'Bloqueadas para esta dirección. Permite las notificaciones en los ajustes de tu navegador y recarga.',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export const fr: Record<Key, string> = {
@@ -63,6 +81,12 @@ export const fr: Record<Key, string> = {
   obstacleInsecure: 'Votre navigateur ne le permet que sur localhost ou en HTTPS.',
   obstacleUnsupported: 'Cette fenêtre ne peut pas afficher de notifications. Utilisez bundsh dans un navigateur pour en avoir.',
   obstacleDenied: 'Bloquées pour cette adresse. Autorisez les notifications dans les réglages de votre navigateur, puis rechargez.',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export const de: Record<Key, string> = {
@@ -77,6 +101,12 @@ export const de: Record<Key, string> = {
   obstacleInsecure: 'Dein Browser erlaubt das nur auf localhost oder über HTTPS.',
   obstacleUnsupported: 'Dieses Fenster kann keine Benachrichtigungen zeigen. Nutze bundsh dafür in einem Browser.',
   obstacleDenied: 'Für diese Adresse blockiert. Erlaube Benachrichtigungen in den Einstellungen deines Browsers und lade neu.',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export const ru: Record<Key, string> = {
@@ -91,6 +121,12 @@ export const ru: Record<Key, string> = {
   obstacleInsecure: 'Ваш браузер разрешает это только на localhost или через HTTPS.',
   obstacleUnsupported: 'Это окно не может показывать уведомления. Для них используйте bundsh в браузере.',
   obstacleDenied: 'Заблокировано для этого адреса. Разрешите уведомления в настройках браузера и перезагрузите страницу.',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export const pt: Record<Key, string> = {
@@ -105,6 +141,12 @@ export const pt: Record<Key, string> = {
   obstacleInsecure: 'Seu navegador só permite isso no localhost ou por HTTPS.',
   obstacleUnsupported: 'Esta janela não pode mostrar notificações. Use o bundsh em um navegador para tê-las.',
   obstacleDenied: 'Bloqueadas para este endereço. Permita as notificações nas configurações do seu navegador e recarregue.',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 export type Key = keyof typeof zh
@@ -121,6 +163,12 @@ export const en: Record<Key, string> = {
   obstacleInsecure: 'Your browser allows this only on localhost or over HTTPS.',
   obstacleUnsupported: 'This window cannot show notifications. Use bundsh in a browser for them.',
   obstacleDenied: 'Blocked for this address. Allow notifications in the settings of your browser, then reload.',
+  reasonApproval: 'Needs your approval',
+  reasonQuestion: 'Has a question',
+  reasonPlan: 'Has a plan to review',
+  reasonOther: 'Needs you',
+  reasonFailed: 'Failed',
+  reasonFinished: 'Finished',
 }
 
 interface LocaleService {
@@ -128,12 +176,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -162,6 +207,6 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }

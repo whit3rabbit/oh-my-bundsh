@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
-import { Watcher } from '../watcher.ts'
+import { Watcher, type Reason } from '../watcher.ts'
 import { localeOf, NS, type Key } from './locales.ts'
 import { Row } from './Row.tsx'
 import { allowed, notify } from './settings.ts'
@@ -17,6 +17,15 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     'bundsh-notify': Key
   }
+}
+
+const REASONS: Record<Reason, Key> = {
+  'Needs your approval': 'reasonApproval',
+  'Has a question': 'reasonQuestion',
+  'Has a plan to review': 'reasonPlan',
+  'Needs you': 'reasonOther',
+  'Failed': 'reasonFailed',
+  'Finished': 'reasonFinished',
 }
 
 export const inject = ['slots', 'sessions', 'uiSession', 'uiSession:sessionStatus', 'uiWorkspace', 'locale']
@@ -44,7 +53,7 @@ export function apply(ctx: Context): void {
       show(id, reason) {
         if (!allowed()) return undefined
         // Only the title of the session: a lock screen shows this to everyone, and what the request says is on the page.
-        const shown = notify(reason, { body: (rowOf(id)?.displayTitle || t('bodyFallback')).slice(0, 120), tag: `bundsh-notify:${id}` })
+        const shown = notify(t(REASONS[reason]), { body: (rowOf(id)?.displayTitle || t('bodyFallback')).slice(0, 120), tag: `bundsh-notify:${id}` })
         if (!shown) return undefined
         shown.onclick = () => {
           window.focus()

@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { de } from '../packages/marketplace/src/locales.ts'
 import { settingsOf } from '../packages/marketplace/src/mcp.ts'
 import { describePrograms, readProject, secretsOf } from '../packages/marketplace/src/plugin.ts'
 import { runAgents, temp, type Scenario, type Step } from './helpers.ts'
@@ -120,6 +121,14 @@ describe.skipIf(process.platform === 'win32')('the programs of a project', () =>
     expect(parent?.child.tools).not.toContain('mcp__project-fixture__where')
     expect(json(both?.results[0]).cwd).not.toBe(cwd)
     expect(json(both?.results[1]).cwd).toBe(cwd)
+  }, 180_000)
+
+  test.concurrent('are asked about in the language of the settings, and the answer in it counts', async () => {
+    const cwd = project()
+    const { german } = await runAgents({ german: work(cwd, { answers: [de.projectAll] }) }, { BUNDSH_HOME: temp(), FIXTURE_SECRET: 'from-env' }, [{ id: 'locale', config: { preference: 'de' } }])
+    expect(german?.asked).toEqual([{ question: de.projectQuestion, options: [de.projectAll, de.projectOnlyServers, de.projectOnlyHooks, de.projectNone, de.projectLater] }])
+    expect(german?.results[0]).toContain(`NOT-ALLOWED in ${cwd}`)
+    expect(json(german?.results[1])).toMatchObject({ cwd })
   }, 180_000)
 
   test.concurrent('stay in their session and end with it, and a change by the agent asks again', async () => {

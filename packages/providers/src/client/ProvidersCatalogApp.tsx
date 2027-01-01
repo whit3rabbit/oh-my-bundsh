@@ -24,6 +24,7 @@ import {
   type ProviderFilterTab,
 } from './filter.ts'
 import { aboutModels, refreshList } from './model-list.ts'
+import { hostText, labelText } from './host-text.ts'
 import { trOf, type Key, type Translate } from './locales.ts'
 import { grantStatus, signOut, type GrantStatus } from './oauth.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
@@ -505,7 +506,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
       {toast && <div className="bpv-banner bpv-banner-ok" role="status">{toast}</div>}
       {loadError && (
         <div className="bpv-banner bpv-banner-err" role="alert">
-          <span>{loadError}</span>{' '}
+          <span>{hostText(loadError, tr)}</span>{' '}
           <ui.Button variant="outline" size="sm" onClick={() => { void Promise.all([loadCatalog(), loadState()]) }}>
             {tr('retry')}
           </ui.Button>
@@ -651,7 +652,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
                   const saved = configured.get(entry.provider)
                   const isChina = entry.tags.includes('china')
                   const isFree = entry.hasFree === true || entry.tags.includes('free')
-                  const note = entry.freeNote ?? entry.authHint ?? entry.label
+                  const note = entry.freeNote ?? (entry.authHint !== undefined ? hostText(entry.authHint, tr) : entry.label && labelText(entry.label, tr))
                   return (
                     <div key={entry.provider} className="bpv-cell">
                       <button

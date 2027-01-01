@@ -69,7 +69,7 @@ export function TraceSection({ entries, more, error, busy, live, session, earlie
         [tr('input'), compact(context)],
         [tr('output'), compact(totals.usage.output)],
         [tr('cacheHit'), percent(totals.usage.cacheRead, context)],
-        [tr('cost'), costText(totals.cost, totals.modelCalls)],
+        [tr('cost'), costText(totals.cost, totals.modelCalls, tr)],
       ]} />
       {more ? <p className={css.note}>{tr('traceNote')}</p> : null}
       <Block note={tr('contextPerRequestNote')} title={tr('contextPerRequest')}>
@@ -132,8 +132,8 @@ function RunView({ run, live, open, session, requests, target, go, t }: {
     <Fold
       end={
         <span className={css.faded}>
-          {clock(run.start)} · {duration(end - run.start)} · {count(run.totals.modelCalls)}/{count(run.totals.toolCalls)}
-          {run.totals.cost.unknown < run.totals.modelCalls ? ` · ${costText(run.totals.cost, run.totals.modelCalls)}` : null}
+          {clock(run.start)} · {duration(end - run.start, tr)} · {count(run.totals.modelCalls)}/{count(run.totals.toolCalls)}
+          {run.totals.cost.unknown < run.totals.modelCalls ? ` · ${costText(run.totals.cost, run.totals.modelCalls, tr)}` : null}
           {run.failed ? <span className={css.error}> · {run.reason}</span> : null}
           {!run.ended ? <span className={css.faded}>{tr('openSuffix')}</span> : null}
         </span>
@@ -240,13 +240,13 @@ function SpanRow({ span, start, width, end, live, session, requests, target, go,
           />
         </span>
         <span className={css.spanTime}>
-          {span.kind === 'waiting' ? (live ? duration(end - span.start) : tr('noResultYet')) : duration(span.end - span.start)}
+          {span.kind === 'waiting' ? (live ? duration(end - span.start, tr) : tr('noResultYet')) : duration(span.end - span.start, tr)}
         </span>
       </button>
       {requests?.slice(0, MAX_REQUESTS).map(({ event, key, calls }) => {
         const at = Math.min(100, ((event.at - start) / width) * 100)
         const size = event.ms === undefined ? (event.state === 'open' ? 100 : 0) : (event.ms / width) * 100
-        const label = `${hostOf(event)} · ${outcomeOf(event)}`
+        const label = `${hostOf(event, tr)} · ${outcomeOf(event, tr)}`
         return (
           <button className={`${css.span} ${css.request}`} key={key} onClick={() => { go({ section: 'network', request: key }) }} title={tr('openInNetworkTitle', { label })} type="button">
             <span className={css.spanName} data-depth="1">
@@ -256,7 +256,7 @@ function SpanRow({ span, start, width, end, live, session, requests, target, go,
             <span className={css.track}>
               <span className={css.bar} data-error={isFailed(event) ? '' : undefined} data-kind="request" style={{ insetInlineStart: `${at}%`, width: `${Math.min(size, 100 - at)}%` }} />
             </span>
-            <span className={css.spanTime}>{event.ms === undefined ? '' : duration(event.ms)}</span>
+            <span className={css.spanTime}>{event.ms === undefined ? '' : duration(event.ms, tr)}</span>
           </button>
         )
       })}
@@ -281,7 +281,7 @@ function SpanDetail({ span, session, quiet, t }: { span: Span; session: string; 
     try {
       setEntry(await fetchEvent(session, span.entry))
     } catch (error) {
-      setEntry({ error: error instanceof Error ? error.message : String(error) })
+      setEntry({ error: engineAnswered(tr, error instanceof Error ? error.message : String(error)) })
     }
   }
   return (
@@ -304,8 +304,8 @@ function detailPairs(tr: Translate, span: Span): (readonly [string, ReactNode | 
       const { data } = span
       return [
         [tr('started'), moment(data.time)],
-        [tr('took'), data.durationMs === null ? null : duration(data.durationMs)],
-        [tr('firstToken'), data.firstTokenMs === null ? null : duration(data.firstTokenMs)],
+        [tr('took'), data.durationMs === null ? null : duration(data.durationMs, tr)],
+        [tr('firstToken'), data.firstTokenMs === null ? null : duration(data.firstTokenMs, tr)],
         [tr('model'), <Mono key="model">{data.provider}/{data.model}</Mono>],
         [tr('stopReason'), <span className={data.error !== null ? css.error : undefined} key="stop">{data.stopReason}</span>],
         [tr('error'), data.error],
@@ -326,9 +326,9 @@ function detailPairs(tr: Translate, span: Span): (readonly [string, ReactNode | 
         [tr('tool'), <Mono key="tool">{data.name}</Mono>],
         [tr('call'), <Mono key="call">{data.callId}</Mono>],
         [tr('started'), moment(span.start)],
-        [tr('took'), data.durationMs === null ? null : duration(data.durationMs)],
+        [tr('took'), data.durationMs === null ? null : duration(data.durationMs, tr)],
         [tr('outcome'), data.isError ? <span className={css.error} key="failed">{tr('failed')}</span> : tr('ok')],
-        [tr('size'), data.argumentBytes === null ? tr('charsCount', { count: count(data.chars) }) : tr('bytesChars', { bytes: bytes(data.argumentBytes), count: count(data.chars) })],
+        [tr('size'), data.argumentBytes === null ? tr('charsCount', { count: count(data.chars) }) : tr('bytesChars', { bytes: bytes(data.argumentBytes, tr), count: count(data.chars) })],
         [tr('images'), data.images === 0 ? null : count(data.images)],
         [tr('error'), data.error],
       ]
@@ -338,7 +338,7 @@ function detailPairs(tr: Translate, span: Span): (readonly [string, ReactNode | 
       return [
         [tr('subCall'), <Mono key="tool">{data.name}</Mono>],
         [tr('call'), <Mono key="call">{data.callId}</Mono>],
-        [tr('took'), data.durationMs === null ? null : duration(data.durationMs)],
+        [tr('took'), data.durationMs === null ? null : duration(data.durationMs, tr)],
         [tr('outcome'), data.isError ? <span className={css.error} key="failed">{tr('failed')}</span> : tr('ok')],
         [tr('error'), data.error],
       ]

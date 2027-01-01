@@ -93,6 +93,14 @@ export const zh = {
   limitsSockets: '系统的连接列表每秒比对一次。Bun 未报告的短暂连接可能被漏掉。',
   limitsNewHost: '「新主机」指自 bundsh 启动以来；若日志开启，则指自日志开始以来。',
   limitsWebsockets: 'WebSocket 的内容，以及少数以其他方式发出的请求的内容，不会显示。',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 } as const
 
 export const ja: Record<Key, string> = {
@@ -178,6 +186,14 @@ export const ja: Record<Key, string> = {
   limitsSockets: 'システム自身のリストを 1 秒に 1 回比べます。Bun が報告しなかった短い接続は見逃されることがあります。',
   limitsNewHost: '「新しいホスト」とは、bundsh の起動以降、ログが有効ならその開始以降を指します。',
   limitsWebsockets: 'WebSocket の内容や、他の方法で行われる一部のリクエストの内容は表示されません。',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 export const es: Record<Key, string> = {
@@ -263,6 +279,14 @@ export const es: Record<Key, string> = {
   limitsSockets: 'La propia lista del sistema se compara una vez por segundo. Una conexión breve que Bun no informó puede perderse.',
   limitsNewHost: '«Host nuevo» significa desde que bundsh arrancó, o desde que empezó el registro si está activo.',
   limitsWebsockets: 'El contenido de los WebSockets y de algunas solicitudes hechas de otra manera no se muestra.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 export const fr: Record<Key, string> = {
@@ -348,6 +372,14 @@ export const fr: Record<Key, string> = {
   limitsSockets: 'La liste propre du système est comparée une fois par seconde. Une connexion plus courte que Bun n\u2019a pas signalée peut être manquée.',
   limitsNewHost: '« Nouvel hôte » veut dire depuis que bundsh a démarré, ou depuis le début du journal s\u2019il est activé.',
   limitsWebsockets: 'Le contenu des WebSockets et de quelques requêtes faites d\u2019une autre manière n\u2019est pas montré.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 export const de: Record<Key, string> = {
@@ -433,6 +465,14 @@ export const de: Record<Key, string> = {
   limitsSockets: 'Die eigene Liste des Systems wird einmal pro Sekunde verglichen. Eine kürzere Verbindung, die Bun nicht meldete, kann verpasst werden.',
   limitsNewHost: '„Neuer Host“ heißt seit dem Start von bundsh, oder seit dem Beginn des Protokolls, wenn es an ist.',
   limitsWebsockets: 'Der Inhalt von WebSockets und von einigen Anfragen, die auf andere Weise gemacht werden, wird nicht gezeigt.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 export const ru: Record<Key, string> = {
@@ -518,6 +558,14 @@ export const ru: Record<Key, string> = {
   limitsSockets: 'Собственный список системы сравнивается раз в секунду. Короткое соединение, о котором Bun не сообщил, можно пропустить.',
   limitsNewHost: '«Новый хост» — с момента запуска bundsh или, если журнал включён, с его начала.',
   limitsWebsockets: 'Содержимое WebSocket и некоторых запросов, сделанных другим способом, не показывается.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 export const pt: Record<Key, string> = {
@@ -603,6 +651,14 @@ export const pt: Record<Key, string> = {
   limitsSockets: 'A própria lista do sistema é comparada uma vez por segundo. Uma conexão curta que o Bun não relatou pode ser perdida.',
   limitsNewHost: '"Host novo" significa desde que o bundsh iniciou, ou desde que o registro começou, se estiver ativo.',
   limitsWebsockets: 'O conteúdo de WebSockets e de algumas solicitações feitas de outra maneira não é mostrado.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 export type Key = keyof typeof zh
@@ -690,6 +746,14 @@ export const en: Record<Key, string> = {
   limitsSockets: 'The system\'s own list is compared once a second. A shorter connection that Bun did not report can be missed.',
   limitsNewHost: '"New host" means since bundsh started, or since the log began if it is on.',
   limitsWebsockets: 'The content of WebSockets and of a few requests made in another way is not shown.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
+  durMin: '{count} min',
+  durH: '{hours} h {minutes} min',
+  unknownHost: 'unknown',
 }
 
 interface LocaleService {
@@ -697,12 +761,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -731,6 +792,6 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, { zh, en, ja, es, fr, de, ru, pt }), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }

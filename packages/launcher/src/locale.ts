@@ -17,8 +17,8 @@ const TAG = /^([a-z]{2,3})(?:[_-]|$)/iu.exec(process.env.BUNDSH_LANG || process.
 const CURRENT: Other | undefined = OTHERS.find(other => other === TAG)
 
 /** The English wording and the others of one message. The English is what it always said. */
-export function t(en: string, others: Partial<Record<Other, string>>): string {
-  return CURRENT === undefined ? en : others[CURRENT] ?? en
+export function t(en: string, others: Record<Other, string>): string {
+  return CURRENT === undefined ? en : others[CURRENT]
 }
 
 /** Which language the launcher prints, so callers can pick data wording, such as a plugin list row. */

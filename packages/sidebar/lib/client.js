@@ -1101,7 +1101,25 @@ window.__ModuleLoader__.load({
 			settingsTimelineFoldNone: "不自动折叠（全部展开）",
 			timelineFoldLevelStageShort: "主任务折叠",
 			timelineFoldLevelLeafShort: "叶子折叠",
-			timelineFoldLevelNoneShort: "全部展开"
+			timelineFoldLevelNoneShort: "全部展开",
+			timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+			timelineBadFormat: "Invalid Timeline checkpoint format",
+			timelineBadTitle: "Invalid Timeline checkpoint title",
+			timelineBadTasks: "Invalid Timeline checkpoint tasks",
+			timelineBadTask: "Invalid task at index {index}",
+			timelineBadImportAnswer: "Invalid Timeline import response",
+			timelineBadRemovalAnswer: "Invalid Timeline removal response",
+			timelineNotConnected: "not connected",
+			timelineEditFailed: "edit failed",
+			settingsNoRevision: "the settings document revision is unavailable",
+			mermaidTooLarge: "diagram source is too large ({count} chars)",
+			mermaidFrameReset: "mermaid frame was reset",
+			mermaidFrameNotReady: "mermaid frame did not become ready",
+			mermaidFrameGone: "mermaid frame disappeared",
+			mermaidTimedOut: "mermaid frame render timed out",
+			mermaidUnavailable: "mermaid rendering frame is unavailable",
+			mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+			jsonItems: "[{count} items]"
 		};
 		const en = {
 			selectionSettings: "Selection actions",
@@ -1984,7 +2002,25 @@ window.__ModuleLoader__.load({
 			settingsTimelineFoldNone: "Off (expand all)",
 			timelineFoldLevelStageShort: "Fold stages",
 			timelineFoldLevelLeafShort: "Fold leaves",
-			timelineFoldLevelNoneShort: "Expand all"
+			timelineFoldLevelNoneShort: "Expand all",
+			timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+			timelineBadFormat: "Invalid Timeline checkpoint format",
+			timelineBadTitle: "Invalid Timeline checkpoint title",
+			timelineBadTasks: "Invalid Timeline checkpoint tasks",
+			timelineBadTask: "Invalid task at index {index}",
+			timelineBadImportAnswer: "Invalid Timeline import response",
+			timelineBadRemovalAnswer: "Invalid Timeline removal response",
+			timelineNotConnected: "not connected",
+			timelineEditFailed: "edit failed",
+			settingsNoRevision: "the settings document revision is unavailable",
+			mermaidTooLarge: "diagram source is too large ({count} chars)",
+			mermaidFrameReset: "mermaid frame was reset",
+			mermaidFrameNotReady: "mermaid frame did not become ready",
+			mermaidFrameGone: "mermaid frame disappeared",
+			mermaidTimedOut: "mermaid frame render timed out",
+			mermaidUnavailable: "mermaid rendering frame is unavailable",
+			mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+			jsonItems: "[{count} items]"
 		};
 		const LOCALE_NS = "betterSidebar";
 		let localeService;
@@ -34561,13 +34597,13 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			};
 		}
 		function validateCheckpointPreview(content) {
-			if (new TextEncoder().encode(content).byteLength > 2097152) throw new Error("Timeline checkpoint exceeds 2 MiB");
+			if (new TextEncoder().encode(content).byteLength > 2097152) throw new Error(t("timelineTooLarge"));
 			const parsed = JSON.parse(content);
-			if (!isRecord(parsed) || parsed.format !== "dsh-timeline-tree" || parsed.version !== 1) throw new Error("Invalid Timeline checkpoint format");
-			if (typeof parsed.title !== "string" || parsed.title.trim().length === 0) throw new Error("Invalid Timeline checkpoint title");
-			if (!Array.isArray(parsed.tasks) || parsed.tasks.length > 1e3) throw new Error("Invalid Timeline checkpoint tasks");
+			if (!isRecord(parsed) || parsed.format !== "dsh-timeline-tree" || parsed.version !== 1) throw new Error(t("timelineBadFormat"));
+			if (typeof parsed.title !== "string" || parsed.title.trim().length === 0) throw new Error(t("timelineBadTitle"));
+			if (!Array.isArray(parsed.tasks) || parsed.tasks.length > 1e3) throw new Error(t("timelineBadTasks"));
 			const tasks = parsed.tasks.map((raw, index) => {
-				if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") throw new Error(`Invalid task at index ${index}`);
+				if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") throw new Error(t("timelineBadTask", { index }));
 				return asTask({
 					...raw,
 					timeShare: raw.weight ?? 1
@@ -35172,7 +35208,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					if (revisionRef.current !== void 0) return revisionRef.current;
 					const view = await settingsFace.settingsGet();
 					noteSettingsRevision(settingsFace, view.revision);
-					if (view.revision === void 0) throw new Error("the settings document revision is unavailable");
+					if (view.revision === void 0) throw new Error(t("settingsNoRevision"));
 					revisionRef.current = Math.max(revisionRef.current ?? view.revision, view.revision);
 					return revisionRef.current;
 				};
@@ -35190,7 +35226,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 						conflicted = true;
 						const refreshed = await settingsFace.settingsGet();
 						noteSettingsRevision(settingsFace, refreshed.revision);
-						if (refreshed.revision === void 0) throw new Error("the settings document revision is unavailable", { cause: caught });
+						if (refreshed.revision === void 0) throw new Error(t("settingsNoRevision"), { cause: caught });
 						revisionRef.current = Math.max(revisionRef.current ?? refreshed.revision, refreshed.revision);
 						view = await write();
 					}
@@ -36311,14 +36347,14 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		}
 		async function edit(ctx, payload, signal) {
 			const connection = connectionOf(ctx);
-			if (connection === void 0) throw new TimelineEditError("not connected");
+			if (connection === void 0) throw new TimelineEditError(t("timelineNotConnected"));
 			let result;
 			try {
 				result = await connection.rpc.call(TIMELINE_CHANNEL, TIMELINE_EDIT, payload, signal);
 			} catch (error) {
 				throw new TimelineEditError(error instanceof Error ? error.message : String(error));
 			}
-			if (!result.ok) throw new TimelineEditError(result.error?.message ?? "edit failed");
+			if (!result.ok) throw new TimelineEditError(result.error?.message ?? t("timelineEditFailed"));
 			return result.value;
 		}
 		async function notify(ctx, sessionId, text, signal) {
@@ -36452,7 +36488,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				sessionId,
 				tree
 			}, signal);
-			if (result.action !== "remove") throw new TimelineEditError("Invalid Timeline removal response");
+			if (result.action !== "remove") throw new TimelineEditError(t("timelineBadRemovalAnswer"));
 			return {
 				removed: result.removed,
 				notified: result.notified,
@@ -36460,7 +36496,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			};
 		}
 		async function importTree(ctx, sessionId, input, signal) {
-			if (new TextEncoder().encode(input.content).byteLength > 2097152) throw new TimelineEditError("Timeline checkpoint exceeds 2 MiB");
+			if (new TextEncoder().encode(input.content).byteLength > 2097152) throw new TimelineEditError(t("timelineTooLarge"));
 			const result = await edit(ctx, {
 				action: "import",
 				sessionId,
@@ -36469,7 +36505,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				copy: input.copy === true,
 				continue: input.continue === true
 			}, signal);
-			if (result.action !== "import") throw new TimelineEditError("Invalid Timeline import response");
+			if (result.action !== "import") throw new TimelineEditError(t("timelineBadImportAnswer"));
 			return {
 				tree: result.tree,
 				reused: result.reused,
@@ -36522,7 +36558,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		}
 		function exportTree(tree, annotations, sessionId) {
 			const text = `${JSON.stringify(buildCheckpointJson(tree, annotations, Date.now(), sessionId), null, 2)}\n`;
-			if (new TextEncoder().encode(text).byteLength > 2097152) throw new TimelineEditError("Timeline checkpoint exceeds 2 MiB");
+			if (new TextEncoder().encode(text).byteLength > 2097152) throw new TimelineEditError(t("timelineTooLarge"));
 			const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
 			try {
 				const anchor = document.createElement("a");
@@ -39158,7 +39194,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				setSelectedFile(null);
 				setError(null);
 				try {
-					if (file.size > 2097152) throw new Error("Timeline checkpoint exceeds 2 MiB");
+					if (file.size > 2097152) throw new Error(t("timelineTooLarge"));
 					const content = await file.text();
 					if (versionRef.current !== current) return;
 					const preview = validateCheckpointPreview(content);

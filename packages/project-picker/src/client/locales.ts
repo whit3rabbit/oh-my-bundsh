@@ -72,12 +72,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -106,6 +103,6 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }

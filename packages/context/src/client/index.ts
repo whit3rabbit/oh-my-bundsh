@@ -40,8 +40,9 @@ export function apply(ctx: Context): void {
       id: 'bundsh-speed',
       // First, because its width changes: the controls after it then stay in place.
       order: -10,
+      locale: NS,
       // Not `useTrajectory`, which has these numbers too: it would keep the whole Trajectory view up to date in every session.
-      inject: (sessionId): SpeedInjected => ({ events: scope.sessions.binding(sessionId)?.eventSource }),
+      inject: (sessionId): SpeedInjected => ({ events: scope.sessions.binding(sessionId)?.eventSource, t }),
     }, Speed))
   })
 }

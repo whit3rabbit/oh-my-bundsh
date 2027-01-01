@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { keyOf, type Route, type RouteStatus } from '../packages/router/src/shared.ts'
+import { fallback } from '../packages/router/src/client/locales.ts'
 import { explain, explainCacheLost, explainWindows, formatTokens } from '../packages/router/src/view.ts'
 import { buildClient } from '../scripts/build-router.ts'
 import { packages } from './helpers.ts'
@@ -224,10 +225,10 @@ test('warns once about a lost cache, and not about one from before', async () =>
 
 test('writes numbers and reasons plainly', () => {
   expect([999, 32_000, 999_600, 1_050_000].map(formatTokens)).toEqual(['999', '32K', '1M', '1.1M'])
-  expect(explain(routed({ level: 'normal', reasons: [] }))).toBe('Normal message')
-  expect(explainCacheLost(routed())).toBeUndefined()
+  expect(explain(routed({ level: 'normal', reasons: [] }), fallback)).toBe('Normal message')
+  expect(explainCacheLost(routed(), fallback)).toBeUndefined()
   const route: Route = { id: 'r', name: 'R', simple: [{ provider: 'b', model: 'big' }], normal: [], hard: [] }
-  expect(explainWindows(route, windows, ({ model }) => model)).toBeUndefined()
+  expect(explainWindows(route, windows, ({ model }) => model, fallback)).toBeUndefined()
 })
 
 test('lib/ matches the source', async () => {

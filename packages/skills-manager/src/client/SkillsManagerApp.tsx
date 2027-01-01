@@ -9,13 +9,14 @@ import { MarketplaceTab } from './MarketplaceTab.tsx'
 import { AddNpxSkillsModal, canTrash, CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
 import { SourceIcon } from './SourceIcon.tsx'
 import { ensureStyles } from './styles.ts'
+import { sourceName } from './text.ts'
 
 type TabKey = 'global' | 'project' | 'marketplace' | 'trash'
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'invalid'
 
 /** The other apps that use the same copy of a skill, through a link. */
 function LinkedApps({ labels, tr }: { labels: { key: string; label: string }[]; tr: Translate }) {
-  const text = tr('alsoIn', { list: labels.map(({ label }) => label).join(', ') })
+  const text = tr('alsoIn', { list: labels.map(({ label }) => sourceName(tr, label)).join(', ') })
   return (
     <span className="bsm-linked" role="img" aria-label={text} title={text}>
       {labels.map(({ key, label }) => <SourceIcon key={key} source={key} label={label} size={13} />)}
@@ -233,7 +234,7 @@ export function SkillsManagerApp({
     if (statusFilter === 'disabled' && item.status !== 'disabled') return false
     if (statusFilter === 'invalid' && item.status !== 'invalid') return false
     if (!q) return true
-    return `${item.name} ${item.description} ${item.rootLabel} ${item.provenance?.source ?? ''}`.toLowerCase().includes(q)
+    return `${item.name} ${item.description} ${sourceName(tr, item.rootLabel)} ${item.provenance?.source ?? ''}`.toLowerCase().includes(q)
   })
 
   const groups = (state?.roots ?? [])
@@ -244,7 +245,7 @@ export function SkillsManagerApp({
     .filter(({ root, skills }) => skills.length > 0 || (root.exists && !q && statusFilter === 'all') || root.writable)
 
   const labelOf = (key: string): string => state?.roots.find(root => root.key === key)?.label ?? key
-  const sharedLabel = labelOf(tab === 'project' ? 'project-agents' : 'agents')
+  const sharedLabel = sourceName(tr, labelOf(tab === 'project' ? 'project-agents' : 'agents'))
   const summary = state?.summary
   const workspaces = state?.workspaces ?? []
 
@@ -338,7 +339,7 @@ export function SkillsManagerApp({
                   <div className="bsm-row-top">
                     <span className="bsm-skill-name">{item.name}</span>
                     <SourceIcon source={item.rootKey} label={item.rootLabel} size={14} />
-                    <ui.Tag tone="neutral">{item.rootLabel}</ui.Tag>
+                    <ui.Tag tone="neutral">{sourceName(tr, item.rootLabel)}</ui.Tag>
                     <ui.Tag tone="outline">{localDay(item.deletedAt)}</ui.Tag>
                   </div>
                   <div className="bsm-skill-desc">{item.description || item.originalPath}</div>
@@ -426,7 +427,7 @@ export function SkillsManagerApp({
                           <button type="button" className="bsm-group-toggle" onClick={() => toggleGroup(root.key)}>
                             <span className={`bsm-chev${isCollapsed ? '' : ' bsm-chev-open'}`}>▸</span>
                             <SourceIcon source={root.key} label={root.label} />
-                            <span className="bsm-group-title">{root.label}</span>
+                            <span className="bsm-group-title">{sourceName(tr, root.label)}</span>
                             <ui.Tag tone="neutral">{skills.length}</ui.Tag>
                             {root.linked > 0 && <ui.Tag tone="outline">{tr('linkedFrom', { count: root.linked, label: sharedLabel })}</ui.Tag>}
                             {!root.writable && <ui.Tag tone="outline">{tr('readOnlyTag')}</ui.Tag>}
@@ -438,8 +439,8 @@ export function SkillsManagerApp({
                               <ui.Switch
                                 checked={root.enabled}
                                 disabled={busyKey !== null}
-                                label={tr('toggleLabel', { name: root.label })}
-                                onChange={next => void toggleSource(root.key, root.label, next)}
+                                label={tr('toggleLabel', { name: sourceName(tr, root.label) })}
+                                onChange={next => void toggleSource(root.key, sourceName(tr, root.label), next)}
                               />
                             )}
                           </div>
@@ -461,7 +462,7 @@ export function SkillsManagerApp({
                                     </span>
                                     <span className="bsm-tok">{tr('tokCount', { count: item.descriptionTokens })}</span>
                                     {item.status === 'shadowed' && item.shadowedBy && (
-                                      <ui.Tag tone="warning">{tr('shadowedBy', { name: item.shadowedBy })}</ui.Tag>
+                                      <ui.Tag tone="warning">{tr('shadowedBy', { name: sourceName(tr, item.shadowedBy) })}</ui.Tag>
                                     )}
                                     {item.status === 'invalid' && <ui.Tag tone="danger">{tr('invalidTag')}</ui.Tag>}
                                     {!item.invocation.modelInvocable && <ui.Tag tone="info">{tr('manualOnly')}</ui.Tag>}
@@ -503,7 +504,7 @@ export function SkillsManagerApp({
                                     <ui.Switch
                                       checked={item.enabled}
                                       disabled={busyKey !== null || !item.sourceEnabled}
-                                      title={!item.sourceEnabled ? tr('sourceDisabledTitle', { name: item.rootLabel }) : undefined}
+                                      title={!item.sourceEnabled ? tr('sourceDisabledTitle', { name: sourceName(tr, item.rootLabel) }) : undefined}
                                       label={tr('toggleLabel', { name: item.name })}
                                       onChange={next => void toggleSkill(item, next)}
                                     />

@@ -135,6 +135,7 @@ export const zh = {
   outsideAgentName: 'bundsh 之外的智能体',
   agentOfSession: '「{session}」的智能体',
   personOn: '{login}（{host}）',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export const ja: Record<Key, string> = {
@@ -262,6 +263,7 @@ export const ja: Record<Key, string> = {
   outsideAgentName: 'bundsh の外のエージェント',
   agentOfSession: '「{session}」のエージェント',
   personOn: '{login}（{host}）',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export const es: Record<Key, string> = {
@@ -389,6 +391,7 @@ export const es: Record<Key, string> = {
   outsideAgentName: 'un agente fuera de bundsh',
   agentOfSession: 'el agente de «{session}»',
   personOn: '{login} en {host}',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export const fr: Record<Key, string> = {
@@ -516,6 +519,7 @@ export const fr: Record<Key, string> = {
   outsideAgentName: 'un agent hors de bundsh',
   agentOfSession: 'l’agent de «{session}»',
   personOn: '{login} sur {host}',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export const de: Record<Key, string> = {
@@ -643,6 +647,7 @@ export const de: Record<Key, string> = {
   outsideAgentName: 'ein Agent außerhalb von bundsh',
   agentOfSession: 'der Agent von „{session}“',
   personOn: '{login} auf {host}',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export const ru: Record<Key, string> = {
@@ -770,6 +775,7 @@ export const ru: Record<Key, string> = {
   outsideAgentName: 'агент вне bundsh',
   agentOfSession: 'агент сессии «{session}»',
   personOn: '{login} на {host}',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export const pt: Record<Key, string> = {
@@ -897,6 +903,7 @@ export const pt: Record<Key, string> = {
   outsideAgentName: 'um agente fora do bundsh',
   agentOfSession: 'o agente de «{session}»',
   personOn: '{login} no {host}',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 export type Key = keyof typeof zh
@@ -1026,6 +1033,7 @@ export const en: Record<Key, string> = {
   outsideAgentName: 'an agent outside bundsh',
   agentOfSession: 'the agent of “{session}”',
   personOn: '{login} on {host}',
+  engineAnswered: 'The engine answered {status}.',
 }
 
 interface LocaleService {
@@ -1033,12 +1041,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -1055,6 +1060,10 @@ function fallback(key: Key, params?: Record<string, string | number>): string {
   return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
+let active: typeof fallback = fallback
+/** For text outside the components, which get `t` from their slot. */
+export const say: typeof fallback = (key, params) => active(key, params)
+
 /**
  * Register the dictionaries and return `t()`. With the host's locale service,
  * `t` is its bound function, so the Language setting switches the page live.
@@ -1067,6 +1076,7 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  active = service.bind(NS)
+  return active
 }

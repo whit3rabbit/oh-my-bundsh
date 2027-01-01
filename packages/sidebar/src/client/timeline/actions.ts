@@ -88,7 +88,7 @@ function connectionOf(ctx: Context): ConnectionFace | undefined {
 async function edit<T>(ctx: Context, payload: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const connection = connectionOf(ctx)
   if (connection === undefined)
-    throw new TimelineEditError('not connected')
+    throw new TimelineEditError(t('timelineNotConnected'))
   let result: RpcResult
   try {
     result = await connection.rpc.call(TIMELINE_CHANNEL, TIMELINE_EDIT, payload, signal)
@@ -99,7 +99,7 @@ async function edit<T>(ctx: Context, payload: Record<string, unknown>, signal?: 
       : String(error))
   }
   if (!result.ok)
-    throw new TimelineEditError(result.error?.message ?? 'edit failed')
+    throw new TimelineEditError(result.error?.message ?? t('timelineEditFailed'))
   return result.value as T
 }
 
@@ -326,7 +326,7 @@ export async function removeTree(
     tree,
   }, signal)
   if (result.action !== 'remove')
-    throw new TimelineEditError('Invalid Timeline removal response')
+    throw new TimelineEditError(t('timelineBadRemovalAnswer'))
   return { removed: result.removed, notified: result.notified, draft: result.draft === true }
 }
 
@@ -345,7 +345,7 @@ export async function importTree(
   signal?: AbortSignal,
 ): Promise<{ tree: string, reused: boolean, notified: boolean }> {
   if (new TextEncoder().encode(input.content).byteLength > CHECKPOINT_BYTES) {
-    throw new TimelineEditError('Timeline checkpoint exceeds 2 MiB')
+    throw new TimelineEditError(t('timelineTooLarge'))
   }
   const result = await edit<{ action: string, tree: string, reused: boolean, notified: boolean }>(ctx, {
     action: 'import',
@@ -356,7 +356,7 @@ export async function importTree(
     continue: input.continue === true,
   }, signal)
   if (result.action !== 'import')
-    throw new TimelineEditError('Invalid Timeline import response')
+    throw new TimelineEditError(t('timelineBadImportAnswer'))
   return { tree: result.tree, reused: result.reused, notified: result.notified }
 }
 
@@ -462,7 +462,7 @@ export function exportTree(
 ): void {
   const text = `${JSON.stringify(buildCheckpointJson(tree, annotations, Date.now(), sessionId), null, 2)}\n`
   if (new TextEncoder().encode(text).byteLength > CHECKPOINT_BYTES) {
-    throw new TimelineEditError('Timeline checkpoint exceeds 2 MiB')
+    throw new TimelineEditError(t('timelineTooLarge'))
   }
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   try {

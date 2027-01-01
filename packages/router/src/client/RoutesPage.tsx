@@ -218,7 +218,7 @@ export function RoutesPage({ remote, onChanged, t }: PropsRuntime<'settings.sect
 
   const routeBlock = (route: Route, index: number, all: readonly Route[]) => {
     const targets = targetsOfRoute(route)
-    const note = explainWindows(route, windows, nameOf)
+    const note = explainWindows(route, windows, nameOf, tr)
     return (
       <section key={route.id} className={css.route} aria-label={route.name}>
         <div className={css.routeHead}>

@@ -164,7 +164,7 @@ export function RequestLabel({ sessionId, useSession, useDocumentPortal, t, ...i
               : (
                 <>
                   <p className={css.title}>{label.title}</p>
-                  <p>{`${label.text}, ${label.state.toLowerCase()}`}</p>
+                  <p>{label.line}</p>
                   <p className={css.checks}><span className={css.dot} data-tone={label.tone} aria-hidden="true" />{label.checks}</p>
                   {label.failed.length > 0 && <ul className={css.failed}>{label.failed.map((name, index) => <li key={index}>{name}</li>)}</ul>}
                   <div className={css.actions}>

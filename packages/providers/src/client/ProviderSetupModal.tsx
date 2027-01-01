@@ -35,6 +35,7 @@ import {
   type HeaderRow,
 } from './filter.ts'
 import { aboutModels, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
+import { hostText } from './host-text.ts'
 import { trOf, type Key, type Translate } from './locales.ts'
 import { ModelPrice } from './ModelPrice.tsx'
 import { OAuthSignIn } from './OAuthSignIn.tsx'
@@ -500,7 +501,7 @@ export function ProviderSetupView({
       {labelChips.length > 0 && (
         <div className="bpv-chip-row">
           {labelChips.map(chip => (
-            <span key={chip} className={chipClass(chip)}>{chip}</span>
+            <span key={chip} className={chipClass(chip)}>{hostText(chip, tr)}</span>
           ))}
         </div>
       )}
@@ -511,7 +512,7 @@ export function ProviderSetupView({
         </div>
       )}
       {entry?.authHint && (
-        <p className="bpv-hint">{entry.authHint}</p>
+        <p className="bpv-hint">{hostText(entry.authHint, tr)}</p>
       )}
       {existing?.error && (
         <div className="bpv-banner bpv-banner-err">{existing.error}</div>
@@ -711,7 +712,7 @@ export function ProviderSetupView({
                           {tr('maxOutLabel')}{' '}
                           <input
                             className="bpv-input bpv-model-num"
-                            placeholder="auto"
+                            placeholder={tr('maxOutPlaceholder')}
                             defaultValue={formatTokensShort(selectedItem.maxTokens)}
                             onChange={(e) => {
                               const parsed = parseTokens(e.target.value)
@@ -785,7 +786,7 @@ export function ProviderSetupView({
                   />
                   <input
                     className="bpv-input bpv-input-sm"
-                    placeholder="value"
+                    placeholder={tr('headerValuePlaceholder')}
                     value={row.value}
                     disabled={saving}
                     onChange={e => setHeaderRows(prev => prev.map(r => (r.id === row.id ? { ...r, value: e.target.value } : r)))}

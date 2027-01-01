@@ -35,6 +35,23 @@ export const zh = {
   rowSkills: '技能',
   rowMemory: '记忆文件',
   rowTools: '工具',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export const ja: Record<Key, string> = {
@@ -63,6 +80,23 @@ export const ja: Record<Key, string> = {
   rowSkills: 'スキル',
   rowMemory: 'メモリファイル',
   rowTools: 'ツール',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export const es: Record<Key, string> = {
@@ -91,6 +125,23 @@ export const es: Record<Key, string> = {
   rowSkills: 'Habilidades',
   rowMemory: 'Archivos de memoria',
   rowTools: 'Herramientas',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export const fr: Record<Key, string> = {
@@ -119,6 +170,23 @@ export const fr: Record<Key, string> = {
   rowSkills: 'Compétences',
   rowMemory: 'Fichiers de mémoire',
   rowTools: 'Outils',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export const de: Record<Key, string> = {
@@ -147,6 +215,23 @@ export const de: Record<Key, string> = {
   rowSkills: 'Fähigkeiten',
   rowMemory: 'Memory-Dateien',
   rowTools: 'Werkzeuge',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export const ru: Record<Key, string> = {
@@ -175,6 +260,23 @@ export const ru: Record<Key, string> = {
   rowSkills: 'Навыки',
   rowMemory: 'Файлы памяти',
   rowTools: 'Инструменты',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export const pt: Record<Key, string> = {
@@ -203,6 +305,23 @@ export const pt: Record<Key, string> = {
   rowSkills: 'Habilidades',
   rowMemory: 'Arquivos de memória',
   rowTools: 'Ferramentas',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
 
 export type Key = keyof typeof zh
@@ -233,19 +352,36 @@ export const en: Record<Key, string> = {
   rowSkills: 'Skills',
   rowMemory: 'Memory files',
   rowTools: 'Tools',
+  compactsAt: 'Compacts at about {tokens}.',
+  allSessions: 'Applies to all sessions.',
+  engineCompactsAt: 'The engine still compacts at {tokens}.',
+  neverCompacts: 'Never compacts by itself.',
+  compactsOnRefusal: 'Compacts when the model refuses a message as too long.',
+  setBy: 'Set by {name}.',
+  sentences: '{first} {second}',
+  speedNow: 'Now: about {speed} tokens per second',
+  lastReply: 'Last reply: {tokens} tokens in {time}, {speed} per second',
+  lastReplyOf: 'Last reply ({model}): {tokens} tokens in {time}, {speed} per second',
+  lastReplyAbout: 'Last reply: about {tokens} tokens in {time}, about {speed} per second',
+  lastReplyOfAbout: 'Last reply ({model}): about {tokens} tokens in {time}, about {speed} per second',
+  firstToken: 'First token after {time}',
+  facts: '{first}. {second}',
+  seconds: '{seconds} s',
+  minutes: '{minutes} min {seconds} s',
+  tokensPerSecond: 'tok/s',
 }
+
+/** The translate function the components pass around. */
+export type Translate = (key: Key, params?: Record<string, string | number>) => string
 
 interface LocaleService {
   register(ns: string, dicts: Record<string, Record<string, string>>): () => void
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -256,7 +392,7 @@ function activeLanguage(): string {
 
 const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
 
-function fallback(key: Key, params?: Record<string, string | number>): string {
+export function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
   const base = id.split('-')[0] ?? 'en'
   return fill((DICTS[base] ?? en)[key] ?? key, params)
@@ -274,6 +410,6 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }

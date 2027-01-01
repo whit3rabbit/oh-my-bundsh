@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, Input, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, type Body, type Detail, type Exchange, type State, type TlsInfo } from '../shared.ts'
-import { matchesHost, outcomeOf, size, targetOf } from '../view.ts'
+import { duration, matchesHost, outcomeOf, size, targetOf } from '../view.ts'
 import css from './InspectionPage.module.css'
 import { enOf, type Key } from './locales.ts'
 import { PausedView } from './PausedView.tsx'
@@ -76,13 +76,6 @@ function Inside({ exchange, tr }: { exchange: Exchange; tr: Translate }) {
   )
 }
 
-/** Errors this page raises itself, so that they translate. The rest pass through as they are. */
-function sayError(text: string, tr: Translate): string {
-  const answered = /^The engine answered (\d+)\.$/u.exec(text)
-  if (answered?.[1] !== undefined) return tr('engineAnswered', { status: answered[1] })
-  return text
-}
-
 /** What the outcome column says, in the page's language. The words of `outcomeOf` in `view.ts`, which the engine tests pin. */
 function outcomeText(exchange: Exchange, tr: Translate): string {
   const { text } = outcomeOf(exchange)
@@ -117,8 +110,8 @@ function Row({ exchange, bypass, tr }: { exchange: Exchange; bypass: ((host: str
         <span>{new Date(exchange.at).toLocaleTimeString()}</span>
         <span>{exchange.protocol.toUpperCase()}{exchange.method && ` ${exchange.method}`}</span>
         {exchange.address !== undefined && exchange.address !== exchange.host && <span>{exchange.address}</span>}
-        {exchange.ms !== undefined && <span>{exchange.ms < 1_000 ? `${exchange.ms} ms` : `${(exchange.ms / 1_000).toFixed(1)} s`}</span>}
-        {exchange.sent + exchange.received > 0 && <span>{tr('sentReceived', { sent: size(exchange.sent), received: size(exchange.received) })}</span>}
+        {exchange.ms !== undefined && <span>{duration(exchange.ms, tr)}</span>}
+        {exchange.sent + exchange.received > 0 && <span>{tr('sentReceived', { sent: size(exchange.sent, tr), received: size(exchange.received, tr) })}</span>}
         {(intercept === 'changed' || intercept === 'forwarded') && <Tag tone="neutral">{tr(intercept === 'changed' ? 'tagChanged' : 'tagForwarded')}</Tag>}
       </span>
       {exchange.rejected && (
@@ -188,7 +181,7 @@ export function InspectionPage({ t }: PropsRuntime<'main'> & PropsLocale<'bundsh
             <Switch checked={state?.running ?? false} disabled={busy || !state} label={tr('proxyTitle')} onChange={(running) => { void send(SETTINGS_ROUTE, { running }) }} />
           </div>
           {lost !== undefined && <p className={css.error} role="status">{tr('notConnected')}</p>}
-          {problem !== undefined && <p className={css.error} role="alert">{sayError(problem, tr)}</p>}
+          {problem !== undefined && <p className={css.error} role="alert">{problem}</p>}
           {state && (
             <>
               <SegmentedControl

@@ -47,6 +47,35 @@ export const zh = {
   newRoutePlaceholder: '名称，例如 Everyday',
   addRoute: '添加路由',
   answeredBy: '由 {name} 回答。{why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export const ja: Record<Key, string> = {
@@ -87,6 +116,35 @@ export const ja: Record<Key, string> = {
   newRoutePlaceholder: '名前（例：Everyday）',
   addRoute: 'ルートを追加',
   answeredBy: '{name} が回答しました。{why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export const es: Record<Key, string> = {
@@ -127,6 +185,35 @@ export const es: Record<Key, string> = {
   newRoutePlaceholder: 'Nombre, por ejemplo Everyday',
   addRoute: 'Añadir ruta',
   answeredBy: 'Respondió {name}. {why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export const fr: Record<Key, string> = {
@@ -167,6 +254,35 @@ export const fr: Record<Key, string> = {
   newRoutePlaceholder: 'Nom, par exemple Everyday',
   addRoute: 'Ajouter une route',
   answeredBy: 'Répondu par {name}. {why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export const de: Record<Key, string> = {
@@ -207,6 +323,35 @@ export const de: Record<Key, string> = {
   newRoutePlaceholder: 'Name, zum Beispiel Everyday',
   addRoute: 'Route hinzufügen',
   answeredBy: 'Von {name} beantwortet. {why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export const ru: Record<Key, string> = {
@@ -247,6 +392,35 @@ export const ru: Record<Key, string> = {
   newRoutePlaceholder: 'Название, например Everyday',
   addRoute: 'Добавить маршрут',
   answeredBy: 'Ответил {name}. {why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export const pt: Record<Key, string> = {
@@ -287,6 +461,35 @@ export const pt: Record<Key, string> = {
   newRoutePlaceholder: 'Nome, por exemplo Everyday',
   addRoute: 'Adicionar rota',
   answeredBy: 'Respondido por {name}. {why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
 
 export type Key = keyof typeof zh
@@ -329,19 +532,48 @@ export const en: Record<Key, string> = {
   newRoutePlaceholder: 'Name, such as Everyday',
   addRoute: 'Add route',
   answeredBy: 'Answered by {name}. {why}',
+  messageSimple: 'Simple message',
+  messageNormal: 'Normal message',
+  messageHard: 'Hard message',
+  levelBecause: '{level}: {reasons}',
+  modelFailed: '{name} failed: {reason}',
+  twoSentences: '{first}. {second}',
+  cacheLost: 'Switched from {from} to {name}. About {tokens} cached tokens had to be sent again at full price.',
+  windowsNote: '{small} holds {smallSize} tokens and {large} {largeSize}. A long conversation goes only to models that can hold it.',
+  'host.trace': 'stack trace or error output',
+  'host.files': 'several files',
+  'host.points': 'many points',
+  'host.long': 'long message',
+  'host.code': 'code',
+  'host.short': 'short, simple request',
+  'host.keyRefused': 'key refused',
+  'host.noKey': 'no key',
+  'host.keyUnusable': 'key cannot be used',
+  'host.notSetUp': 'provider is not set up',
+  'host.quota': 'quota used up',
+  'host.rateLimit': 'rate limit',
+  'host.signedOut': 'not signed in',
+  'host.modelGone': 'model not found',
+  'host.serverError': 'server error',
+  'host.timeout': 'timeout',
+  'host.unreachable': 'cannot be reached',
+  'host.connectionLost': 'connection lost',
+  'host.emptyAnswer': 'empty answer',
+  'host.tooLong': 'conversation too long',
+  'host.sameLevel': 'same level as before',
 }
+
+/** The translate function the components pass around. */
+export type Translate = (key: Key, params?: Record<string, string | number>) => string
 
 interface LocaleService {
   register(ns: string, dicts: Record<string, Record<string, string>>): () => void
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -352,7 +584,7 @@ function activeLanguage(): string {
 
 const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
 
-function fallback(key: Key, params?: Record<string, string | number>): string {
+export function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
   const base = id.split('-')[0] ?? 'en'
   return fill((DICTS[base] ?? en)[key] ?? key, params)
@@ -370,6 +602,6 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }

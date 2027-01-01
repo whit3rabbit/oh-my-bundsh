@@ -17607,7 +17607,25 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "不自动折叠（全部展开）",
 		timelineFoldLevelStageShort: "主任务折叠",
 		timelineFoldLevelLeafShort: "叶子折叠",
-		timelineFoldLevelNoneShort: "全部展开"
+		timelineFoldLevelNoneShort: "全部展开",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	const en = {
 		selectionSettings: "Selection actions",
@@ -18490,7 +18508,25 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	let localeDicts = {};
 	function activeLocale() {
@@ -47121,7 +47157,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const SUMMARY_MAX = 200;
 	function summarizeRecord(value) {
 		if (value === null) return "null";
-		if (Array.isArray(value)) return `[${value.length} items]`;
+		if (Array.isArray(value)) return t("jsonItems", { count: value.length });
 		if (typeof value === "object") {
 			const entries = Object.entries(value);
 			if (entries.length === 0) return "{}";

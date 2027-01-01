@@ -86,7 +86,7 @@ function Rewind({ session, seq, again, t }: RewindInjected & { seq: number }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ session, seq, files: chosen.map(({ index }) => index) }),
     })
-    setSaid({ text: describe(verb, outcome), error: outcome.done.length === 0 })
+    setSaid({ text: describe(verb, outcome, tr), error: outcome.done.length === 0 })
     await load()
     return outcome
   }

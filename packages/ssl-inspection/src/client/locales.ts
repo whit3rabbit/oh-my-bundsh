@@ -145,6 +145,11 @@ export const zh = {
   limitsPassword: '只有带密码的程序才能使用代理。密码就在配置的变量里，所以不要分享它们。',
   limitsMasked: '已知的密钥和 token 在这里会被遮住，但藏在文本中间的密钥不会。任何内容都不会写入文件。',
   limitsPinned: '只接受服务器证书的程序、WebSocket，以及需要 HTTP/2 的程序，只能在未检查的主机上工作。',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 } as const
 
 export const ja: Record<Key, string> = {
@@ -282,6 +287,11 @@ export const ja: Record<Key, string> = {
   limitsPassword: 'パスワードを持つプログラムだけがプロキシを使えます。パスワードはセットアップの変数に入っているので、共有しないでください。',
   limitsMasked: '既知のキーとトークンはここでは覆い隠されますが、テキストの途中に隠れた秘密は隠されません。何もファイルに保存されません。',
   limitsPinned: 'サーバー自身の証明書しか受け付けないプログラム、WebSocket、HTTP/2 が必要なプログラムは、検査しないホストでのみ動きます。',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 export const es: Record<Key, string> = {
@@ -419,6 +429,11 @@ export const es: Record<Key, string> = {
   limitsPassword: 'Solo los programas que tienen la contraseña pueden usar el proxy. Está en las variables de Configuración, así que no las compartas.',
   limitsMasked: 'Las claves y tokens conocidos se enmascaran aquí, pero un secreto en mitad de un texto no. Nada se guarda en un archivo.',
   limitsPinned: 'Los programas que solo aceptan el certificado de su servidor, los WebSockets y los programas que necesitan HTTP/2 funcionan solo con hosts que no se abren.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 export const fr: Record<Key, string> = {
@@ -556,6 +571,11 @@ export const fr: Record<Key, string> = {
   limitsPassword: 'Seuls les programmes qui ont le mot de passe peuvent utiliser le proxy. Il est dans les variables de Configuration, alors ne les partagez pas.',
   limitsMasked: 'Les clés et jetons connus sont masqués ici, mais un secret au milieu d\u2019un texte ne l\u2019est pas. Rien n\u2019est enregistré dans un fichier.',
   limitsPinned: 'Les programmes qui n\u2019acceptent que le certificat de leur serveur, les WebSockets et les programmes qui ont besoin de HTTP/2 ne marchent qu\u2019avec des hôtes qui ne sont pas ouverts.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 export const de: Record<Key, string> = {
@@ -693,6 +713,11 @@ export const de: Record<Key, string> = {
   limitsPassword: 'Nur Programme mit dem Passwort können den Proxy benutzen. Es steht in den Variablen unter Einrichtung, also teile sie nicht.',
   limitsMasked: 'Bekannte Schlüssel und Tokens werden hier maskiert, aber ein Geheimnis mitten in einem Text nicht. Nichts wird in eine Datei gespeichert.',
   limitsPinned: 'Programme, die nur das Zertifikat ihres Servers akzeptieren, WebSockets und Programme, die HTTP/2 brauchen, arbeiten nur mit Hosts, die nicht geöffnet werden.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 export const ru: Record<Key, string> = {
@@ -830,6 +855,11 @@ export const ru: Record<Key, string> = {
   limitsPassword: 'Пользоваться прокси могут только программы с паролем. Он в переменных из «Настройки», поэтому не делитесь ими.',
   limitsMasked: 'Известные ключи и токены маскируются здесь, но секрет в середине текста — нет. Ничего не записывается в файл.',
   limitsPinned: 'Программы, принимающие только сертификат своего сервера, WebSocket и программы, которым нужен HTTP/2, работают только с хостами, которые не открываются.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 export const pt: Record<Key, string> = {
@@ -967,6 +997,11 @@ export const pt: Record<Key, string> = {
   limitsPassword: 'Só os programas que têm a senha podem usar o proxy. Ela está nas variáveis da Configuração, então não as compartilhe.',
   limitsMasked: 'Chaves e tokens conhecidos são mascarados aqui, mas um segredo no meio de um texto não. Nada é salvo num arquivo.',
   limitsPinned: 'Programas que só aceitam o certificado do próprio servidor, WebSockets e programas que precisam de HTTP/2 funcionam só com hosts que não são abertos.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 export type Key = keyof typeof zh
@@ -1106,6 +1141,11 @@ export const en: Record<Key, string> = {
   limitsPassword: 'Only programs that have the password can use the proxy. It is in the variables under Setup, so do not share them.',
   limitsMasked: 'Known keys and tokens are masked here, but a secret in the middle of a text is not. Nothing is saved to a file.',
   limitsPinned: 'Programs that accept only the certificate of their server, WebSockets, and programs that need HTTP/2 work only with hosts that are not opened up.',
+  sizeBytes: '{size} bytes',
+  sizeKb: '{size} KB',
+  sizeMb: '{size} MB',
+  durMs: '{count} ms',
+  durS: '{count} s',
 }
 
 interface LocaleService {
@@ -1113,12 +1153,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -1141,6 +1178,10 @@ export function enOf(t: ((key: Key, params?: Record<string, string | number>) =>
   return (key, params) => fill(en[key] ?? key, params)
 }
 
+let active: typeof fallback = fallback
+/** For text outside the components, which get `t` from their slot. */
+export const say: typeof fallback = (key, params) => active(key, params)
+
 /**
  * Register the dictionaries and return `t()`. With the host's locale service,
  * `t` is its bound function, so the Language setting switches the page live.
@@ -1153,6 +1194,7 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, { zh, en, ja, es, fr, de, ru, pt }), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  active = service.bind(NS)
+  return active
 }

@@ -890,7 +890,25 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "不自动折叠（全部展开）",
 		timelineFoldLevelStageShort: "主任务折叠",
 		timelineFoldLevelLeafShort: "叶子折叠",
-		timelineFoldLevelNoneShort: "全部展开"
+		timelineFoldLevelNoneShort: "全部展开",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	const en = {
 		selectionSettings: "Selection actions",
@@ -1773,7 +1791,25 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	let localeDicts = {};
 	function activeLocale() {
@@ -2380,7 +2416,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		}
 	}
 	function disposeFrame() {
-		failPending(new MermaidFrameError("mermaid frame was reset"));
+		failPending(new MermaidFrameError(t("mermaidFrameReset")));
 		frameReady = null;
 		if (frame !== null) {
 			frame.remove();
@@ -2420,7 +2456,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 				if (data !== null && typeof data === "object" && data.type === "mermaid-frame-ready") settle();
 			};
 			const timer = window.setTimeout(() => {
-				settle(new MermaidFrameError("mermaid frame did not become ready"));
+				settle(new MermaidFrameError(t("mermaidFrameNotReady")));
 			}, FRAME_READY_TIMEOUT_MS);
 			window.addEventListener("message", onReady);
 			frameObjectUrl = URL.createObjectURL(new Blob([MERMAID_FRAME_HTML], { type: "text/html" }));
@@ -2433,12 +2469,12 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 	async function renderInFrame(code, theme) {
 		await ensureFrame();
 		const target = frame?.contentWindow;
-		if (target === null || target === void 0) throw new MermaidFrameError("mermaid frame disappeared");
+		if (target === null || target === void 0) throw new MermaidFrameError(t("mermaidFrameGone"));
 		const id = ++requestSeq;
 		return new Promise((resolve, reject) => {
 			const timer = window.setTimeout(() => {
 				pending.delete(id);
-				reject(new MermaidFrameError("mermaid frame render timed out"));
+				reject(new MermaidFrameError(t("mermaidTimedOut")));
 			}, FRAME_RENDER_TIMEOUT_MS);
 			pending.set(id, {
 				resolve,
@@ -2454,8 +2490,8 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		});
 	}
 	async function renderMermaidDiagram(code, theme) {
-		if (code.length > MAX_DIAGRAM_SOURCE_LENGTH) throw new MermaidDiagramError(`diagram source is too large (${code.length} chars)`);
-		if (frameUnavailable) throw new MermaidFrameError("mermaid rendering frame is unavailable");
+		if (code.length > MAX_DIAGRAM_SOURCE_LENGTH) throw new MermaidDiagramError(t("mermaidTooLarge", { count: code.length }));
+		if (frameUnavailable) throw new MermaidFrameError(t("mermaidUnavailable"));
 		const renderOnce = async () => renderInFrame(code, theme);
 		try {
 			return await renderOnce();
@@ -2467,7 +2503,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 			} catch (secondError) {
 				if (secondError instanceof MermaidDiagramError) throw secondError;
 				frameUnavailable = true;
-				throw new MermaidFrameError(`mermaid frame unavailable: ${secondError instanceof Error ? secondError.message : String(secondError)}`, { cause: secondError });
+				throw new MermaidFrameError(t("mermaidUnavailableWhy", { reason: secondError instanceof Error ? secondError.message : String(secondError) }), { cause: secondError });
 			}
 		}
 	}

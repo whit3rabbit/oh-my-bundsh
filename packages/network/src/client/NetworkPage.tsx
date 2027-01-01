@@ -184,7 +184,7 @@ function Inside({ event, tr }: { event: NetworkEvent; tr: Translate }) {
 function Row({ event, title, tr, time }: { event: NetworkEvent; title: Title; tr: Translate; time: (at: number) => string }) {
   const [open, setOpen] = useState(false)
   const { tone } = outcomeOf(event)
-  const target = targetOf(event)
+  const target = targetOf(event, tr)
   return (
     <li className={css.row}>
       <span className={css.dot} data-tone={tone} aria-hidden="true" />
@@ -198,8 +198,8 @@ function Row({ event, title, tr, time }: { event: NetworkEvent; title: Title; tr
         <span>{event.protocol.toUpperCase()}{event.method && ` ${event.method}`}</span>
         {event.incoming && <span>{tr('toPort', { port: event.port ?? '' })}</span>}
         {event.address !== undefined && event.address !== event.host && event.host !== undefined && <span>{event.address}</span>}
-        {event.ms !== undefined && <span>{duration(event.ms)}</span>}
-        {event.ms !== undefined && (event.sent || event.received) ? <span>{tr('sentReceived', { sent: size(event.sent ?? 0), received: size(event.received ?? 0) })}</span> : null}
+        {event.ms !== undefined && <span>{duration(event.ms, tr)}</span>}
+        {event.ms !== undefined && (event.sent || event.received) ? <span>{tr('sentReceived', { sent: size(event.sent ?? 0, tr), received: size(event.received ?? 0, tr) })}</span> : null}
         {event.first && <Tag tone="neutral">{tr('tagNewHost')}</Tag>}
         {event.incoming && <Tag tone="neutral">{tr('tagIncoming')}</Tag>}
         {event.unreported && <Tag tone="solid">{tr('tagUnreported')}</Tag>}

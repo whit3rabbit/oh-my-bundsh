@@ -27,6 +27,7 @@ export const zh = {
   modelNoEffort: '当前模型不支持思考强度',
   modelOneEffort: '当前模型只有一个思考强度档位',
   modelSwitching: '正在切换模型',
+  providerDefault: 'Provider default',
 }
 
 export type Key = keyof typeof zh
@@ -47,6 +48,7 @@ export const en: Record<Key, string> = {
   modelNoEffort: 'Current model does not support thinking effort',
   modelOneEffort: 'Current model has only one thinking effort level',
   modelSwitching: 'Model switch in progress',
+  providerDefault: 'Provider default',
 }
 
 export const ja: Record<Key, string> = {
@@ -65,6 +67,7 @@ export const ja: Record<Key, string> = {
   modelNoEffort: '現在のモデルは思考レベルに対応していません',
   modelOneEffort: '現在のモデルには思考レベルの選択肢が 1 つしかありません',
   modelSwitching: 'モデルを切り替えています',
+  providerDefault: 'Provider default',
 }
 
 export const es: Record<Key, string> = {
@@ -83,6 +86,7 @@ export const es: Record<Key, string> = {
   modelNoEffort: 'El modelo actual no admite el nivel de razonamiento',
   modelOneEffort: 'El modelo actual solo tiene un nivel de razonamiento',
   modelSwitching: 'Cambio de modelo en curso',
+  providerDefault: 'Provider default',
 }
 
 export const fr: Record<Key, string> = {
@@ -101,6 +105,7 @@ export const fr: Record<Key, string> = {
   modelNoEffort: 'Le modèle actuel ne prend pas en charge le niveau de raisonnement',
   modelOneEffort: 'Le modèle actuel n’a qu’un seul niveau de raisonnement',
   modelSwitching: 'Changement de modèle en cours',
+  providerDefault: 'Provider default',
 }
 
 export const de: Record<Key, string> = {
@@ -119,6 +124,7 @@ export const de: Record<Key, string> = {
   modelNoEffort: 'Das aktuelle Modell unterstützt kein Denklevel',
   modelOneEffort: 'Das aktuelle Modell hat nur ein Denklevel',
   modelSwitching: 'Modellwechsel läuft',
+  providerDefault: 'Provider default',
 }
 
 export const ru: Record<Key, string> = {
@@ -137,6 +143,7 @@ export const ru: Record<Key, string> = {
   modelNoEffort: 'Текущая модель не поддерживает уровень рассуждений',
   modelOneEffort: 'У текущей модели только один уровень рассуждений',
   modelSwitching: 'Идёт смена модели',
+  providerDefault: 'Provider default',
 }
 
 export const pt: Record<Key, string> = {
@@ -155,6 +162,7 @@ export const pt: Record<Key, string> = {
   modelNoEffort: 'O modelo atual não suporta nível de raciocínio',
   modelOneEffort: 'O modelo atual tem apenas um nível de raciocínio',
   modelSwitching: 'Troca de modelo em andamento',
+  providerDefault: 'Provider default',
 }
 
 interface LocaleService {
@@ -162,12 +170,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -197,6 +202,6 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  return service.bind(NS)
 }

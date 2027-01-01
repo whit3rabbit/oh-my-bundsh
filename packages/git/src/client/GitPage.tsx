@@ -9,6 +9,7 @@ import {
 } from '../shared.ts'
 import { INSTALL } from '../view.ts'
 import { ask, messageOf } from './api.ts'
+import { hostText } from './host-text.ts'
 import { en, type Key as LocaleKey, type Translate } from './locales.ts'
 import { ProfilesSection } from './ProfilesSection.tsx'
 import { SshSection } from './SshSection.tsx'
@@ -282,7 +283,7 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
           disabled={busy}
           onChange={(event) => { set({ [key]: event.currentTarget.value === '' ? null : event.currentTarget.value }) }}
         />
-        {wrong[key] !== undefined && <p className={css.error}>{wrong[key]}</p>}
+        {wrong[key] !== undefined && <p className={css.error}>{hostText(wrong[key], tr)}</p>}
       </div>
     )
     const menu = (id: string, label: LocaleKey, chosen: string, choices: readonly Choice[], choose: (value: string) => void, unset?: string) => (

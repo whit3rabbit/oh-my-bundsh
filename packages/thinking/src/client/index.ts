@@ -53,7 +53,7 @@ export function apply(ctx: Context): void {
         const state = await ctx.modelDirectories.directoryFor(session.sessionId).load()
         if (state.current === null) return []
         const model = findCurrentModel(state)
-        const choices = buildEffortChoices(model?.reasoning, state.current.provider)
+        const choices = buildEffortChoices(model?.reasoning, state.current.provider, t('providerDefault'))
         const effective = effectiveEffortOf(state.current.reasoningEffort, model?.reasoning)
         return choices.map((choice): SelectOption => ({
           id: choice.key,

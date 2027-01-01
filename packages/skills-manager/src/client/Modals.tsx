@@ -5,6 +5,7 @@ import { apiPost, fileToBase64 } from './api.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { trOf, type Key, type Translate } from './locales.ts'
 import { SourceIcon } from './SourceIcon.tsx'
+import { sourceName } from './text.ts'
 
 const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -81,7 +82,7 @@ export function SkillDetailModal({
       )}
     >
       <div className="bsm-detail-grid">
-        <ui.Tag tone="neutral">{detail.rootLabel}</ui.Tag>
+        <ui.Tag tone="neutral">{sourceName(tr, detail.rootLabel)}</ui.Tag>
         <ui.Tag tone={detail.status === 'enabled' ? 'success' : detail.status === 'invalid' ? 'danger' : 'warning'}>
           {statusCopy(detail.status, tr)}
         </ui.Tag>

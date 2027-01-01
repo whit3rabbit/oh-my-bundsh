@@ -174,12 +174,9 @@ window.__ModuleLoader__.load({
     /** The languages we ship, English last, so a lookup can fall back to it. */
     const DICTS = { zh, ja, es, fr, de, ru, pt, en }
 
-    /** `{name}` placeholders, without expanding `$&` and friends in a value. */
-    function fill(text, params) {
-      if (params === undefined) return text
-      let out = text
-      for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-      return out
+    /** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+    function fill(text, params = {}) {
+      return text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole)
     }
 
     /** English by default, or the browser's language when we ship it. Without the host's locale service. */
@@ -189,17 +186,12 @@ window.__ModuleLoader__.load({
       return fill((DICTS[base] ?? en)[key] ?? key, params)
     }
 
-    /** With the host's locale service, `t` follows the Language setting live. Registered once. */
-    let registered = false
+    /** With the host's locale service, `t` follows the Language setting live, and the service fills the placeholders. */
     function makeT(ctx) {
       const service = ctx.locale
       if (service === undefined || typeof service.register !== 'function') return browserT
-      if (!registered) {
-        service.register(NS, DICTS)
-        registered = true
-      }
-      const host = service.bind(NS)
-      return (key, params) => fill(host(key, params), params)
+      ctx.effect(() => service.register(NS, DICTS), 'bundsh-gallery: locale')
+      return service.bind(NS)
     }
 
     function apply(ctx) {

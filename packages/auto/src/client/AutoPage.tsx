@@ -1,8 +1,9 @@
 /** Settings > Auto mode: who judges tool calls. Every change is saved at once, like on the engine's own pages. */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, ROUTER_PROVIDER, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
+import { hostText } from './host-text.ts'
 import { en, type Key } from './locales.ts'
 import css from './AutoPage.module.css'
 
@@ -83,7 +84,7 @@ function explain(text: string, tr: Translate): string {
   const kept = /^Not saved: (.+)$/u.exec(text)
   if (kept?.[1] !== undefined) return tr('notSaved', { reason: kept[1] })
   const known = KNOWN_ERRORS[text]
-  return known === undefined ? text : tr(known)
+  return known === undefined ? hostText(text, tr) : tr(known)
 }
 
 /** A check says why a value is wrong. Its words come back translated. */
@@ -93,12 +94,13 @@ const sayProblem = (check: (value: string) => string | undefined, tr: Translate)
 }
 
 function Options<T extends string>({ legend, options, value, disabled, onPick }: { legend: string; options: readonly (readonly [T, string, string])[]; value: T; disabled: boolean; onPick: (value: T) => void }) {
+  const group = useId()
   return (
     <fieldset className={css.options} disabled={disabled}>
       <legend className={css.legend}>{legend}</legend>
       {options.map(([id, name, hint]) => (
         <label key={id} className={css.option}>
-          <input type="radio" name={`bundsh-auto-${legend}`} checked={value === id} onChange={() => { onPick(id) }} />
+          <input type="radio" name={group} checked={value === id} onChange={() => { onPick(id) }} />
           <span><span className={css.name}>{name}</span><span className={css.hint}>{hint}</span></span>
         </label>
       ))}
@@ -406,6 +408,7 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
   )
   const offer = offers?.find(({ provider, model }) => provider === text.provider && model === text.model)
   const service = SERVICES[jev.service]
+  const serviceName = (id: ServiceId): string => id === 'custom' ? tr('serviceCustom') : SERVICES[id].name
 
   return (
     <div className={css.section}>
@@ -422,7 +425,7 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
         )}
       </div>
       <p className={css.intro}>{tr('intro')}</p>
-      {status !== null && <p className={status.on && !status.ready ? css.warning : css.intro} role="status">{status.text}</p>}
+      {status !== null && <p className={status.on && !status.ready ? css.warning : css.intro} role="status">{hostText(status.text, tr)}</p>}
       {error !== null && <p className={css.error} role="alert">{error}</p>}
       {!writable && <p className={css.hint}>{tr('readOnly')}</p>}
 
@@ -455,14 +458,14 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
                 const next = event.currentTarget.value as ServiceId
                 save(now => ({ jev: { ...withoutLimit(now.jev), service: next, model: '' } }))
               }}>
-                {Object.entries(SERVICES).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
+                {(Object.keys(SERVICES) as ServiceId[]).map(id => <option key={id} value={id}>{serviceName(id)}</option>)}
               </select>
             </label>
             {jev.service === 'custom' && (
               <Field label={tr('addressOfJev')} value={jev.url} placeholder="https://.../v1/systemone" disabled={locked} problem={sayProblem(addressProblem, tr)} onSave={(url) => { moveTo(now => ({ jev: { ...withoutLimit(now.jev), url } }), SERVICES.custom.key) }} />
             )}
             <Field label={tr('modelName')} value={jev.model} placeholder={service.model || tr('asServiceNames')} disabled={locked} onSave={(model) => { save(now => ({ jev: { ...withoutLimit(now.jev), model } })) }} />
-            {keyField(service.name, jev.service === 'custom')}
+            {keyField(serviceName(jev.service), jev.service === 'custom')}
             {jev.service === 'openrouter' && <p className={css.hint}>{tr('openrouterHint')}</p>}
             <Advanced of="jev" tuning={jev} disabled={locked} tr={tr} onSave={(change) => { save(now => ({ jev: { ...now.jev, ...change } })) }} />
           </>
@@ -514,7 +517,7 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
         <Button variant="outline" size="sm" disabled={testing} onClick={() => { void test() }}>{testing ? tr('testing') : tr('testLabel')}</Button>
         <span className={tested?.ok === false ? css.error : css.hint} role="status">
           {tested === null ? tr('testHint')
-            : tested.ok ? tr('testResult', { risky: percent(tested.risky), harmless: percent(tested.harmless), ms: tested.ms }) : tested.error}
+            : tested.ok ? tr('testResult', { risky: percent(tested.risky), harmless: percent(tested.harmless), ms: tested.ms }) : hostText(tested.error, tr)}
         </span>
       </div>
       {tested?.ok && (tested.risky === tested.harmless

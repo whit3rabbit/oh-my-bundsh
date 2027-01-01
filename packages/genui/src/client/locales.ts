@@ -34,6 +34,8 @@ export const zh = {
   donutChartAria: '环形图：{series}，按 {x}',
   pieChartAria: '饼图：{series}，按 {x}',
   otherSlices: '其他（{count}）',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export type Key = keyof typeof zh
@@ -61,6 +63,8 @@ export const en: Record<Key, string> = {
   donutChartAria: 'Donut chart of {series} by {x}',
   pieChartAria: 'Pie chart of {series} by {x}',
   otherSlices: 'Other ({count})',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export const ja: Record<Key, string> = {
@@ -86,6 +90,8 @@ export const ja: Record<Key, string> = {
   donutChartAria: '{x} ごとの {series} のドーナツグラフ',
   pieChartAria: '{x} ごとの {series} の円グラフ',
   otherSlices: 'その他（{count}）',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export const es: Record<Key, string> = {
@@ -111,6 +117,8 @@ export const es: Record<Key, string> = {
   donutChartAria: 'Gráfico de dona de {series} por {x}',
   pieChartAria: 'Gráfico circular de {series} por {x}',
   otherSlices: 'Otros ({count})',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export const fr: Record<Key, string> = {
@@ -136,6 +144,8 @@ export const fr: Record<Key, string> = {
   donutChartAria: 'Graphique en anneau de {series} par {x}',
   pieChartAria: 'Graphique circulaire de {series} par {x}',
   otherSlices: 'Autres ({count})',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export const de: Record<Key, string> = {
@@ -161,6 +171,8 @@ export const de: Record<Key, string> = {
   donutChartAria: 'Donutdiagramm von {series} nach {x}',
   pieChartAria: 'Kreisdiagramm von {series} nach {x}',
   otherSlices: 'Sonstige ({count})',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export const ru: Record<Key, string> = {
@@ -186,6 +198,8 @@ export const ru: Record<Key, string> = {
   donutChartAria: 'Кольцевой график: {series} по {x}',
   pieChartAria: 'Круговой график: {series} по {x}',
   otherSlices: 'Другие ({count})',
+  yes: 'Yes',
+  no: 'No',
 }
 
 export const pt: Record<Key, string> = {
@@ -211,6 +225,8 @@ export const pt: Record<Key, string> = {
   donutChartAria: 'Gráfico de rosca de {series} por {x}',
   pieChartAria: 'Gráfico de pizza de {series} por {x}',
   otherSlices: 'Outros ({count})',
+  yes: 'Yes',
+  no: 'No',
 }
 
 interface LocaleService {
@@ -218,12 +234,9 @@ interface LocaleService {
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
 }
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -240,6 +253,10 @@ function fallback(key: Key, params?: Record<string, string | number>): string {
   return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
+let active: typeof fallback = fallback
+/** For text outside the components, which get `t` from their slot. */
+export const say: typeof fallback = (key, params) => active(key, params)
+
 /**
  * Register the dictionaries and return `t()`. With the host's locale service,
  * `t` is its bound function, so the Language setting switches the page live.
@@ -253,6 +270,7 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  active = service.bind(NS)
+  return active
 }

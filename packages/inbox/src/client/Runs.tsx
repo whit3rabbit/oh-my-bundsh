@@ -5,6 +5,7 @@ import { LIMIT_RANGES, RUNS_ROUTE, type Limits, type Prepared, type Run, type Ru
 import { messageOf, post } from './api.ts'
 import { canSend, SendDialog, SentFacts } from './Send.tsx'
 import type { Key, Tr } from './locales.ts'
+import { hostText } from './text.ts'
 import css from './InboxPage.module.css'
 
 const LOOK_MS = 10_000
@@ -145,10 +146,10 @@ function RunRow({ run, stopping, stop, openSession, send, tr }: { run: Run; stop
         {send && !works && run.branch !== null && run.files > 0 && canSend(run.draft) && <Button variant="outline" size="sm" onClick={() => { send('draft') }} aria-label={tr('draftAria', { what: run.what })}>{tr('draftButton')}</Button>}
         {run.branch !== null && <Button variant="outline" size="sm" onClick={() => { openSession(run.session) }} aria-label={tr('openSessionAria', { what: run.what })}>{tr('openSession')}</Button>}
       </div>
-      {run.reason && <p>{run.reason}</p>}
+      {run.reason && <p>{hostText(tr, run.reason)}</p>}
       <SentFacts run={run} tr={tr} />
       <p className={css.facts}>
-        {[tr('textBy', { writer: run.writer }), new Date(run.startedAt).toLocaleString(), tr('minutesFact', { count: minutes }), tr('tokensFact', { count: count(run.tokens) }), ...run.branch === null ? [] : [tr('branchFact', { branch: run.branch })], ...run.refused === 0 ? [] : [tr('refusedFact', { count: run.refused, word: run.refused === 1 ? 'call' : 'calls' })]].join(' · ')}
+        {[tr('textBy', { writer: run.writer }), new Date(run.startedAt).toLocaleString(), tr('minutesFact', { count: minutes }), tr('tokensFact', { count: count(run.tokens) }), ...run.branch === null ? [] : [tr('branchFact', { branch: run.branch })], ...run.refused === 0 ? [] : [run.refused === 1 ? tr('refusedOne') : tr('refusedMany', { count: run.refused })]].join(' · ')}
       </p>
     </li>
   )

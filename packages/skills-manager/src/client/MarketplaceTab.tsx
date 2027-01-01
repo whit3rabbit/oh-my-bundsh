@@ -6,6 +6,7 @@ import { localDay } from './date.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { trOf, type Translate } from './locales.ts'
 import { AddRepoSkillsModal, PluginApprovalModal } from './Modals.tsx'
+import { serverState } from './text.ts'
 
 interface MarketplaceResponse extends MarketplaceSnapshot {
   available: boolean
@@ -262,7 +263,7 @@ export function MarketplaceTab({
                     <div className="bsm-row-top" style={{ marginTop: 2 }}>
                       {plugin.servers.map(srv => (
                         <ui.Tag key={srv.name} tone={srv.error ? 'danger' : srv.state === 'connected' ? 'success' : 'outline'}>
-                          {tr('mcpState', { name: srv.name, state: srv.error ?? srv.state })}
+                          {tr('mcpState', { name: srv.name, state: srv.error ?? serverState(tr, srv.state) })}
                         </ui.Tag>
                       ))}
                     </div>

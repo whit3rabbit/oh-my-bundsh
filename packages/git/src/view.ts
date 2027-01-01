@@ -37,6 +37,8 @@ export type Label =
     readonly host: string
     readonly title: string
     readonly state: string
+    /** The text with the state, as one phrase. */
+    readonly line: string
     readonly checks: string
     readonly tone: Tone
     readonly failed: readonly string[]
@@ -115,6 +117,7 @@ export function labelOf(state: PanelState, tr?: Translate): Label | null {
     kind: 'request', text, noun, title: snapshot.title, url, failed,
     host: forge?.label ?? w('theWebsite'),
     state: open ? snapshot.draft ? w('stateDraft') : w('stateOpen') : snapshot.state === 'merged' ? w('stateMerged') : w('stateClosed'),
+    line: w(open ? snapshot.draft ? 'lineDraft' : 'lineOpen' : snapshot.state === 'merged' ? 'lineMerged' : 'lineClosed', { text }),
     checks: w(CHECKS[snapshot.checksRollup]),
     tone: open ? TONES[snapshot.checksRollup] : 'quiet',
     fix: open && snapshot.checksRollup === 'failure'

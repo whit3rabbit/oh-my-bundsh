@@ -312,6 +312,22 @@ export const zh = {
   fix: '修复',
   openOn: '在 {host} 上打开',
   fixHint: '「修复」会写一条消息供你检查，由你发送。',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export const ja: Record<Key, string> = {
@@ -615,6 +631,22 @@ export const ja: Record<Key, string> = {
   fix: '修正',
   openOn: '{host} で開く',
   fixHint: '「修正」は確認のためのメッセージを書くだけで、送信するのはあなたです。',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export const es: Record<Key, string> = {
@@ -918,6 +950,22 @@ export const es: Record<Key, string> = {
   fix: 'Corregir',
   openOn: 'Abrir en {host}',
   fixHint: 'Corregir escribe un mensaje para que lo revises. Lo envías tú.',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export const fr: Record<Key, string> = {
@@ -1221,6 +1269,22 @@ export const fr: Record<Key, string> = {
   fix: 'Corriger',
   openOn: 'Ouvrir sur {host}',
   fixHint: 'Corriger écrit un message pour que vous le vérifiiez. C\u2019est vous qui l\u2019envoyez.',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export const de: Record<Key, string> = {
@@ -1524,6 +1588,22 @@ export const de: Record<Key, string> = {
   fix: 'Korrigieren',
   openOn: 'Auf {host} öffnen',
   fixHint: 'Korrigieren schreibt eine Nachricht zur Durchsicht. Du sendest sie.',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export const ru: Record<Key, string> = {
@@ -1827,6 +1907,22 @@ export const ru: Record<Key, string> = {
   fix: 'Исправить',
   openOn: 'Открыть на {host}',
   fixHint: '«Исправить» пишет сообщение для вашей проверки. Отправляете его вы.',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export const pt: Record<Key, string> = {
@@ -2130,6 +2226,22 @@ export const pt: Record<Key, string> = {
   fix: 'Corrigir',
   openOn: 'Abrir em {host}',
   fixHint: 'Corrigir escreve uma mensagem para você verificar. Você a envia.',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 export type Key = keyof typeof zh
@@ -2435,6 +2547,22 @@ export const en: Record<Key, string> = {
   fix: 'Fix',
   openOn: 'Open on {host}',
   fixHint: 'Fix writes a message for you to check. You send it.',
+  'host.oneLine': 'It must be one line of text, and not start with "-".',
+  'host.nameChars': 'A name cannot contain < or >.',
+  'host.email': 'This is not an email address.',
+  'host.branch': 'Git does not allow this name for a branch.',
+  'host.signingKey': 'Choose one of your SSH keys.',
+  'host.sshOnly': 'Only SSH keys can be set here.',
+  'host.onlyOrTrue': 'It can only be "only" or "true".',
+  'host.trueOrFalse': 'It must be true or false.',
+  'host.sshEndMissing': 'The line "{end}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.',
+  'host.sshChanged': 'The part between "{start}" and "{end}" in the SSH configuration was changed. Put your own hosts below it, or delete it.',
+  engineAnswered: 'bundsh answered {status}',
+  phProfileLabel: 'Work',
+  lineDraft: '{text}, draft',
+  lineOpen: '{text}, open',
+  lineMerged: '{text}, merged',
+  lineClosed: '{text}, closed',
 }
 
 interface LocaleService {
@@ -2445,12 +2573,9 @@ interface LocaleService {
 /** The translate function the components pass around. */
 export type Translate = (key: Key, params?: Record<string, string | number>) => string
 
-/** `{name}` placeholders, without expanding `$&` and friends in a value. */
-export function fill(text: string, params?: Record<string, string | number>): string {
-  if (params === undefined) return text
-  let out = text
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-  return out
+/** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+export function fill(text: string, params: Record<string, string | number> = {}): string {
+  return text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** English by default, or the browser's language when we ship it. */
@@ -2467,6 +2592,10 @@ function fallback(key: Key, params?: Record<string, string | number>): string {
   return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
+let active: Translate = fallback
+/** For code outside the components, such as the requests. */
+export const say: Translate = (key, params) => active(key, params)
+
 /**
  * Register the dictionaries and return `t()`. With the host's locale service,
  * `t` is its bound function, so the Language setting switches the page live.
@@ -2479,6 +2608,7 @@ export function localeOf(ctx: {
   const service = ctx.locale
   if (service === undefined) return fallback
   ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
-  const host = service.bind(NS)
-  return (key, params) => fill(host(key, params), params)
+  // The service fills the placeholders.
+  active = service.bind(NS)
+  return active
 }

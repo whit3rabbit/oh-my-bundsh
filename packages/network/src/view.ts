@@ -16,12 +16,15 @@ export function receive(events: ReadonlyMap<number, NetworkEvent>, message: Stre
   return next
 }
 
+/** The page's words, in the language of the user. Without them, as in the tests, it is English. */
+export type Words = (key: 'sizeBytes' | 'sizeKb' | 'sizeMb' | 'durMs' | 'durS' | 'durMin' | 'durH' | 'unknownHost', params?: Record<string, string | number>) => string
+
 /** What to call the other end. */
-export const nameOf = ({ host, address }: Pick<NetworkEvent, 'host' | 'address'>): string => host ?? address ?? 'unknown'
+export const nameOf = ({ host, address }: Pick<NetworkEvent, 'host' | 'address'>, tr?: Words): string => host ?? address ?? tr?.('unknownHost') ?? 'unknown'
 
 /** With the port, except where the protocol says it, or where it is ours. */
-export function targetOf(event: NetworkEvent): string {
-  const name = nameOf(event)
+export function targetOf(event: NetworkEvent, tr?: Words): string {
+  const name = nameOf(event, tr)
   const usual = { http: 80, https: 443, tcp: undefined, udp: undefined }[event.protocol]
   if (event.port === undefined || event.port === usual || event.incoming) return name
   return `${name.includes(':') ? `[${name}]` : name}:${event.port}`
@@ -87,16 +90,21 @@ export function outcomeOf({ state, status, error }: NetworkEvent): Outcome {
 }
 
 /** A size: 840 bytes, 12.5 KB, 1.2 MB. */
-export function size(bytes: number): string {
-  if (bytes < 1_024) return `${bytes} bytes`
-  return bytes < 1_048_576 ? `${(bytes / 1_024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`
+export function size(bytes: number, tr?: Words): string {
+  if (bytes < 1_024) return tr?.('sizeBytes', { size: bytes }) ?? `${bytes} bytes`
+  const kilo = (bytes / 1_024).toFixed(1)
+  const mega = (bytes / 1_048_576).toFixed(1)
+  return bytes < 1_048_576 ? tr?.('sizeKb', { size: kilo }) ?? `${kilo} KB` : tr?.('sizeMb', { size: mega }) ?? `${mega} MB`
 }
 
-export function duration(ms: number): string {
-  if (ms < 1_000) return `${Math.round(ms)} ms`
-  if (ms < 60_000) return `${(ms / 1_000).toFixed(1)} s`
+export function duration(ms: number, tr?: Words): string {
+  if (ms < 1_000) return tr?.('durMs', { count: Math.round(ms) }) ?? `${Math.round(ms)} ms`
+  const seconds = (ms / 1_000).toFixed(1)
+  if (ms < 60_000) return tr?.('durS', { count: seconds }) ?? `${seconds} s`
   const minutes = Math.floor(ms / 60_000)
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+  if (minutes < 60) return tr?.('durMin', { count: minutes }) ?? `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  return tr?.('durH', { hours, minutes: minutes % 60 }) ?? `${hours} h ${minutes % 60} min`
 }
 
 /** Who made the connection. `title` gives the name of a session, or nothing for one that the page does not know. */

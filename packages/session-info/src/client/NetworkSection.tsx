@@ -22,14 +22,14 @@ const MAX_ROWS = 200
 /** Where a link leads: a call in the trace, or a request here. */
 export type Target = { section: 'trace'; span: string } | { section: 'network'; request?: string }
 
-const sizeOf = (size: number | null | undefined): string => size === null || size === undefined ? '—' : bytes(size)
+const sizeOf = (tr: Translate, size: number | null | undefined): string => size === null || size === undefined ? '—' : bytes(size, tr)
 
 export function networkFigures(tr: Translate, network: Network): (readonly [string, ReactNode])[] {
   return [
     [tr('requests'), count(network.requests)],
     [tr('hosts'), count(network.hosts.length)],
-    [tr('sent'), bytes(network.sent)],
-    [tr('received'), bytes(network.received)],
+    [tr('sent'), bytes(network.sent, tr)],
+    [tr('received'), bytes(network.received, tr)],
     [tr('failed'), <span className={network.failed > 0 ? css.error : undefined} key="failed">{count(network.failed)}</span>],
     [tr('newHosts'), count(network.hosts.filter((host) => host.first).length)],
   ]
@@ -128,17 +128,17 @@ function Timeline({ run, placed, live, session, names, chosen, go, look, t }: {
   const callItems = spans.map((span): Item => {
     const until = span.kind === 'waiting' && live ? end : span.end
     return {
-      key: span.key, start: span.start, end: until, kind: span.kind, span, label: tr('barCallLabel', { duration: duration(until - span.start), name: nameOf(span) }),
+      key: span.key, start: span.start, end: until, kind: span.kind, span, label: tr('barCallLabel', { duration: duration(until - span.start, tr), name: nameOf(span) }),
       failed: span.kind === 'model' ? span.data.error !== null : span.kind === 'waiting' ? false : span.data.isError,
     }
   })
   const requestItems = placed.map((each): Item => {
     const { event } = each
     const until = event.ms === undefined ? (event.state === 'open' ? end : event.at) : Math.min(end, event.at + event.ms)
-    return { key: each.key, start: event.at, end: until, kind: 'request', placed: each, failed: isFailed(event), label: tr('barRequestLabel', { duration: duration(event.ms ?? until - event.at), host: hostOf(event), outcome: outcomeOf(event) }) }
+    return { key: each.key, start: event.at, end: until, kind: 'request', placed: each, failed: isFailed(event), label: tr('barRequestLabel', { duration: duration(event.ms ?? until - event.at, tr), host: hostOf(event, tr), outcome: outcomeOf(event, tr) }) }
   })
   // The hosts keep their places while a run grows: in the order in which they were first asked.
-  const byHost = Map.groupBy(requestItems, (item) => 'placed' in item ? hostOf(item.placed.event) : '')
+  const byHost = Map.groupBy(requestItems, (item) => 'placed' in item ? hostOf(item.placed.event, tr) : '')
   const hosts = [...byHost].slice(0, MAX_HOSTS)
   const others = [...byHost].slice(MAX_HOSTS)
   const rows: [name: string, items: readonly Item[]][] = [
@@ -190,14 +190,14 @@ function Timeline({ run, placed, live, session, names, chosen, go, look, t }: {
         ))}
         <div aria-hidden="true" className={css.laneRow}>
           <span />
-          <div className={css.axis}>{marksOf(width).map((mark) => <span key={mark} style={{ insetInlineStart: `${(mark / width) * 100}%` }}>{mark === 0 ? '0' : duration(mark)}</span>)}</div>
+          <div className={css.axis}>{marksOf(width).map((mark) => <span key={mark} style={{ insetInlineStart: `${(mark / width) * 100}%` }}>{mark === 0 ? '0' : duration(mark, tr)}</span>)}</div>
           <span />
         </div>
       </div>
       {item === undefined
         ? <p className={css.note}>{placed.length === 0 ? tr('noRequestsRun') : tr('chooseBar')}</p>
         : 'placed' in item
-          ? <RequestDetail go={go} key={item.key} look={look} placed={item.placed} subagent={subagentOf(item.placed.event, session, names)} t={t} />
+          ? <RequestDetail go={go} key={item.key} look={look} placed={item.placed} subagent={subagentOf(item.placed.event, session, names, tr)} t={t} />
           : <CallDetail go={go} item={item} requests={placed.filter(({ key }) => key !== item.key && belongs.has(key))} select={setSelected} t={t} />}
       {placed.length === 0 ? null : (
         <Fold end={<span className={css.faded}>{count(placed.length)}</span>} title={tr('requestsOfRun')}>
@@ -207,11 +207,11 @@ function Timeline({ run, placed, live, session, names, chosen, go, look, t }: {
               {placed.slice(-MAX_ROWS).reverse().map(({ event, key, calls }) => (
                 <tr key={key}>
                   <td>{clock(event.at)}</td>
-                  <td><button className={css.link} onClick={() => { setSelected(key) }} type="button">{hostOf(event)}</button></td>
-                  <td className={isFailed(event) ? css.error : undefined}>{outcomeOf(event)}</td>
-                  <td>{subagentOf(event, session, names) ?? (calls.length === 0 ? '—' : calls.map((span) => shortName(tr, span)).join(tr('andJoin')))}</td>
-                  <td className={css.number}>{event.ms === undefined ? '—' : duration(event.ms)}</td>
-                  <td className={css.number}>{sizeOf(event.received)}</td>
+                  <td><button className={css.link} onClick={() => { setSelected(key) }} type="button">{hostOf(event, tr)}</button></td>
+                  <td className={isFailed(event) ? css.error : undefined}>{outcomeOf(event, tr)}</td>
+                  <td>{subagentOf(event, session, names, tr) ?? (calls.length === 0 ? '—' : calls.map((span) => shortName(tr, span)).join(tr('andJoin')))}</td>
+                  <td className={css.number}>{event.ms === undefined ? '—' : duration(event.ms, tr)}</td>
+                  <td className={css.number}>{sizeOf(tr, event.received)}</td>
                 </tr>
               ))}
             </tbody>
@@ -230,14 +230,14 @@ function CallDetail({ item, requests, go, select, t }: { item: Item & { span: Ca
   const tr = useTranslate(t)
   return (
     <div className={css.detail}>
-      <p aria-live="polite"><strong>{nameOf(item.span)}</strong> · {duration(item.end - item.start)}</p>
+      <p aria-live="polite"><strong>{nameOf(item.span)}</strong> · {duration(item.end - item.start, tr)}</p>
       <p className={css.note}>
         {requests.length === 0
           ? tr('noRequestSeen')
           : tr(requests.length === 1 ? 'duringCountOne' : 'duringCountMany', { count: count(requests.length) })}
       </p>
       <div className={css.actions}>
-        {requests.slice(0, MAX_LINKS).map(({ event, key }) => <button className={css.copy} key={key} onClick={() => { select(key) }} type="button">{hostOf(event)} · {outcomeOf(event)}</button>)}
+        {requests.slice(0, MAX_LINKS).map(({ event, key }) => <button className={css.copy} key={key} onClick={() => { select(key) }} type="button">{hostOf(event, tr)} · {outcomeOf(event, tr)}</button>)}
         {requests.length > MAX_LINKS ? <span className={css.faded}>{tr('andMore', { count: count(requests.length - MAX_LINKS) })}</span> : null}
       </div>
       <button className={css.link} onClick={() => { go({ section: 'trace', span: item.key }) }} type="button">{tr('openInTrace')}</button>
@@ -263,13 +263,13 @@ function RequestDetail({ placed: { event, calls }, subagent, go, look, t }: { pl
   const during = calls.map((span) => shortName(tr, span))
   return (
     <div className={css.detail}>
-      <p aria-live="polite"><strong>{hostOf(event)}</strong> · <span className={isFailed(event) ? css.error : undefined}>{outcomeOf(event)}</span></p>
+      <p aria-live="polite"><strong>{hostOf(event, tr)}</strong> · <span className={isFailed(event) ? css.error : undefined}>{outcomeOf(event, tr)}</span></p>
       <Pairs pairs={[
         [tr('made'), subagent !== null ? tr('madeBy', { name: subagent }) : during.length === 0 ? tr('outsideCalls') : during.length === 1 ? tr('duringOne', { name: during[0]! }) : tr('duringMany', { names: during.join(tr('andJoin')) })],
         [tr('started'), moment(event.at)],
-        [tr('took'), event.ms === undefined ? null : duration(event.ms)],
-        [tr('sent'), sizeOf(event.sent)],
-        [tr('received'), sizeOf(event.received)],
+        [tr('took'), event.ms === undefined ? null : duration(event.ms, tr)],
+        [tr('sent'), sizeOf(tr, event.sent)],
+        [tr('received'), sizeOf(tr, event.received)],
         [tr('protocol'), `${event.protocol.toUpperCase()}${event.method === undefined ? '' : ` ${event.method}`}`],
         ['TLS', event.tls ? [event.tls.version, event.tls.cipher, event.tls.sni ? `SNI ${event.tls.sni}` : undefined].filter(Boolean).join(' · ') || null : null],
         [tr('address'), event.address === undefined ? null : <Mono key="address">{event.address}{event.port === undefined ? '' : tr('portSuffix', { port: event.port })}</Mono>],
@@ -289,8 +289,8 @@ function InsideView({ inside, t }: { inside: Inside; t: Translate | undefined })
   const tr = useTranslate(t)
   const content = (title: string, body: Inside['sent']): ReactNode => body === undefined ? null : (
     <Block title={title}>
-      {body.bytes === 0 ? <p className={css.note}>{tr('nothing')}</p> : body.text === undefined ? <p className={css.note}>{tr('notText', { bytes: bytes(body.bytes) })}</p> : <Raw text={body.cut ? body.text : indented(body.text)} t={t} />}
-      {body.cut ? <p className={css.note}>{tr('onlyStart', { bytes: bytes(body.bytes) })}</p> : null}
+      {body.bytes === 0 ? <p className={css.note}>{tr('nothing')}</p> : body.text === undefined ? <p className={css.note}>{tr('notText', { bytes: bytes(body.bytes, tr) })}</p> : <Raw text={body.cut ? body.text : indented(body.text)} t={t} />}
+      {body.cut ? <p className={css.note}>{tr('onlyStart', { bytes: bytes(body.bytes, tr) })}</p> : null}
     </Block>
   )
   const headers = (title: string, rows: Inside['responseHeaders']): ReactNode => rows === undefined ? null : (
@@ -322,8 +322,8 @@ function Hosts({ network, t }: { network: Network; t: Translate | undefined }) {
               <td className={css.mono}>{host}{first ? <span className={css.faded}>{tr('newHostSuffix')}</span> : null}</td>
               <td className={css.number}>{count(requests)}</td>
               <td className={`${css.number} ${failed > 0 ? css.error : ''}`}>{count(failed)}</td>
-              <td className={css.number}>{sizeOf(sent)}</td>
-              <td className={css.number}>{sizeOf(received)}</td>
+              <td className={css.number}>{sizeOf(tr, sent)}</td>
+              <td className={css.number}>{sizeOf(tr, received)}</td>
               <td aria-hidden="true">{received ? <div className={css.hostBar} style={{ width: `${(received / most) * 100}%` }} /> : null}</td>
             </tr>
           ))}

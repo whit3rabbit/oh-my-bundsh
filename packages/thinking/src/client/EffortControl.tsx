@@ -128,7 +128,7 @@ export function EffortControl({
 
   const current = state.current
   const model = findCurrentModel(state)
-  const choices = buildEffortChoices(model?.reasoning, current?.provider)
+  const choices = buildEffortChoices(model?.reasoning, current?.provider, tr('providerDefault'))
   const effective = effectiveEffortOf(current?.reasoningEffort, model?.reasoning)
   const currentKey = current === null ? undefined : `${current.provider}/${current.model}`
 
@@ -179,8 +179,8 @@ export function EffortControl({
   const activeChoice = choices[valueIndex]
   // An effort that is not on the scale (hidden, or gone from the catalog) must not read as the first one.
   const displayLabel = previewIndex === null && matchIndex < 0
-    ? effortLabelOf(choices, effective)
-    : activeChoice?.label ?? effortLabelOf(choices, effective)
+    ? effortLabelOf(choices, effective, tr('providerDefault'))
+    : activeChoice?.label ?? effortLabelOf(choices, effective, tr('providerDefault'))
   const tierVars = tierVarsFor(valueT)
   const busy = state.pending !== null || state.status === 'selecting' || submitting
   const isMax = dragPos === null && choices.length > 1 && valueIndex === choices.length - 1

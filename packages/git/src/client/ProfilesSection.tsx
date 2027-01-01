@@ -6,6 +6,7 @@ import {
   type GitProfile, type State, type Values,
 } from '../shared.ts'
 import { ask, messageOf } from './api.ts'
+import { hostText } from './host-text.ts'
 import { en, type Key as LocaleKey, type Translate } from './locales.ts'
 import css from './GitPage.module.css'
 
@@ -154,7 +155,7 @@ export function ProfilesSection({ state, onChange, t }: { state: State; onChange
           <div className={css.pair}>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-label">{tr('profileLabel')}</label>
-              <input id="bundsh-git-profile-label" className={css.input} placeholder="Work" value={draft.label} disabled={busy} onChange={(event) => { setDraft({ ...draft, label: event.currentTarget.value }) }} />
+              <input id="bundsh-git-profile-label" className={css.input} placeholder={tr('phProfileLabel')} value={draft.label} disabled={busy} onChange={(event) => { setDraft({ ...draft, label: event.currentTarget.value }) }} />
             </div>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-dir">{tr('appliesToFolder')}</label>
@@ -167,12 +168,12 @@ export function ProfilesSection({ state, onChange, t }: { state: State; onChange
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-name">{tr('profileName')}</label>
               <input id="bundsh-git-profile-name" className={css.input} placeholder="Ada Lovelace" autoComplete="off" value={draft.name} disabled={busy} onChange={(event) => { setDraft({ ...draft, name: event.currentTarget.value }) }} />
-              {nameErr && <p className={css.error}>{nameErr}</p>}
+              {nameErr && <p className={css.error}>{hostText(nameErr, tr)}</p>}
             </div>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-email">{tr('profileEmail')}</label>
               <input id="bundsh-git-profile-email" className={css.input} placeholder="ada@company.com" autoComplete="off" value={draft.email} disabled={busy} onChange={(event) => { setDraft({ ...draft, email: event.currentTarget.value }) }} />
-              {emailErr && <p className={css.error}>{emailErr}</p>}
+              {emailErr && <p className={css.error}>{hostText(emailErr, tr)}</p>}
             </div>
           </div>
           <div className={css.field}>

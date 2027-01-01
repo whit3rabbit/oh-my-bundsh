@@ -81,7 +81,7 @@ export function SentFacts({ run, tr }: { run: Run; tr: Tr }): ReactNode {
           {index > 0 && ' · '}
           {/^https:\/\//u.test(where) ? <a href={where} target="_blank" rel="noopener noreferrer">{tr('sentLink', { name: tr(key) })}</a>
             : where === 'unknown' ? tr('sentUnknown', { name: tr(key) })
-              : where.startsWith('branch ') ? tr('sentBranch', { name: tr(key), where }) : tr('sentLink', { name: tr(key) })}
+              : where.startsWith('branch ') ? tr('sentOnBranch', { name: tr(key), branch: where.slice('branch '.length) }) : tr('sentLink', { name: tr(key) })}
         </span>
       ))}
     </p>
@@ -138,8 +138,8 @@ export function SendDialog({ run, kind, onClose, onSent, tr }: { run: Run; kind:
               {draft && tr('sendWarningCI')}
             </p>
             {letter.again && <p className={css.error}>{tr('sentBefore')}</p>}
-            {draft && draft.ahead > 0 && <p className={css.warning} role="note">{tr('draftAhead', { commits: `${draft.ahead} ${draft.ahead === 1 ? 'commit' : 'commits'}`, target: draft.target, pronoun: draft.ahead === 1 ? 'it' : 'them' })}</p>}
-            {draft && <p>{tr('draftSummary', { branch: draft.branch, target: draft.target, files: draft.files.length === 1 ? '1 file' : `${draft.files.length} files`, paths: draft.files.map(({ path }) => path).join(', ') })}</p>}
+            {draft && draft.ahead > 0 && <p className={css.warning} role="note">{tr(draft.ahead === 1 ? 'draftAheadOne' : 'draftAheadMany', { count: draft.ahead, target: draft.target })}</p>}
+            {draft && <p>{tr(draft.files.length === 1 ? 'draftSummaryOne' : 'draftSummaryMany', { branch: draft.branch, target: draft.target, count: draft.files.length, paths: draft.files.map(({ path }) => path).join(', ') })}</p>}
             {/* Before the fields, so that nobody writes a title without passing the changes. */}
             {draft?.files.map(({ path, isNew, diff }) => (
               <div key={path} className={css.dialog}>

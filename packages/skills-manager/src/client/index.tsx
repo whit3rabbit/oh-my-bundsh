@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { EntryLocation } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import type { ClientContext, DshPrimitives, LayoutService } from './dsh-types.ts'
-import { NS, zh, en, ja, es, fr, de, ru, pt, type Translate } from './locales.ts'
+import { NS, zh, en, ja, es, fr, de, ru, pt, speakWith, type Translate } from './locales.ts'
 import { SkillsManagerApp } from './SkillsManagerApp.tsx'
 import { ensureStyles } from './styles.ts'
 
@@ -37,6 +37,7 @@ export function apply(ctx: ClientContext): void {
   const ui = primitives as unknown as DshPrimitives
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'bundsh-skills-manager: locale')
   const t = ctx.locale.bind(NS)
+  speakWith(t)
 
   let entryLocation: EntryLocation = 'both'
   let entryLocationDirty = false

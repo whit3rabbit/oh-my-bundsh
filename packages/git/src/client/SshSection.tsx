@@ -6,6 +6,7 @@ import {
   type HostKey, type SshKey, type State,
 } from '../shared.ts'
 import { ask, messageOf } from './api.ts'
+import { hostText } from './host-text.ts'
 import { en, type Key as LocaleKey, type Translate } from './locales.ts'
 import css from './GitPage.module.css'
 
@@ -164,7 +165,7 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
       </p>
 
       <h4 className={css.label}>{tr('whichHostKey')}</h4>
-      {sshError !== null && <p className={css.error}>{sshError}</p>}
+      {sshError !== null && <p className={css.error}>{hostText(sshError, tr)}</p>}
       {sshError === null && hosts.length === 0 && <p className={css.hint}>{tr('addHostHint')}</p>}
       {hosts.map((entry, index) => {
         const { host, key, hostName, port, user } = entry

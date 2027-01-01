@@ -885,7 +885,25 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	//#endregion
 	//#region src/client/locales/es.ts
@@ -1770,7 +1788,25 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	//#endregion
 	//#region src/client/locales/fr.ts
@@ -2655,7 +2691,25 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	//#endregion
 	//#region src/client/locales/ja.ts
@@ -3540,7 +3594,25 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	//#endregion
 	//#region src/client/locales/pt.ts
@@ -4425,7 +4497,25 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	//#endregion
 	//#region src/client/locales/ru.ts
@@ -5310,7 +5400,25 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]"
 	};
 	//#endregion
 	//#region src/client/chunks/locale.tsx
