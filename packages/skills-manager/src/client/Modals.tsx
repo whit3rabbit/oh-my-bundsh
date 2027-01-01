@@ -399,7 +399,7 @@ export function ImportSkillModal({
             ? (mode === 'zip' ? tr('dropZip')
               : mode === 'folder' ? tr('dropFolder')
                 : tr('dropFile'))
-            : tr('filesSelected', { count: files.length, first: files[0] ? ` — ${files[0].name}` : '' })}
+            : tr('filesSelected', { count: files.length, first: files[0] ? ` (${files[0].name})` : '' })}
         </div>
         <input
           key={mode}

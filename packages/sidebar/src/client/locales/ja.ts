@@ -915,4 +915,5 @@ export const ja: Record<string, string> = {
   mermaidUnavailable: 'Mermaid の描画フレームを利用できません',
   mermaidUnavailableWhy: 'Mermaid のフレームを利用できません：{reason}',
   jsonItems: '[{count} 件]',
+  timelineLabel: '{label}：',
 }

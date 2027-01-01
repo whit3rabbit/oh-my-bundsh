@@ -913,4 +913,5 @@ export const ru: Record<string, string> = {
   mermaidUnavailable: 'фрейм для рендеринга mermaid недоступен',
   mermaidUnavailableWhy: 'фрейм mermaid недоступен: {reason}',
   jsonItems: '[элементов: {count}]',
+  timelineLabel: '{label}:',
 }

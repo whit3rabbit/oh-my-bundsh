@@ -901,4 +901,5 @@ export const es: Record<string, string> = {
   mermaidUnavailable: 'el marco de renderizado de mermaid no está disponible',
   mermaidUnavailableWhy: 'el marco de mermaid no está disponible: {reason}',
   jsonItems: '[elementos: {count}]',
+  timelineLabel: '{label}:',
 }

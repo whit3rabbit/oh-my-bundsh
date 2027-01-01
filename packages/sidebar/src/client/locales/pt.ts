@@ -898,4 +898,5 @@ export const pt: Record<string, string> = {
   mermaidUnavailable: 'o quadro de renderização do Mermaid não está disponível',
   mermaidUnavailableWhy: 'quadro do Mermaid indisponível: {reason}',
   jsonItems: '[itens: {count}]',
+  timelineLabel: '{label}:',
 }

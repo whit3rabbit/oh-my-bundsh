@@ -907,4 +907,5 @@ export const fr: Record<string, string> = {
   mermaidUnavailable: 'le cadre de rendu Mermaid est indisponible',
   mermaidUnavailableWhy: 'cadre Mermaid indisponible : {reason}',
   jsonItems: '[éléments : {count}]',
+  timelineLabel: '{label} :',
 }

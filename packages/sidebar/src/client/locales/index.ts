@@ -918,6 +918,7 @@ export const zh = {
   mermaidUnavailable: 'Mermaid 渲染框架不可用',
   mermaidUnavailableWhy: 'Mermaid 框架不可用：{reason}',
   jsonItems: '[{count} 项]',
+  timelineLabel: '{label}：',
 }
 
 /** The en dictionary (key-set-equal to zh, enforced by the type annotation). */
@@ -1824,6 +1825,7 @@ export const en: Record<keyof typeof zh, string> = {
   mermaidUnavailable: 'mermaid rendering frame is unavailable',
   mermaidUnavailableWhy: 'mermaid frame unavailable: {reason}',
   jsonItems: '[{count} items]',
+  timelineLabel: '{label}:',
 }
 
 /**
