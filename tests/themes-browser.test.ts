@@ -269,7 +269,12 @@ test.concurrent.skipIf(process.platform === 'win32')('a built-in animation loops
     await page.getByText('Settings', { exact: true }).last().click()
     await page.getByText('Themes', { exact: true }).first().click()
     await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Still' }).click()
-    await run(1)
+    await page.locator('[role=group][aria-label="Motion"] button[aria-pressed=true]:enabled', { hasText: 'Still' }).waitFor()
+    // The one still frame comes when the animation is loaded again, which takes real time and not that of the page's clock.
+    for (let i = 0, quiet = 0; i < 30 && quiet < 3; i++) {
+      quiet = await run(1) === 0 ? quiet + 1 : 0
+      await Bun.sleep(100)
+    }
     expect(await run(2)).toBe(0)
     await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Play once' }).click()
     const beforeOnce = await drawn(page)

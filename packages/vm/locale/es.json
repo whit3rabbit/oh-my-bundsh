@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "VM de Linux",
+    "description": "Ejecuta los servidores MCP de complementos y proyectos en una pequeña VM de Linux, lejos de tus archivos y tu red local. Escribe /vm setup para ver qué descarga (171 MB). Una capa adicional de protección, no una garantía."
+  }
+}

@@ -47,6 +47,7 @@
     "@bundsh/system-prompt": "workspace:*",
     "@bundsh/themes": "workspace:*",
     "@bundsh/thinking": "workspace:*",
-    "@bundsh/tool-ast": "workspace:*"
+    "@bundsh/tool-ast": "workspace:*",
+    "@bundsh/vm": "workspace:*"
   }
 }

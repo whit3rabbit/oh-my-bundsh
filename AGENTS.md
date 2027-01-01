@@ -71,6 +71,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/THEMES.md). Never keep or send the text of a theme's value, only what `hex()`, `parseRadius()` or `written()` wrote. It must refuse main text that cannot be read, which could hide an approval. **Background**: a picture, animation or effect behind the page and the left sidebar. Pictures come only from files of the user, never from an address. A ZIP file is read in memory by `bundle.ts`: a path in a theme may only name a picture in that same file. Make the page's surfaces see-through, never the color tokens: approvals, menus and code must stay solid. Keep the limits of `background.ts` and the cap of `strongest()`, and leave no timer when it is hidden, idle or done |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
 | `tool-ast` | `ast_grep` and `ast_edit` |
+| `vm` | `/vm`: a Linux VM (unkernel) for the local MCP servers of plugins and projects, offered by `marketplace` through the optional service `bundshVm`. Off by default. Only `/vm setup yes` may download it, and each file must match `pins.ts`. The service may exist only while the VM is ready, and a server that the user allowed only there must never start without it, nor its hooks. `vm-runner.ts` alone decides what a server reaches: folders at their own path, read-only except the plugin's data, public addresses, and only variables that it declares. Folders go through `folderFs()`, never `nodeFs()` alone: a link that the VM makes is a real link here, and would lead out. These come with a prefix, or one such as `BUN_OPTIONS` would change the runner. Git in the VM gets a token only from `git-token.sh`, which gives it only to the host it belongs to, and nothing without a clear answer. No SSH key or agent may ever enter. An install gets no keys and no folders, and must never ask npm for a name that the project has itself. Never ship `unkernel.wasm`, which is under the GPL. Call it an extra layer, never a guarantee |
 
 | Test | Covers |
 | --- | --- |
@@ -113,6 +114,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **`dispatch`, `code-review` and `inbox` name the preset `standard` on purpose.** The limits of `code-review` and `inbox` do not know `run_code`. If an engine drops `standard`, change those limits first, not only the name. `dispatch` handles `run_code`, because a fork takes the mode of its parent.
 - **The type check does not find everything that an engine update breaks.** Error codes and presets are plain strings: `INACTIVE_EFFECT` became `NOT_LIVE` and `DISPOSED` without an error. Read the engine's [upgrade guides](docs/maintaining.md#update-the-engine), and search for the old names.
 - **`helpers.ts` works only under `bun test`.** To keep a real app open for a look, write a test in `dist/` that starts it and sleeps.
+- **The last test of `tests/vm.test.ts` is skipped without the files of the VM.** Run `bun scripts/vm-files.ts` once, which downloads 180 MB. It is the only one that starts a real VM, so run it after every change in `packages/vm/src`.
+- **The engine starts each stdio MCP server twice**, first to ask for its protocol with `server/discover`. A server in a test must answer a request that it does not know, or the start hangs.
 - **`tests/speech-browser.test.ts` is skipped without the speech models.** Run `bun scripts/speech-models.ts` once, which downloads 71 MB. Chrome's own fake microphone never answers without a window on a Mac, so the test replaces `getUserMedia`.
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
@@ -158,7 +161,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `git`, `inbox`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `project-picker`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `speech`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `git`, `inbox`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `project-picker`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `speech`, `ssl-inspection`, `system-prompt`, `themes`, `thinking`, `vm` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |

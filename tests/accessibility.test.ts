@@ -321,6 +321,8 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
         return item.contains(document.elementFromPoint(x + width / 2, y + height / 2))
       })).toBe(true)
       await split.press('Enter')
+      // The focus goes to the tab a moment later. Before that, the next key could still land there.
+      await panel.locator('[role=tab]:focus', { hasText: 'Files' }).waitFor()
       const line = panel.getByRole('separator', { name: 'Resize the panes' })
       await line.press('ArrowRight')
       expect(await line.getAttribute('aria-valuenow')).toBe('55')
