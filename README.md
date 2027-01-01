@@ -10,9 +10,9 @@ Oh My BunDSH is a coding agent you can use in a browser or a desktop window. It 
 
 > **Early.** Expect changes. See [Known limits](#known-limits). The agent can run commands and read your files. Read the [safety notes](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.md) first.
 
-A tour of the plugins in 34 seconds, with music:
+A tour of the plugins in 64 seconds, with music:
 
-https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
+https://github.com/user-attachments/assets/f5ca0a08-00b0-41ba-94e9-71a73b1aebde
 
 ![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
