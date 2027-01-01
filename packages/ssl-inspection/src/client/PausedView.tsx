@@ -2,23 +2,29 @@
 import { useState } from 'react'
 import { Button, Input, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DECIDE_ROUTE, SETTINGS_ROUTE, type Paused, type State } from '../shared.ts'
-import { draftOf, editOf, parseHosts, targetOf } from '../view.ts'
+import { draftOf, editOf, parseHosts, targetOf, type Draft } from '../view.ts'
 import css from './InspectionPage.module.css'
 import type { Key } from './locales.ts'
 import type { Inspection } from './useInspection.ts'
 
+/** What the user typed, by the number of the request. It outlives a look at another tab. */
+export type Drafts = Map<number, Draft>
 type Send = Pick<Inspection, 'busy' | 'send' | 'error'>
 type Translate = (key: Key, params?: Record<string, string | number>) => string
 
-function Editor({ paused, busy, send, error, tr }: { paused: Paused } & Send & { tr: Translate }) {
+function Editor({ paused, drafts, busy, send, error, tr }: { paused: Paused; drafts: Drafts } & Send & { tr: Translate }) {
   // The parent gives each request its own editor, so a later answer of the engine does not undo what the user typed.
-  const [draft, setDraft] = useState(() => draftOf(paused))
+  const [draft, keep] = useState(() => drafts.get(paused.id) ?? draftOf(paused))
+  const setDraft = (next: Draft): void => {
+    drafts.set(paused.id, next)
+    keep(next)
+  }
   const { headers } = draft
   const change = (key: number, next: { name?: string; value?: string }): void => {
     setDraft({ ...draft, headers: headers.map(header => header.key === key ? { ...header, ...next } : header) })
   }
   const decide = (action: 'forward' | 'drop'): void => {
-    void send(DECIDE_ROUTE, { action, id: paused.id, ...action === 'forward' && { edit: editOf(draft, paused) } })
+    void send(DECIDE_ROUTE, { action, id: paused.id, ...action === 'forward' && { edit: editOf(draft, paused) } }).then((done) => { if (done) drafts.delete(paused.id) })
   }
   return (
     <div className={css.inside}>
@@ -58,7 +64,7 @@ function Editor({ paused, busy, send, error, tr }: { paused: Paused } & Send & {
   )
 }
 
-export function PausedView({ state, busy, send, error, tr }: { state: State } & Send & { tr: Translate }) {
+export function PausedView({ state, drafts, busy, send, error, tr }: { state: State; drafts: Drafts } & Send & { tr: Translate }) {
   const saved = state.interceptHosts.join(', ')
   const [hosts, setHosts] = useState(saved)
   const { paused, waiting, intercepting } = state
@@ -83,7 +89,7 @@ export function PausedView({ state, busy, send, error, tr }: { state: State } & 
                 {waiting > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(DECIDE_ROUTE, { action: 'forward-all' }) }}>{tr('forwardAll')}</Button>}
                 {waiting > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(DECIDE_ROUTE, { action: 'drop-all' }) }}>{tr('dropAll')}</Button>}
               </div>
-              <Editor key={paused.id} paused={paused} busy={busy} send={send} error={error} tr={tr} />
+              <Editor key={paused.id} paused={paused} drafts={drafts} busy={busy} send={send} error={error} tr={tr} />
             </>
           )
         : <p className={css.empty}>{!intercepting ? tr('emptyNone') : state.running ? tr('emptyPauseYet') : tr('emptyProxyOff')}</p>}

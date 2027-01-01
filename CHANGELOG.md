@@ -8,6 +8,18 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
 
+### Changed
+
+- **SSL inspection** starts with one click: **Turn on and copy** turns the proxy on and copies one line for your terminal. **Setup** has a whole command for Chrome, with an empty profile of its own. The page opens where a request waits for you, and what you typed there stays when you look at another tab
+- The line for your terminal starts with a space, so that fish, and bash and zsh if you set them up for it, leave the proxy's password out of their history. [More about that](packages/ssl-inspection/README.md#use-it)
+
+### Fixed
+
+- The proxy of **SSL inspection** keeps its port when you turn it off and on, and after a restart if you saved the certificate. Until now it took another one each time, and programs that were set up could not reach it
+- Changing that port to one that another program uses no longer stops the proxy
+- A request that you dropped can be opened under **Requests**, and **Copy** says when the browser does not allow it
+
+
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. Everything speaks seven more languages, the plugins can be used with the keyboard alone, apart from drawing on a picture, and the pets have new pictures. The engine is new, and sessions start in its Agent Mode.

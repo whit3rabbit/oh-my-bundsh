@@ -100,6 +100,8 @@ export class InspectionProxy {
   private server: http.Server | undefined
   private inner: http.Server | undefined
   private listening: number | undefined
+  /** Where it listened before. Programs are set up for that port. */
+  private last = 0
   private readonly sockets = new Set<Socket>()
   private readonly tunnels = new WeakMap<object, Target>()
   /** Starting and stopping take a moment, so each waits for the one before. */
@@ -130,37 +132,51 @@ export class InspectionProxy {
     return this.listening === undefined || !hash ? undefined : `--proxy-server=http://127.0.0.1:${this.listening} --ignore-certificate-errors-spki-list=${hash}`
   }
 
-  /** Port 0 lets the system choose. One that runs on another port moves. */
-  start(port: number): Promise<void> {
+  /**
+   * Port 0 takes the last one again, or `earlier` after a restart, and any other if that is not free. One that runs on
+   * another port moves, but only once the new port works.
+   */
+  start(port: number, earlier = 0): Promise<void> {
     return this.queue(async () => {
       if (this.listening !== undefined && (port === 0 || port === this.listening)) return
-      await this.close()
-      const inner = http.createServer((request, response) => {
-        const target = this.tunnels.get(request.socket)
-        if (target) this.take(request, response, target, request.url ?? '/')
-        else response.destroy()
-      })
-      const server = http.createServer((request, response) => { this.plain(request, response) })
-      for (const each of [inner, server]) each.on('clientError', (_, socket) => { socket.destroy() })
-      server.on('connection', (socket: Socket) => {
-        if (this.sockets.size >= (this.options.maxConnections ?? 1_000)) socket.destroy()
-        else this.track(socket)
-      })
-      server.on('connect', (request: IncomingMessage, socket: Socket, head: Buffer) => {
-        socket.on('error', () => { socket.destroy() })
-        try { this.connect(request, socket, head) } catch { socket.destroy() }
-      })
-      await new Promise<void>((resolve, reject) => {
-        server.once('error', reject)
-        server.listen(port, '127.0.0.1', () => {
-          server.off('error', reject)
-          resolve()
-        })
-      })
-      this.server = server
-      this.inner = inner
-      this.listening = (server.address() as AddressInfo).port
+      const wanted = port === 0 ? this.last || earlier : port
+      let opened
+      try { opened = await this.open(wanted) } catch (error) {
+        if (port !== 0 || wanted === 0) throw error
+        opened = await this.open(0)
+      }
+      const ended = this.close()
+      this.server = opened.server
+      this.inner = opened.inner
+      this.listening = this.last = (opened.server.address() as AddressInfo).port
+      await ended
     })
+  }
+
+  private async open(port: number): Promise<{ server: http.Server; inner: http.Server }> {
+    const inner = http.createServer((request, response) => {
+      const target = this.tunnels.get(request.socket)
+      if (target) this.take(request, response, target, request.url ?? '/')
+      else response.destroy()
+    })
+    const server = http.createServer((request, response) => { this.plain(request, response) })
+    for (const each of [inner, server]) each.on('clientError', (_, socket) => { socket.destroy() })
+    server.on('connection', (socket: Socket) => {
+      if (this.sockets.size >= (this.options.maxConnections ?? 1_000)) socket.destroy()
+      else this.track(socket)
+    })
+    server.on('connect', (request: IncomingMessage, socket: Socket, head: Buffer) => {
+      socket.on('error', () => { socket.destroy() })
+      try { this.connect(request, socket, head) } catch { socket.destroy() }
+    })
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', reject)
+        resolve()
+      })
+    })
+    return { server, inner }
   }
 
   stop(): Promise<void> {
@@ -346,6 +362,17 @@ export class InspectionProxy {
     else if (!response.destroyed) response.writeHead(status, { 'content-type': 'text/plain', connection: 'close' }).end(`${text}\n`)
   }
 
+  private urlOf({ secure }: Target, exchange: Exchange, path: string): string {
+    return `${secure ? 'https' : 'http'}://${targetOf(exchange)}${path}`
+  }
+
+  /** What was inside a request that no server gets, so that the user can still look. It does not count as sent. */
+  private keep(exchange: Exchange, target: Target, { method, path, headers }: Outgoing, body: Buffer): void {
+    const { captures } = this.options.log
+    captures.start(exchange.id, exchange.at, method, this.urlOf(target, exchange, path), headers)
+    captures.add(exchange.id, 'sent', body)
+  }
+
   private async exchange(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, sent: Outgoing): Promise<void> {
     const { intercept, log } = this.options
     const gone = new AbortController()
@@ -359,6 +386,7 @@ export class InspectionProxy {
       }
       log.update(exchange, { intercept: 'paused' })
       const decision = await intercept.hold(exchange, { ...sent, ...start }, gone.signal)
+      if (decision.action !== 'forward') this.keep(exchange, target, sent, start.body)
       if (decision.action === 'gone') this.fail(exchange, response, 'ABORTED')
       else if (decision.action === 'full') this.fail(exchange, response, 'TOO_MANY_PAUSED', 503, 'Too many requests are paused in SSL inspection of bundsh.')
       else if (decision.action === 'drop') {
@@ -372,10 +400,11 @@ export class InspectionProxy {
     this.send(source, response, target, exchange, request, gone.signal)
   }
 
-  private send(source: IncomingMessage, response: ServerResponse, { secure, host, port, sni }: Target, exchange: Exchange, { method, path, headers: rows, body, whole }: Outgoing, gone: AbortSignal): void {
+  private send(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, { method, path, headers: rows, body, whole }: Outgoing, gone: AbortSignal): void {
     const { log, serverCa } = this.options
+    const { secure, host, port, sni } = target
     const { id, at } = exchange
-    log.captures.start(id, at, method, `${secure ? 'https' : 'http'}://${targetOf(exchange)}${path}`, rows)
+    log.captures.start(id, at, method, this.urlOf(target, exchange, path), rows)
     const headers = outgoing(rows)
     const names = new Map(Object.keys(headers).map(name => [name.toLowerCase(), name]))
     if (!names.has('host')) headers.host = targetOf(exchange)

@@ -1,13 +1,14 @@
 /** The proxy: what went through it, what waits, and how programs and browsers get to use it. */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, Input, SegmentedControl, Switch, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, type Body, type Detail, type Exchange, type State, type TlsInfo } from '../shared.ts'
+import { CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, type Body, type Detail, type Exchange, type Shell, type State, type TlsInfo } from '../shared.ts'
 import { duration, matchesHost, outcomeOf, size, targetOf } from '../view.ts'
 import css from './InspectionPage.module.css'
 import { enOf, type Key } from './locales.ts'
-import { PausedView } from './PausedView.tsx'
+import { PausedView, type Drafts } from './PausedView.tsx'
 import { SetupView } from './SetupView.tsx'
+import { StartView, type ShellChoice } from './StartView.tsx'
 import { useInspection, type Inspection } from './useInspection.ts'
 
 type View = 'requests' | 'paused' | 'setup'
@@ -94,7 +95,7 @@ function outcomeText(exchange: Exchange, tr: Translate): string {
   return text
 }
 
-function Row({ exchange, bypass, tr }: { exchange: Exchange; bypass: ((host: string) => void) | undefined; tr: Translate }) {
+function Row({ exchange, bypass, showPaused, tr }: { exchange: Exchange; bypass: ((host: string) => void) | undefined; showPaused: () => void; tr: Translate }) {
   const [open, setOpen] = useState(false)
   const { tone } = outcomeOf(exchange)
   const target = targetOf(exchange)
@@ -114,6 +115,12 @@ function Row({ exchange, bypass, tr }: { exchange: Exchange; bypass: ((host: str
         {exchange.sent + exchange.received > 0 && <span>{tr('sentReceived', { sent: size(exchange.sent, tr), received: size(exchange.received, tr) })}</span>}
         {(intercept === 'changed' || intercept === 'forwarded') && <Tag tone="neutral">{tr(intercept === 'changed' ? 'tagChanged' : 'tagForwarded')}</Tag>}
       </span>
+      {exchange.state === 'open' && intercept === 'paused' && (
+        <div className={css.hint}>
+          <span>{tr('waitsHint')}</span>
+          <Button size="sm" variant="outline" aria-label={`${tr('showPaused')}: ${target}`} onClick={showPaused}>{tr('showPaused')}</Button>
+        </div>
+      )}
       {exchange.rejected && (
         <div className={css.hint}>
           <span>{tr('bypassHint')}</span>
@@ -125,22 +132,23 @@ function Row({ exchange, bypass, tr }: { exchange: Exchange; bypass: ((host: str
   )
 }
 
-function RequestsView({ state, busy, send, tr }: { state: State } & Pick<Inspection, 'busy' | 'send'> & { tr: Translate }) {
+function RequestsView({ state, busy, send, shell, setShell, showPaused, tr }: { state: State; showPaused: () => void } & Pick<Inspection, 'busy' | 'send'> & ShellChoice & { tr: Translate }) {
   const [text, setText] = useState('')
   const [failedOnly, setFailedOnly] = useState(false)
   const wanted = text.trim().toLowerCase()
   const rows = state.exchanges.filter(exchange => (!failedOnly || outcomeOf(exchange).tone === 'failed') && `${targetOf(exchange)} ${exchange.address ?? ''}`.toLowerCase().includes(wanted))
   const bypass = (host: string): void => { void send(SETTINGS_ROUTE, { passthrough: [...state.passthrough, host] }) }
+  if (state.exchanges.length === 0) return <StartView state={state} busy={busy} send={send} shell={shell} setShell={setShell} tr={tr} />
   return (
     <>
       <div className={css.bar}>
         <Input className={css.grow!} value={text} onChange={(event) => { setText(event.target.value) }} placeholder={tr('filterPlaceholder')} aria-label={tr('filterLabel')} />
         <Button size="sm" variant="outline" onClick={() => { setFailedOnly(!failedOnly) }}>{failedOnly ? tr('showAll') : tr('onlyFailed')}</Button>
-        <Button size="sm" variant="outline" disabled={busy || state.exchanges.length === 0} onClick={() => { void send(CLEAR_ROUTE, {}) }}>{tr('clear')}</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(CLEAR_ROUTE, {}) }}>{tr('clear')}</Button>
       </div>
       {rows.length === 0
-        ? <p className={css.empty}>{state.exchanges.length > 0 ? tr('emptyFilter') : state.running ? tr('emptyYet') : tr('emptyOff')}</p>
-        : <ul className={css.rows}>{rows.map(exchange => <Row key={exchange.id} exchange={exchange} bypass={matchesHost(exchange.host, state.passthrough) ? undefined : bypass} tr={tr} />)}</ul>}
+        ? <p className={css.empty}>{tr('emptyFilter')}</p>
+        : <ul className={css.rows}>{rows.map(exchange => <Row key={exchange.id} exchange={exchange} bypass={matchesHost(exchange.host, state.passthrough) ? undefined : bypass} showPaused={showPaused} tr={tr} />)}</ul>}
     </>
   )
 }
@@ -151,6 +159,7 @@ function Limits({ tr }: { tr: Translate }) {
       <summary>{tr('limitsSummary')}</summary>
       <ul>
         <li>{tr('limitsPointed')}</li>
+        <li>{tr('limitsLocal')}</li>
         <li>{tr('limitsPassword')}</li>
         <li>{tr('limitsMasked')}</li>
         <li>{tr('limitsPinned')}</li>
@@ -164,7 +173,14 @@ export function InspectionPage({ t }: PropsRuntime<'main'> & PropsLocale<'bundsh
   const { state, lost, busy, send, error } = useInspection()
   // A composition without an injected `t` (the tests) reads English.
   const tr = useMemo(() => enOf(t), [t])
-  const [view, setView] = useState<View>('requests')
+  const [chosen, setView] = useState<View | undefined>(undefined)
+  const [chosenShell, setShell] = useState<Shell | undefined>(undefined)
+  const drafts = useRef<Drafts>(new Map())
+  const shell = chosenShell ?? state?.shell ?? 'posix'
+  // Whoever comes here while a program waits wants to let it go. Later, only a click changes the view.
+  const first = useRef<View | undefined>(undefined)
+  if (state) first.current ??= state.waiting > 0 ? 'paused' : 'requests'
+  const view = chosen ?? first.current ?? 'requests'
   // A request that waits shows it beside its buttons.
   const problem = view === 'paused' && state?.paused ? state.error : error ?? state?.error
   return (
@@ -189,9 +205,9 @@ export function InspectionPage({ t }: PropsRuntime<'main'> & PropsLocale<'bundsh
                 options={[{ value: 'requests', label: tr('tabRequests') }, { value: 'paused', label: state.waiting > 0 ? tr('tabPaused', { waiting: state.waiting }) : tr('tabPause') }, { value: 'setup', label: tr('tabSetup') }]}
               />
               <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
-                {view === 'requests' && <RequestsView state={state} busy={busy} send={send} tr={tr} />}
-                {view === 'paused' && <PausedView state={state} busy={busy} send={send} error={error} tr={tr} />}
-                {view === 'setup' && <SetupView state={state} busy={busy} send={send} tr={tr} />}
+                {view === 'requests' && <RequestsView state={state} busy={busy} send={send} shell={shell} setShell={setShell} showPaused={() => { setView('paused') }} tr={tr} />}
+                {view === 'paused' && <PausedView state={state} drafts={drafts.current} busy={busy} send={send} error={error} tr={tr} />}
+                {view === 'setup' && <SetupView state={state} busy={busy} send={send} shell={shell} setShell={setShell} tr={tr} />}
               </div>
             </>
           )}

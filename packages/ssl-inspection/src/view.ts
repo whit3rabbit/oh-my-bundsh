@@ -1,5 +1,5 @@
 /** Small things that the page and the engine both need. */
-import type { CaInfo, Edit, Exchange, Paused } from './shared.ts'
+import type { CaInfo, Edit, Exchange, Paused, Shell } from './shared.ts'
 
 const MAX_HOSTS = 200
 
@@ -18,18 +18,33 @@ export function matchesHost(host: string, patterns: readonly string[]): boolean 
   return patterns.some(pattern => pattern.startsWith('*.') ? name === pattern.slice(2) || name.endsWith(pattern.slice(1)) : name === pattern)
 }
 
-export type Shell = 'posix' | 'fish' | 'powershell'
+export type { Shell }
+
+export function shellOf(platform: string, path: string | undefined): Shell {
+  if (platform === 'win32') return 'powershell'
+  return path?.endsWith('/fish') ? 'fish' : 'posix'
+}
 
 const posix = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`
 const fish = (value: string): string => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
 const powershell = (value: string): string => `'${value.replaceAll("'", "''")}'`
 
-/** Commands that set the variables in one shell. */
+/**
+ * One line that sets the variables in a shell. fish leaves a line with a space in front out of its history, and bash and
+ * zsh can. The password would otherwise stay in a file.
+ */
 export function setVariables(env: Record<string, string>, shell: Shell): string {
-  return Object.entries(env).map(([name, value]) => {
-    if (shell === 'fish') return `set -gx ${name} ${fish(value)}`
-    return shell === 'powershell' ? `$env:${name} = ${powershell(value)}` : `export ${name}=${posix(value)}`
-  }).join('\n')
+  const rows = Object.entries(env)
+  if (shell === 'fish') return ` ${rows.map(([name, value]) => `set -gx ${name} ${fish(value)}`).join('; ')}`
+  if (shell === 'powershell') return rows.map(([name, value]) => `$env:${name} = ${powershell(value)}`).join('; ')
+  return ` export ${rows.map(([name, value]) => `${name}=${posix(value)}`).join(' ')}`
+}
+
+/** Starts Chrome with an empty profile. With the user's own, it would only open a window and ignore the flags. bundsh never runs it. */
+export function browserCommand(flags: string, platform: string, shell: Shell): string {
+  if (platform === 'win32') return `Start-Process chrome "--no-first-run --user-data-dir=\`"$env:TEMP\\bundsh-chrome-$(Get-Random)\`" ${flags}"`
+  const profile = shell === 'fish' ? '(mktemp -d)' : '"$(mktemp -d)"'
+  return `${platform === 'darwin' ? "open -na 'Google Chrome' --args" : 'google-chrome'} --no-first-run --user-data-dir=${profile} ${flags}`
 }
 
 /** For the login keychain of a Mac and for Debian or Ubuntu. bundsh never runs them. */

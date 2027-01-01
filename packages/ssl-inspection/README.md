@@ -8,13 +8,18 @@ bundsh itself does not use the proxy. What bundsh sends is on the page of the [n
 
 ## Use it
 
-1. The shield above **Settings**, at the foot of the sidebar on the left, opens **SSL inspection**. Turn on **Proxy**.
-2. Under **Setup**, copy the variables for your shell and run them in a terminal.
-3. Start the program in that terminal. Its requests appear under **Requests**.
+1. The shield above **Settings**, at the foot of the sidebar on the left, opens **SSL inspection**. Press **Turn on and copy**. It turns the proxy on and copies one line for your shell.
+2. Paste the line into a terminal and start the program there. Its requests appear under **Requests**.
+
+The line is also under **Setup**, with a command that starts Chrome. Turning the proxy off and on again keeps its port, so terminals that you set up go on working, unless another program took the port in the meantime.
 
 A dot on the shield means that the proxy is on, and a number how many requests wait for you. Screen readers announce the number when it changes.
 
-The variables set the proxy with its password, and tell the program to trust our certificate. That works for programs that follow `HTTPS_PROXY` together with `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` or `DENO_CERT`, such as curl, Git, Bun, Deno, Node and Python. **A program that ignores them goes online directly, and does not appear on the page.** Older versions of Node do that: `NODE_USE_ENV_PROXY`, which is among the variables, came with Node 24 and later versions of 22. Tried on a Mac with curl, Git, Python, Bun, Deno, Node 22 and Chrome, and not yet on Linux or Windows. For Chrome and Chromium, the page has flags that accept our certificate in that window only, and the name and password that the browser asks for.
+The variables set the proxy with its password, and tell the program to trust our certificate. That works for programs that follow `HTTPS_PROXY` together with `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` or `DENO_CERT`, such as curl, Git, Bun, Deno, Node and Python. **A program that ignores them goes online directly, and does not appear on the page.** Older versions of Node do that: `NODE_USE_ENV_PROXY`, which is among the variables, came with Node 24 and later versions of 22. Tried on a Mac with curl, Git, Python, Bun, Deno, Node 22 and Chrome, and not yet on Linux or Windows. The command for Chrome opens a window with an empty profile in a temporary folder, which accepts our certificate only there. The page also has the name and password that the browser then asks for.
+
+**Requests to this computer itself, such as `localhost`, go past the proxy** and do not appear, because the variables set `NO_PROXY` for it. Chrome does the same.
+
+A shell writes what you paste to its history file, here with the password. The line starts with a space, and fish leaves such lines out. So does bash with `HISTCONTROL=ignorespace` or `ignoreboth`, and zsh with `setopt HIST_IGNORE_SPACE`. PowerShell keeps it. Without a saved certificate, the password is worth nothing once bundsh stops.
 
 Git would save the password of the proxy where it saves yours, such as in the keychain of a Mac. The variables turn that off for this proxy only. They use `GIT_CONFIG_COUNT`, so settings that you pass to Git in that way do not apply in that terminal.
 
@@ -23,6 +28,7 @@ Git would save the password of the proxy where it saves yours, such as in the ke
 **Pause requests** holds each request, or only those to the hosts that you list, until you press **Forward** or **Drop**. A dropped one gets the answer 403.
 
 - While it is on, nothing to these hosts gets by, except to hosts that are not opened up. When 50 requests wait, the next one gets the answer 503.
+- A dropped request can still be opened under **Requests**.
 - Keys are shown as `[masked]`. A field that you leave as it is goes out exactly as the program sent it, keys included. To change a field that has a masked part, write the real value.
 - A change that cannot be sent is refused with the reason, and the request still waits.
 - A body that is longer than 512 KB, compressed, not text or with Windows line breaks cannot be changed. You can still change the rest.
@@ -42,7 +48,7 @@ To look inside HTTPS, the proxy answers in the place of the server, with certifi
 | | In memory (default) | Saved |
 | --- | --- | --- |
 | The key | Never in a file | `ssl-inspection/ca/ca-key.pem` in the [state directory](../../docs/architecture.md#state-directory), for your user only |
-| After a restart | A new certificate and password | The same ones, for a year |
+| After a restart | A new certificate, password and port | The same ones, for a year. Another port only if that one is taken |
 
 **Whoever has the key of a certificate that your system trusts can pretend to be any website to you.** A saved key is a file of yours, so every program that you start can read it. That includes an agent in bundsh, even one that may only read. Save it only if you need to, and delete it when you are done.
 
@@ -60,7 +66,7 @@ If you turn saving off, the saved key and password are deleted, and new ones are
 
 ## What it keeps
 
-The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin, also in lines such as `DB_PASSWORD=…` of a `.env` file. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password if you save the certificate.
+The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin, also in lines such as `DB_PASSWORD=…` of a `.env` file. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password and the port if you save the certificate.
 
 It contacts only the servers that programs ask it for.
 

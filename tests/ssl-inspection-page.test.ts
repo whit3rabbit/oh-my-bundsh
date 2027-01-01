@@ -20,7 +20,7 @@ const slots = new Map<string, { options: Registration; component: Component }>()
 const selected: string[] = []
 let window: Window & typeof globalThis
 
-const idle: State = { running: false, waiting: 0, revision: 1, wantedPort: 0, autoStart: false, mode: 'memory', passthrough: [], intercepting: false, interceptHosts: [], exchanges: [] }
+const idle: State = { running: false, waiting: 0, revision: 1, platform: 'darwin', shell: 'posix', wantedPort: 0, autoStart: false, mode: 'memory', passthrough: [], intercepting: false, interceptHosts: [], exchanges: [] }
 const running: State = {
   ...idle, running: true, port: 5_000, env: { HTTPS_PROXY: 'http://bundsh:word@127.0.0.1:5000' }, browserFlags: '--flags', login: { user: 'bundsh', password: 'word' },
   ca: { mode: 'memory', subject: 'CN=Test', fingerprint: 'AB:CD', notAfter: '2030-01-01T00:00:00.000Z', certificatePath: '/ca.pem', bundlePath: '/bundle.pem' },
@@ -28,6 +28,8 @@ const running: State = {
 let state = idle
 let sent: { route: string; body: Record<string, unknown> }[] = []
 let refuse: string | undefined
+/** What the page copied. Undefined when the browser refuses. */
+let clipboard: string[] | undefined = []
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
@@ -41,6 +43,10 @@ beforeAll(() => {
     if (query === 'brief=1') return Response.json({ running: state.running, waiting: state.waiting })
     return query === `since=${state.revision}` ? new Response(null, { status: 204 }) : Response.json(state)
   }
+  Object.defineProperty(globals.navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string): Promise<void> => {
+    if (!clipboard) throw new Error('NotAllowedError')
+    clipboard.push(text)
+  } } })
   const { createElement: h } = requireReact('react')
   const primitives = {
     Tooltip: ({ children }: Props) => children,
@@ -67,8 +73,10 @@ beforeEach(() => {
   state = idle
   sent = []
   refuse = undefined
+  clipboard = []
 })
 afterAll(() => {
+  delete (globals.navigator as { clipboard?: unknown }).clipboard
   for (const [name, old] of Object.entries(before)) {
     if (old === undefined) delete globals[name]
     else globals[name] = old
@@ -121,6 +129,46 @@ test('turns the proxy on only on a click, and shows why it did not work', async 
   })
 })
 
+test('turns the proxy on and copies the line for the shell with one click', async () => {
+  state = { ...idle, shell: 'fish' }
+  await page(async () => {
+    expect([sent, clipboard]).toEqual([[], []])
+    state = running
+    await click(button('Turn on and copy'))
+    expect([sent, clipboard]).toEqual([[{ route: 'settings', body: { running: true } }], [` set -gx HTTPS_PROXY 'http://bundsh:word@127.0.0.1:5000'`]])
+    expect(window.document.body.textContent).toContain('Copied. Paste it into a terminal')
+    // It runs now, so only copying is left.
+    await click(button('bash and zsh'))
+    await click(button('Copy the line'))
+    expect([sent.length, clipboard!.at(-1)]).toEqual([1, ` export HTTPS_PROXY='http://bundsh:word@127.0.0.1:5000'`])
+    clipboard = undefined
+    await click(button('Copy the line'))
+    expect(window.document.body.textContent).toContain('The browser did not allow copying.')
+    expect(all('pre').map(({ textContent }) => textContent)).toEqual([` export HTTPS_PROXY='http://bundsh:word@127.0.0.1:5000'`])
+  })
+})
+
+test('copies nothing when the proxy does not start', async () => {
+  await page(async () => {
+    refuse = 'Another program uses this port.'
+    await click(button('Turn on and copy'))
+    expect([clipboard, all('[role=alert]').map(({ textContent }) => textContent)]).toEqual([[], ['Another program uses this port.']])
+    expect(window.document.body.textContent).not.toContain('did not allow')
+  })
+})
+
+test('opens where a request waits, and keeps what was typed during a look at another tab', async () => {
+  const paused = { id: 7, protocol: 'https' as const, host: 'a.example', port: 443, method: 'POST', path: '/v1', headers: [['b', '2']] as [string, string][], body: { text: '{}', bytes: 2 }, editable: true }
+  state = { ...running, intercepting: true, waiting: 1, paused, exchanges: [{ id: 7, at: 1, protocol: 'https', method: 'POST', host: 'a.example', port: 443, sent: 0, received: 0, state: 'open', intercept: 'paused' }] }
+  await page(async () => {
+    await type(labelled<HTMLInputElement>('Value of b'), '3')
+    await click(button('Requests'))
+    expect(all('[aria-label="Value of b"]')).toHaveLength(0)
+    await click(labelled('Show it: a.example'))
+    expect(labelled<HTMLInputElement>('Value of b').value).toBe('3')
+  })
+})
+
 test('sends only what the user changed in a request that waits, and keeps it while the engine is asked again', async () => {
   const paused = { id: 7, protocol: 'https' as const, host: 'a.example', port: 443, method: 'POST', path: '/v1?key=[masked]', headers: [['x-token', '[masked]'], ['x-token', '[masked]'], ['b', '2']] as [string, string][], body: { text: '{}', bytes: 2 }, editable: true }
   state = { ...running, intercepting: true, waiting: 1, paused }
@@ -150,7 +198,7 @@ test('asks before it deletes a key, and tells how to stop trusting it', async ()
   state = { ...running, mode: 'saved', ca: { ...running.ca!, mode: 'saved' } }
   await page(async () => {
     await click(button('Setup'))
-    expect(window.document.body.textContent).toContain(`export HTTPS_PROXY='http://bundsh:word@127.0.0.1:5000'`)
+    expect(window.document.body.textContent).toContain(` export HTTPS_PROXY='http://bundsh:word@127.0.0.1:5000'`)
     expect(all('code').map(({ textContent }) => textContent)).toEqual(['bundsh', 'word'])
     for (const [open, yes, route, body] of [
       [labelled('Save the certificate'), 'Delete the saved key', 'settings', { mode: 'memory' }], [button('Replace'), 'Replace', 'ca', { action: 'replace' }], [button('Delete'), 'Delete', 'ca', { action: 'delete' }],

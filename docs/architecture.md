@@ -115,7 +115,7 @@ prices/             settings.json (the user's own prices, and whether to update 
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
 skills-manager/     state.json (disabled skills/sources, entry placement) and trash/, written by the skills-manager plugin
 speech/             the languages that the user downloaded, each named with its hash, written by the speech plugin
-ssl-inspection/     state.json (settings, and the password if the certificate is saved), run-<pid>-<random>/ (the public certificate, while bundsh runs) and ca/ (a saved certificate with its key), written by the ssl-inspection plugin once the user turns the proxy on
+ssl-inspection/     state.json (settings, and the password and port if the certificate is saved), run-<pid>-<random>/ (the public certificate, while bundsh runs) and ca/ (a saved certificate with its key), written by the ssl-inspection plugin once the user turns the proxy on
 pets/               pets from Petdex and from ZIP files, a folder for each, written by the pet plugin, which keeps its connection to Petdex in pet.json
 themes/             the user's themes, state.json (the chosen one), background.json (the chosen background) and backgrounds/ (its pictures), written by the themes plugin
 window/             launch.json, which tells the desktop window what to start, and the icon's picture
