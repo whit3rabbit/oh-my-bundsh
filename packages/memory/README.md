@@ -65,6 +65,16 @@ Because nobody is asked, text in a file or on a website could try to get itself 
 
 Notes go to the model provider of each session that gets the list. The second look sends one request to the auxiliary model that you chose under **Settings > Models**, or else to the model of the conversation: at most 24,000 characters, and an answer of at most 2,000 tokens. If you chose an auxiliary model of another provider, that provider gets what you typed and the answers. Nothing else goes online, and nothing runs at startup.
 
+## Why it works this way
+
+Studies give little hope that an agent solves more coding tasks with notes that it wrote itself: in [one](https://arxiv.org/abs/2609.23570), 11 of 12 combinations of a memory system and a model did no better than without, and in [another](https://arxiv.org/abs/2611.01718) three systems stayed within 0.4 points of no memory. So this one is small and easy to check, and keeps what the code cannot tell: what you want, and why something was decided.
+
+- **Short notes, not transcripts.** In the first study, most failures lay in the record that the memory supplied, and pieces of transcripts brought along old instructions and tool output.
+- **Files with a short list, and no search by meaning.** Claude Code, Codex and Hermes also build on Markdown files. Reading 400 notes, the most that a session can have, took 15 ms on a Mac, and the model sees the descriptions itself.
+- **Rules in code instead of questions.** In [tests of 24 setups](https://arxiv.org/abs/2607.27080), harmful content stayed in memory in 84% of cases. A question for each note would soon be answered without reading, so the plugin limits what a note can reach, and shows each one.
+
+Whether these notes help has not been measured, and one study found that memory made the strongest models worse. [Why memory works the way it does](../../docs/MEMORY.md) has the evidence, what speaks against each choice, and what would change our mind.
+
 ## For developers
 
 - The rules about who may write what are in [src/store.ts](src/store.ts), not in the tool, so that no way in can miss them.

@@ -19,6 +19,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `docs/THEMES.md`, `docs/PETS.md` | For users who make, share and import themes and pets. Tests compare them with the code |
 | `docs/ACCESSIBILITY.md` | For users: keys, screen readers, zoom, and what does not work yet. Update it with every change to one of these |
+| `docs/MEMORY.md` | Why the `memory` plugin is built as it is, with the studies. Check a figure against its source before you add or change one, and update the page when a choice in it changes |
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
