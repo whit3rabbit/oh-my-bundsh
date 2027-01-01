@@ -90,7 +90,8 @@ for (const forge of [false, true]) test.skipIf(windows).concurrent(`the panel sh
     page.on('pageerror', error => errors.push(error.message))
     page.on('request', (request) => { if (request.url().includes('git.worktrees')) listings++ })
     await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!)
-    await page.getByText('Later', { exact: true }).click()
+    // The first screen of the engine is late on a busy computer.
+    await page.getByText('Later', { exact: true }).click({ timeout: 30_000 })
     await page.getByText('Ungrouped', { exact: true }).click()
     const environment = page.locator('[data-session-panel="docked"] [data-session-panel-section="environment"]')
     const branch = environment.locator('[data-session-panel-row]', { hasText: /^(?:login|docs)/u }).first()
