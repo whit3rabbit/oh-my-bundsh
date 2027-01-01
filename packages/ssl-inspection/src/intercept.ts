@@ -7,10 +7,15 @@ import { Captures, MASK } from './capture.ts'
 import type { Edit, Exchange, Kind, Paused, Waiting as Listed } from './shared.ts'
 import { matchesHost } from './view.ts'
 
-/** What a program sent. `body` is only the start when `whole` is false; the rest follows by itself. */
-export interface Outgoing { method: string; path: string; headers: [string, string][]; body: Buffer; whole: boolean }
+type Rows = [string, string][]
+/**
+ * What a program sent. `body` is only the start when `whole` is false; the rest follows by itself. `hidden` is what it had
+ * before the user changed it. It never goes out, but a key that is not in its header any more can still be elsewhere, and
+ * only the name of that header told that it is one.
+ */
+export interface Outgoing { method: string; path: string; headers: Rows; body: Buffer; whole: boolean; hidden?: Rows }
 /** What a server sent. `body` is as in `Outgoing`, and still compressed. */
-export interface Answer { status: number; headers: [string, string][]; body: Buffer; whole: boolean }
+export interface Answer { status: number; headers: Rows; body: Buffer; whole: boolean; hidden?: Rows }
 export type Decision<T> = { action: 'forward'; value: T; changed: boolean } | { action: 'drop' | 'gone' | 'full' }
 
 interface Waiting {
@@ -35,17 +40,24 @@ const TOKEN = /^[!#$%&'*+.^_`|~\da-z-]+$/iu
 const PATH = /^\/[!-~]*$/u
 const VALUE = /^[\t -~\u0080-\u00ff]*$/u
 
+/** What `hidden` has to be after a change, each once. The fields of a path are masked by their names, like headers. */
+export function hide(before: Rows, headers: Rows, path = '/'): Rows {
+  const fields = [...new URL(path, 'http://host').searchParams].flatMap(([name, value]): Rows => [[name, value], [name, encodeURIComponent(value)]])
+  const rows = [...before, ...headers, ...fields].filter(([name]) => !/^content-(?:encoding|type)$/iu.test(name))
+  return [...new Map(rows.map(row => [JSON.stringify(row), row])).values()]
+}
+
 /** Masked, for the page. */
-export function show({ id, at, protocol, host, port }: Place, { method, path, headers, body, whole }: Outgoing): Paused {
+export function show({ id, at, protocol, host, port }: Place, { method, path, headers, body, whole, hidden = [] }: Outgoing): Paused {
   const captures = new Captures(MAX_BODY, MAX_BODY)
   // Only the path is of interest, and a host could look like a key.
-  captures.start(id, 0, method, `http://host${path}`, headers)
+  captures.start(id, 0, method, `http://host${path}`, [...headers, ...hidden])
   captures.add(id, 'sent', body)
   const { url, requestHeaders, sent } = captures.detail(id, 0)!
   // A text field turns every line break into the short one, which would break a body that needs the long one.
   const text = body.length === 0 || sent!.text !== undefined
   return {
-    kind: 'request', id, at, protocol, host, port, method, path: url.slice('http://host'.length), headers: requestHeaders, body: { ...sent!, ...!whole && { cut: true } },
+    kind: 'request', id, at, protocol, host, port, method, path: url.slice('http://host'.length), headers: requestHeaders.slice(0, headers.length), body: { ...sent!, ...!whole && { cut: true } },
     editable: whole && text && isPlain(sent!) && !headers.some(([name]) => name.toLowerCase() === 'content-encoding'),
   }
 }
@@ -55,9 +67,9 @@ const isPlain = ({ text = '', cut }: Paused['body']): boolean => !cut && !text.i
 const isEmpty = (method: string, status: number): boolean => method === 'HEAD' || status === 204 || status === 304
 
 /** The same for an answer. A key of the request is masked in it, too. */
-function showAnswer({ id, at, protocol, host, port }: Place, { method, path, headers }: Outgoing, { status, headers: answered, body, whole }: Answer): Paused {
+function showAnswer({ id, at, protocol, host, port }: Place, { method, path, headers, hidden = [] }: Outgoing, { status, headers: answered, body, whole }: Answer): Paused {
   const captures = new Captures(MAX_BODY, MAX_BODY)
-  captures.start(id, 0, method, `http://host${path}`, headers)
+  captures.start(id, 0, method, `http://host${path}`, [...headers, ...hidden])
   captures.respond(id, answered)
   captures.add(id, 'received', body)
   const { url, responseHeaders, received } = captures.detail(id, 0)!
@@ -94,9 +106,14 @@ export function apply(edit: Edit, request: Outgoing, shown: Paused): Outgoing {
   const path = edit.path === undefined ? request.path : restore('The path', edit.path, shown.path, request.path)
   if (path !== request.path && (path.length > MAX_LENGTH || !PATH.test(path))) throw new Error('The path must start with / and cannot have spaces or special letters. Write them as %20 and so on.')
   const headers = changeHeaders(edit, request.headers, shown)
-  if (edit.body === undefined || edit.body === (shown.body.text ?? '')) return { ...request, method, path, headers }
-  if (!shown.editable) throw new Error('This body cannot be changed.')
-  return { ...request, method, path, headers, body: Buffer.from(restore('The body', edit.body, shown.body.text ?? '', request.body.toString())) }
+  const text = shown.body.text ?? ''
+  let { body } = request
+  if (edit.body !== undefined && edit.body !== text) {
+    if (!shown.editable) throw new Error('This body cannot be changed.')
+    body = Buffer.from(restore('The body', edit.body, text, body.toString()))
+  }
+  const next = { ...request, method, path, headers, body }
+  return isSame(next, request) ? request : { ...next, hidden: hide(request.hidden ?? [], request.headers, request.path) }
 }
 
 /** The answer with the user's changes. It throws when they cannot be sent. */
@@ -116,7 +133,7 @@ function applyToAnswer(edit: Edit, answer: Answer, shown: Paused): Answer {
   // A wrong length would break the connection. Only a body that is all here has one that we know.
   const before = answer.headers.find(([name]) => name.toLowerCase() === 'content-length')
   const length: [string, string] | undefined = answer.whole && !isEmpty(shown.method, status) ? ['content-length', String(body.length)] : status === 204 ? undefined : before
-  return { ...answer, status, headers: [...headers.filter(([name]) => name.toLowerCase() !== 'content-length'), ...length ? [length] : []], body }
+  return { ...answer, status, headers: [...headers.filter(([name]) => name.toLowerCase() !== 'content-length'), ...length ? [length] : []], body, hidden: hide([], answer.headers) }
 }
 
 /** Whether nothing was changed. A body that was not is the same object. */

@@ -2,7 +2,7 @@
  * Requests as programs sent them, keys included, so that the user can send one again. They are only in memory, and never
  * go to the page: it gets the masked form, and names what to change in it.
  */
-import { MAX_BODY, type Outgoing } from './intercept.ts'
+import { hide, MAX_BODY, type Outgoing } from './intercept.ts'
 
 export interface Target { secure: boolean; host: string; port: number; sni?: string }
 export interface Original { target: Target; request: Outgoing }
@@ -18,7 +18,7 @@ export class Originals {
   start(id: number, at: number, target: Target, request: Outgoing): void {
     this.delete(id)
     this.entries.set(id, { at, target, request: { ...request, body: Buffer.alloc(0) }, chunks: [], length: 0, size: 0 })
-    this.grow(id, request.path.length + request.headers.reduce((sum, [name, value]) => sum + name.length + value.length, 0))
+    this.grow(id, request.path.length + [...request.headers, ...request.hidden ?? []].reduce((sum, [name, value]) => sum + name.length + value.length, 0))
     this.add(id, request.body)
   }
 
@@ -30,6 +30,14 @@ export class Originals {
     entry.length += chunk.length
     if (entry.length > MAX_BODY) this.delete(id)
     else this.grow(id, chunk.length)
+  }
+
+  /** The answer came. What is a key in its headers must not be seen in the form for the request either. */
+  answered(id: number, headers: [string, string][]): void {
+    const entry = this.entries.get(id)
+    if (!entry) return
+    entry.request.hidden = hide(entry.request.hidden ?? [], headers)
+    this.grow(id, headers.reduce((sum, [name, value]) => sum + name.length + value.length, 0))
   }
 
   /** The program sent all of it. */

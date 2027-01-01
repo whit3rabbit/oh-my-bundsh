@@ -1,10 +1,10 @@
 /** The latest requests of programs that use the proxy, in memory only. */
 import { Captures } from './capture.ts'
 import { Originals } from './originals.ts'
-import type { Exchange } from './shared.ts'
+import type { Answer, Outgoing } from './intercept.ts'
+import type { Detail, Exchange } from './shared.ts'
 
 type Draft = Pick<Exchange, 'protocol' | 'host' | 'port'> & Partial<Exchange>
-type Headers = [string, string][]
 
 /** As much of a path as the list has. The details have all of it. */
 const MAX_PATH = 2_000
@@ -17,12 +17,12 @@ export class Log {
    */
   revision = Date.now() * 1_000
   /** What is inside them. Nothing leaves it unmasked. */
-  captures = new Captures()
+  private captures = new Captures()
   /** The same with their keys, to send one again. */
   readonly originals = new Originals()
   /** A page that saw less has rows that are gone now. */
   private begun = this.revision
-  private readonly exchanges = new Map<number, { exchange: Exchange; changed: number }>()
+  private readonly exchanges = new Map<number, { exchange: Exchange; changed: number; sent?: number; received?: number }>()
   private last = 0
 
   constructor(private readonly limit = 1_000) {}
@@ -49,6 +49,35 @@ export class Log {
     this.mark(exchange)
   }
 
+  /** What goes to the server. Its body follows with `add()`. */
+  ask(exchange: Exchange, url: string, { method, headers, hidden = [] }: Outgoing): void {
+    const entry = this.exchanges.get(exchange.id)
+    if (entry) entry.sent = headers.length
+    this.captures.start(exchange.id, exchange.at, method, url, [...headers, ...hidden])
+  }
+
+  /** What the program gets. Again when the user changed it. */
+  respond(exchange: Exchange, { headers, hidden = [] }: Pick<Answer, 'headers' | 'hidden'>): void {
+    const entry = this.exchanges.get(exchange.id)
+    if (entry) entry.received = headers.length
+    this.captures.respond(exchange.id, [...headers, ...hidden])
+    this.originals.answered(exchange.id, headers)
+  }
+
+  /** A body that went to nobody, so that it does not count. */
+  keep(exchange: Exchange, side: 'sent' | 'received', body: Uint8Array): void {
+    this.captures.add(exchange.id, side, body)
+  }
+
+  /** What is inside, without the headers that are only there to mask them elsewhere. */
+  detail(id: number, at: number): Detail | undefined {
+    const { sent, received } = this.exchanges.get(id) ?? {}
+    const detail = this.captures.detail(id, at)
+    if (!detail || sent === undefined) return undefined
+    const { responseHeaders } = detail
+    return { ...detail, requestHeaders: detail.requestHeaders.slice(0, sent), ...responseHeaders && { responseHeaders: responseHeaders.slice(0, received) } }
+  }
+
   add(exchange: Exchange, side: 'sent' | 'received', chunk: Uint8Array): void {
     exchange[side] += chunk.length
     this.captures.add(exchange.id, side, chunk)
@@ -56,10 +85,11 @@ export class Log {
   }
 
   /** The path for the list, masked as in the details. Again with the answer, whose headers can hold a key that is in the path. */
-  describe(exchange: Exchange, path: string, headers: Headers, answer?: Headers): void {
+  describe(exchange: Exchange, { path, headers, hidden = [] }: Outgoing, given?: Pick<Answer, 'headers' | 'hidden'>): void {
+    const answer = given && [...given.headers, ...given.hidden ?? []]
     const host = 'http://host'
     const captures = new Captures(0, 0)
-    captures.start(0, 0, '', `${host}${path}`, headers)
+    captures.start(0, 0, '', `${host}${path}`, [...headers, ...hidden])
     if (answer) captures.respond(0, answer)
     const type = /^[\w.+-]{1,60}\/[\w.+-]{1,60}/u.exec(answer?.find(([name]) => name.toLowerCase() === 'content-type')?.[1].trim() ?? '')?.[0]
     // Masked first, so that a cut cannot leave the start of a key.

@@ -183,7 +183,7 @@ export function apply(ctx: Context): void {
     })
     route('GET', DETAIL_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)
-      const detail = log.captures.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
+      const detail = log.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
       return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
     })
     route('GET', REPEAT_ROUTE, (request) => {

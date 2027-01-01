@@ -332,7 +332,7 @@ describe('the proxy', () => {
         protocol: 'https', method: 'POST', host: '127.0.0.1', port: securePort, address: '127.0.0.1', state: 'done', status: 200, sent: 26, received: 41, ms: expect.any(Number),
         tls: { version: expect.stringMatching(/^TLSv1\.[23]$/u), cipher: expect.any(String), issuer: expect.any(String), validTo: expect.any(String) },
       })
-      const detail = log.captures.detail(exchange!.id, exchange!.at)!
+      const detail = log.detail(exchange!.id, exchange!.at)!
       expect(detail).toMatchObject({ url: `https://127.0.0.1:${securePort}/login?api_key=${MASK}&a=1`, sent: { text: `{"password":"${MASK}"}` }, received: { text: `{"access_token":"${MASK}","got":26}` } })
       expect(JSON.stringify([detail, exchange])).not.toContain('SECRET')
     })
@@ -433,7 +433,7 @@ describe('the proxy', () => {
       expect(exchange).toMatchObject({ passthrough: true, host: '127.0.0.1', address: '127.0.0.1' })
       expect(exchange.method).toBeUndefined()
       expect(exchange.sent).toBeGreaterThan(100)
-      expect(log.captures.detail(exchange.id, exchange.at)).toBeUndefined()
+      expect(log.detail(exchange.id, exchange.at)).toBeUndefined()
       await expect(ask(port, '/', { trust: '' }, '127.0.0.1:1')).rejects.toThrow('502')
     })
   })
@@ -562,7 +562,7 @@ describe('the proxy', () => {
         expect((await answered).status).toBe(200)
         expect(headerOf(last(), 'proxy-authorization')).toEqual([])
         const [exchange] = log.latest(1)
-        expect(headerOf({ headers: log.captures.detail(exchange!.id, exchange!.at)!.requestHeaders }, 'proxy-authorization')).toEqual([])
+        expect(headerOf({ headers: log.detail(exchange!.id, exchange!.at)!.requestHeaders }, 'proxy-authorization')).toEqual([])
       }
     })
   })
@@ -714,6 +714,63 @@ describe('the proxy', () => {
   }, 20_000)
 })
 
+describe('a key that the user takes out', () => {
+  // Nothing but its header or field tells that these are keys.
+  const [header, field, answered] = ['plain-words-of-a-header', 'plain-words-of-a-field', 'plain-words-of-an-answer']
+  const all = (proxy: InspectionProxy, log: Log): string => JSON.stringify(log.latest(99).map(row => [row, log.detail(row.id, row.at), proxy.form(row.id, row.at)]))
+
+  test('stays masked in the rest of the request, in the list, the details and the form', async () => {
+    await running(async ({ port, proxy, log, intercept }) => {
+      intercept.on = intercept.answers = true
+      const response = ask(port, `/${header}/${field}?api_key=${field}`, { method: 'POST', body: `${header} ${field}`, headers: { 'x-api-key': header } })
+      const shown = await until(() => intercept.shown())
+      const kept = shown.headers.flatMap(([name, value], from) => name === 'x-api-key' ? [] : [{ name, value, from }])
+      // The user writes the rest of the path as it is.
+      intercept.forward(shown.id, { path: `/${header}/${field}`, headers: kept })
+      const waits = await until(() => intercept.shown(shown.id, 'answer'))
+      expect(JSON.stringify([waits, intercept.list(), all(proxy, log)])).not.toContain('plain-words')
+      intercept.forward(shown.id, {}, 'answer')
+      await response
+      expect([last().url, last().body, headerOf(last(), 'x-api-key')]).toEqual([`/${header}/${field}`, `${header} ${field}`, []])
+      expect(all(proxy, log)).not.toContain('plain-words')
+      // Also in the one after the next.
+      for (const path of [undefined, '/other']) {
+        const { id, at } = log.latest(1)[0]!
+        proxy.repeat(id, at, { ...path !== undefined && { path } })
+        await until(() => log.latest(1)[0]!.id !== id && log.latest(1)[0]!.state === 'done')
+      }
+      expect([last().url, last().body]).toEqual(['/other', `${header} ${field}`])
+      expect(all(proxy, log)).not.toContain('plain-words')
+    })
+  })
+
+  test('stays masked in the rest of the answer, which is still shown unpacked', async () => {
+    const server = http.createServer((_, response) => { response.writeHead(200, { 'content-type': 'text/plain', 'content-encoding': 'gzip', 'x-token': answered }).end(gzipSync(`it is ${answered}`)) })
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+    try {
+      await running(async ({ port, proxy, log, intercept }) => {
+        intercept.answers = true
+        const target = `127.0.0.1:${(server.address() as AddressInfo).port}`
+        for (const body of [undefined, `mine with ${answered}`]) {
+          const response = ask(port, `/${answered}`, {}, target)
+          const shown = await until(() => intercept.shown())
+          const kept = shown.headers.flatMap(([name, value], from) => name === 'x-token' ? [] : [{ name, value, from }])
+          intercept.forward(shown.id, { headers: kept, ...body !== undefined && { body } }, 'answer')
+          const got = await response
+          if (body !== undefined) expect(got.body).toBe(body)
+          const { id, at } = log.latest(1)[0]!
+          expect(log.detail(id, at)!.received!.text).toBe(body === undefined ? `it is ${MASK}` : `mine with ${MASK}`)
+          expect(log.detail(id, at)!.responseHeaders!.map(([name]) => name.toLowerCase())).not.toContain('x-token')
+          expect(all(proxy, log)).not.toContain('plain-words')
+        }
+      })
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+})
+
 describe('a request that the user sends again', () => {
   test('has its real keys, goes once and not through the queue, and can be sent again itself', async () => {
     await running(async ({ port, ca, proxy, log, intercept }) => {
@@ -729,7 +786,7 @@ describe('a request that the user sends again', () => {
       expect(last()).toMatchObject({ method: 'POST', url: '/v1?api_key=SECRET-QUERY', body: '{"token":"SECRET-BODY"}' })
       expect(headerOf(last(), 'authorization')).toEqual(['Bearer SECRET-HEADER'])
       const row = log.latest(1)[0]!
-      expect([row.id, row.repeated, row.status, row.sent, row.path, JSON.stringify([row, log.captures.detail(row.id, row.at)]).includes('SECRET')]).toEqual([again, true, 200, 23, `/v1?api_key=${MASK}`, false])
+      expect([row.id, row.repeated, row.status, row.sent, row.path, JSON.stringify([row, log.detail(row.id, row.at)]).includes('SECRET')]).toEqual([again, true, 200, 23, `/v1?api_key=${MASK}`, false])
       // The changed one starts from what was sent last.
       proxy.repeat(row.id, row.at, { method: 'PUT', path: '/v2', body: 'longer than that before' })
       await until(() => log.latest(1)[0]!.id !== row.id && log.latest(1)[0]!.state === 'done')
@@ -883,7 +940,7 @@ describe('a paused answer', () => {
         expect([bodyOf(all).toString(), headOf(all).includes('content-encoding'), headOf(all).includes('content-length: 13'), headOf(all).includes('x-token: secret-header'), headOf(all).includes('x-mine: 1'), headOf(all).split(' ')[1]]).toEqual(['{"text":"ü"}', false, true, true, true, '418'])
         const row = log.latest(1)[0]!
         expect(row).toMatchObject({ status: 418, answer: 'changed', received: 13, state: 'done' })
-        expect(log.captures.detail(row.id, row.at)).toMatchObject({ received: { text: '{"text":"ü"}' } })
+        expect(log.detail(row.id, row.at)).toMatchObject({ received: { text: '{"text":"ü"}' } })
         const emptied = raw(port, target, '/')
         intercept.forward((await shownAnswer(intercept)).id, { status: 204, body: '' }, 'answer')
         expect([headOf(await emptied).split(' ')[1], headOf(await emptied).includes('content-length'), bodyOf(await emptied).length]).toEqual(['204', false, 0])
@@ -914,7 +971,7 @@ describe('a paused answer', () => {
           const { body, status } = await answered
           expect([path, body === expected, status]).toEqual([path, true, path === '/304' ? 304 : 200])
           await until(() => log.latest(1)[0]!.state === 'done')
-          expect([path, log.latest(1)[0]!.received, log.captures.detail(shown.id, shown.at)!.responseHeaders!.some(([name]) => name === 'x-mine')]).toEqual([path, expected.length, true])
+          expect([path, log.latest(1)[0]!.received, log.detail(shown.id, shown.at)!.responseHeaders!.some(([name]) => name === 'x-mine')]).toEqual([path, expected.length, true])
         }
       }, { answerMs: 200 })
     })
@@ -938,7 +995,7 @@ describe('a paused answer', () => {
         expect(intercept.drop(shown.id, 'answer')).toBe(true)
         expect(await dropped).toMatchObject({ status: 403, body: 'Dropped in SSL inspection of bundsh.\n' })
         expect(log.latest(1)).toMatchObject([{ state: 'failed', error: 'DROPPED', answer: 'dropped', received: 0 }])
-        expect(log.captures.detail(shown.id, shown.at)!.received!.text).toBe('whole')
+        expect(log.detail(shown.id, shown.at)!.received!.text).toBe('whole')
         const socket = net.connect(port, '127.0.0.1', () => { socket.write(`GET http://${target}/ HTTP/1.1\r\nHost: a\r\nProxy-Authorization: ${credential()}\r\n\r\n`) })
         await shownAnswer(intercept)
         socket.destroy()
@@ -1099,7 +1156,7 @@ describe('a paused request', () => {
       intercept.drop((await paused(intercept)).id)
       expect((await answered).status).toBe(403)
       const [{ id, at, sent }] = log.latest(1) as [Exchange]
-      const detail = log.captures.detail(id, at)!
+      const detail = log.detail(id, at)!
       expect([sent, detail]).toMatchObject([0, { method: 'POST', url: `http://127.0.0.1:${plainPort}/drop?api_key=${MASK}`, sent: { text: `{"password":"${MASK}"}`, bytes: 26 } }])
       expect(JSON.stringify(detail)).not.toContain('SECRET')
     })

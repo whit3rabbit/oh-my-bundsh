@@ -387,9 +387,9 @@ export class InspectionProxy {
 
   /** What was inside a request that no server gets, so that the user can still look. It does not count as sent. */
   private keep(exchange: Exchange, target: Target, request: Outgoing): void {
-    const { captures } = this.options.log
-    captures.start(exchange.id, exchange.at, request.method, this.urlOf(target, exchange, request.path), request.headers)
-    captures.add(exchange.id, 'sent', request.body)
+    const { log } = this.options
+    log.ask(exchange, this.urlOf(target, exchange, request.path), request)
+    log.keep(exchange, 'sent', request.body)
     this.remember(exchange, target, request)
   }
 
@@ -417,7 +417,7 @@ export class InspectionProxy {
     const { host, port, protocol } = shown
     const exchange = log.open({ protocol, method: request.method, host, port, repeated: true, ...target.sni && { tls: { sni: target.sni } } })
     try {
-      log.describe(exchange, request.path, request.headers)
+      log.describe(exchange, request)
       this.send(target, exchange, request)
     } catch (error) { this.fail(exchange, undefined, codeOf(error)) }
     return exchange.id
@@ -425,7 +425,7 @@ export class InspectionProxy {
 
   private async exchange(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, sent: Outgoing): Promise<void> {
     const { intercept, log } = this.options
-    log.describe(exchange, sent.path, sent.headers)
+    log.describe(exchange, sent)
     const gone = new AbortController()
     response.once('close', () => { if (!response.writableFinished) gone.abort() })
     let request = sent
@@ -447,7 +447,7 @@ export class InspectionProxy {
       if (decision.action !== 'forward') return
       request = decision.value
       log.update(exchange, { method: request.method, intercept: decision.changed ? 'changed' : 'forwarded' })
-      log.describe(exchange, request.path, request.headers)
+      log.describe(exchange, request)
     }
     this.send(target, exchange, request, { source, response, gone: gone.signal })
   }
@@ -457,8 +457,8 @@ export class InspectionProxy {
     const { method, path, headers: rows, body, whole } = request
     const { source, response } = program ?? {}
     const { secure, host, port, sni } = target
-    const { id, at } = exchange
-    log.captures.start(id, at, method, this.urlOf(target, exchange, path), rows)
+    const { id } = exchange
+    log.ask(exchange, this.urlOf(target, exchange, path), request)
     this.remember(exchange, target, request)
     const headers = outgoing(rows)
     const names = new Map(Object.keys(headers).map(name => [name.toLowerCase(), name]))
@@ -513,8 +513,8 @@ export class InspectionProxy {
       answer.on('error', failed)
       answer.once('close', () => { if (!answer.complete) failed({ code: 'ECONNRESET' }) })
       const answered = pairs(answer.rawHeaders)
-      log.captures.respond(id, answered)
-      log.describe(exchange, path, rows, answered)
+      log.respond(exchange, { headers: answered })
+      log.describe(exchange, request, { headers: answered })
       log.update(exchange, { status: answer.statusCode ?? 502 })
       if (program && this.options.intercept.wants(host, 'answer')) {
         this.pauseAnswer(answer, answered, program, exchange, request, lost.signal).catch(failed)
@@ -560,7 +560,7 @@ export class InspectionProxy {
     if (decision.action === 'gone') return
     if (decision.action !== 'forward') {
       // The program does not get it, but the user can still look.
-      log.captures.add(exchange.id, 'received', start.body)
+      log.keep(exchange, 'received', start.body)
       if (decision.action === 'drop') log.update(exchange, { answer: 'dropped' })
       if (decision.action === 'drop') this.fail(exchange, response, 'DROPPED', 403, 'Dropped in SSL inspection of bundsh.')
       else this.fail(exchange, response, 'TOO_MANY_PAUSED', 503, 'Too many answers are paused in SSL inspection of bundsh.')
@@ -571,8 +571,8 @@ export class InspectionProxy {
     log.update(exchange, { status: value.status, answer: changed ? 'changed' : 'forwarded' })
     if (changed) {
       // The details show what the program gets.
-      log.captures.respond(exchange.id, value.headers)
-      log.describe(exchange, request.path, request.headers, value.headers)
+      log.respond(exchange, value)
+      log.describe(exchange, request, value)
     }
     response.writeHead(value.status, value.status === answer.statusCode ? answer.statusMessage : http.STATUS_CODES[value.status] ?? '', outgoing(value.headers))
     response.flushHeaders()
