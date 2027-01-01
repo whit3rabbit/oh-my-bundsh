@@ -17,9 +17,10 @@ import { Intercept, MAX_BODY } from '../packages/ssl-inspection/src/intercept.ts
 import { Log } from '../packages/ssl-inspection/src/log.ts'
 import { InspectionProxy, USER, type ProxyOptions } from '../packages/ssl-inspection/src/proxy.ts'
 import { apply as plugin } from '../packages/ssl-inspection/src/index.ts'
+import { Originals } from '../packages/ssl-inspection/src/originals.ts'
 import { isPort, Settings } from '../packages/ssl-inspection/src/settings.ts'
 import {
-  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, REPEAT_ROUTE, SEND_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Detail, type Exchange, type Paused, type State,
 } from '../packages/ssl-inspection/src/shared.ts'
 import { browserCommand, draftOf, editOf, matchesHost, outcomeOf, parseHosts, setVariables, shellOf, targetOf, trustCommands, type Shell } from '../packages/ssl-inspection/src/view.ts'
@@ -331,7 +332,7 @@ describe('the proxy', () => {
         protocol: 'https', method: 'POST', host: '127.0.0.1', port: securePort, address: '127.0.0.1', state: 'done', status: 200, sent: 26, received: 41, ms: expect.any(Number),
         tls: { version: expect.stringMatching(/^TLSv1\.[23]$/u), cipher: expect.any(String), issuer: expect.any(String), validTo: expect.any(String) },
       })
-      const detail = log.captures.detail(exchange!.id, exchange!.at)!
+      const detail = log.detail(exchange!.id, exchange!.at)!
       expect(detail).toMatchObject({ url: `https://127.0.0.1:${securePort}/login?api_key=${MASK}&a=1`, sent: { text: `{"password":"${MASK}"}` }, received: { text: `{"access_token":"${MASK}","got":26}` } })
       expect(JSON.stringify([detail, exchange])).not.toContain('SECRET')
     })
@@ -403,7 +404,7 @@ describe('the proxy', () => {
       // Pausing holds these, too.
       intercept.on = true
       tunnel.write(`GET /three HTTP/1.1\r\nHost: 127.0.0.1:${plainPort}\r\n\r\n`)
-      expect((await until(() => intercept.next())).path).toBe('/three')
+      expect((await until(() => intercept.shown())).path).toBe('/three')
       tunnel.destroy()
       await until(() => intercept.count === 0)
     })
@@ -432,7 +433,7 @@ describe('the proxy', () => {
       expect(exchange).toMatchObject({ passthrough: true, host: '127.0.0.1', address: '127.0.0.1' })
       expect(exchange.method).toBeUndefined()
       expect(exchange.sent).toBeGreaterThan(100)
-      expect(log.captures.detail(exchange.id, exchange.at)).toBeUndefined()
+      expect(log.detail(exchange.id, exchange.at)).toBeUndefined()
       await expect(ask(port, '/', { trust: '' }, '127.0.0.1:1')).rejects.toThrow('502')
     })
   })
@@ -555,13 +556,13 @@ describe('the proxy', () => {
       intercept.on = true
       for (const trust of [undefined, ca.certificate()!]) {
         const answered = ask(port, '/allowed', { trust })
-        const shown = await until(() => intercept.next())
+        const shown = await until(() => intercept.shown())
         expect(headerOf(shown, 'proxy-authorization')).toEqual([])
         intercept.forward(shown.id, {})
         expect((await answered).status).toBe(200)
         expect(headerOf(last(), 'proxy-authorization')).toEqual([])
         const [exchange] = log.latest(1)
-        expect(headerOf({ headers: log.captures.detail(exchange!.id, exchange!.at)!.requestHeaders }, 'proxy-authorization')).toEqual([])
+        expect(headerOf({ headers: log.detail(exchange!.id, exchange!.at)!.requestHeaders }, 'proxy-authorization')).toEqual([])
       }
     })
   })
@@ -643,6 +644,41 @@ describe('the proxy', () => {
     })
   })
 
+  test('lists the path and the kind of answer, without keys', async () => {
+    await running(async ({ port, ca, log }) => {
+      await ask(port, '/v1/list?api_key=SECRET-QUERY&page=2', { trust: ca.certificate()! })
+      // Only the answer shows that this is a key.
+      await ask(port, '/of/SECRET-COOKIE-1')
+      await ask(port, `/long?token=${'S'.repeat(3_000)}&a=${'b'.repeat(3_000)}`)
+      const [long, cookie, first] = log.latest(3)
+      expect([first, cookie]).toMatchObject([{ path: `/v1/list?api_key=${MASK}&page=2`, type: 'application/json' }, { path: `/of/${MASK}` }])
+      expect([long!.path!.startsWith(`/long?token=${MASK}&a=bbb`), long!.path!.length]).toEqual([true, 2_000])
+      expect(JSON.stringify(log.latest(3))).not.toMatch(/SECRET|SSS/u)
+    })
+  })
+
+  test('tells a page only what changed, and all of it after a clear or a restart', () => {
+    const log = new Log(3)
+    const open = (host: string): Exchange => log.open({ protocol: 'https', host, port: 443 })
+    const hosts = (since?: number): unknown[] => { const { whole, oldest, exchanges } = log.since(since); return [whole, oldest, ...exchanges.map(({ host }) => host)] }
+    const [a] = [open('a'), open('b')]
+    expect([hosts(), hosts(0), hosts(Number.NaN), hosts(log.revision + 1)]).toEqual(Array.from({ length: 4 }, () => [true, 1, 'b', 'a']))
+    let seen = log.revision
+    expect(hosts(seen)).toEqual([false, 1])
+    log.add(a, 'sent', Buffer.from('x'))
+    expect(hosts(seen)).toEqual([false, 1, 'a'])
+    // `a` and `b` make room.
+    for (const host of ['c', 'd', 'e']) open(host)
+    expect(hosts(seen)).toEqual([false, 3, 'e', 'd', 'c'])
+    seen = log.revision
+    log.clear()
+    expect([hosts(seen), hosts(log.revision)]).toEqual([[true, 6], [false, 6]])
+    // One that is not in the list any more brings nothing back.
+    log.update(a, { state: 'done' })
+    expect(hosts()).toEqual([true, 6])
+    expect(new Log().since(seen).whole).toBe(true)
+  })
+
   test('takes the same port again, and keeps running when it cannot move', async () => {
     await running(async ({ proxy, port }) => {
       await proxy.stop()
@@ -678,8 +714,334 @@ describe('the proxy', () => {
   }, 20_000)
 })
 
+describe('a key that the user takes out', () => {
+  // Nothing but its header or field tells that these are keys.
+  const [header, field, answered] = ['plain-words-of-a-header', 'plain-words-of-a-field', 'plain-words-of-an-answer']
+  const all = (proxy: InspectionProxy, log: Log): string => JSON.stringify(log.latest(99).map(row => [row, log.detail(row.id, row.at), proxy.form(row.id, row.at)]))
+
+  test('stays masked in the rest of the request, in the list, the details and the form', async () => {
+    await running(async ({ port, proxy, log, intercept }) => {
+      intercept.on = intercept.answers = true
+      const response = ask(port, `/${header}/${field}?api_key=${field}`, { method: 'POST', body: `${header} ${field}`, headers: { 'x-api-key': header } })
+      const shown = await until(() => intercept.shown())
+      const kept = shown.headers.flatMap(([name, value], from) => name === 'x-api-key' ? [] : [{ name, value, from }])
+      // The user writes the rest of the path as it is.
+      intercept.forward(shown.id, { path: `/${header}/${field}`, headers: kept })
+      const waits = await until(() => intercept.shown(shown.id, 'answer'))
+      expect(JSON.stringify([waits, intercept.list(), all(proxy, log)])).not.toContain('plain-words')
+      intercept.forward(shown.id, {}, 'answer')
+      await response
+      expect([last().url, last().body, headerOf(last(), 'x-api-key')]).toEqual([`/${header}/${field}`, `${header} ${field}`, []])
+      expect(all(proxy, log)).not.toContain('plain-words')
+      // Also in the one after the next.
+      for (const path of [undefined, '/other']) {
+        const { id, at } = log.latest(1)[0]!
+        proxy.repeat(id, at, { ...path !== undefined && { path } })
+        await until(() => log.latest(1)[0]!.id !== id && log.latest(1)[0]!.state === 'done')
+      }
+      expect([last().url, last().body]).toEqual(['/other', `${header} ${field}`])
+      expect(all(proxy, log)).not.toContain('plain-words')
+    })
+  })
+
+  test('stays masked in the rest of the answer, which is still shown unpacked', async () => {
+    const server = http.createServer((_, response) => { response.writeHead(200, { 'content-type': 'text/plain', 'content-encoding': 'gzip', 'x-token': answered }).end(gzipSync(`it is ${answered}`)) })
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+    try {
+      await running(async ({ port, proxy, log, intercept }) => {
+        intercept.answers = true
+        const target = `127.0.0.1:${(server.address() as AddressInfo).port}`
+        for (const body of [undefined, `mine with ${answered}`]) {
+          const response = ask(port, `/${answered}`, {}, target)
+          const shown = await until(() => intercept.shown())
+          const kept = shown.headers.flatMap(([name, value], from) => name === 'x-token' ? [] : [{ name, value, from }])
+          intercept.forward(shown.id, { headers: kept, ...body !== undefined && { body } }, 'answer')
+          const got = await response
+          if (body !== undefined) expect(got.body).toBe(body)
+          const { id, at } = log.latest(1)[0]!
+          expect(log.detail(id, at)!.received!.text).toBe(body === undefined ? `it is ${MASK}` : `mine with ${MASK}`)
+          expect(log.detail(id, at)!.responseHeaders!.map(([name]) => name.toLowerCase())).not.toContain('x-token')
+          expect(all(proxy, log)).not.toContain('plain-words')
+        }
+      })
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+})
+
+describe('a request that the user sends again', () => {
+  test('has its real keys, goes once and not through the queue, and can be sent again itself', async () => {
+    await running(async ({ port, ca, proxy, log, intercept }) => {
+      await ask(port, '/v1?api_key=SECRET-QUERY', { trust: ca.certificate()!, method: 'POST', body: '{"token":"SECRET-BODY"}', headers: { authorization: 'Bearer SECRET-HEADER' } })
+      const { id, at } = log.latest(1)[0]!
+      const form = proxy.form(id, at)!
+      expect([JSON.stringify(form).includes('SECRET'), form.path, form.body.text, form.editable]).toEqual([false, `/v1?api_key=${MASK}`, `{"token":"${MASK}"}`, true])
+      intercept.on = true
+      const before = heard.length
+      const again = proxy.repeat(id, at, {})!
+      await until(() => log.latest(1)[0]!.state === 'done')
+      expect([heard.length, intercept.count]).toEqual([before + 1, 0])
+      expect(last()).toMatchObject({ method: 'POST', url: '/v1?api_key=SECRET-QUERY', body: '{"token":"SECRET-BODY"}' })
+      expect(headerOf(last(), 'authorization')).toEqual(['Bearer SECRET-HEADER'])
+      const row = log.latest(1)[0]!
+      expect([row.id, row.repeated, row.status, row.sent, row.path, JSON.stringify([row, log.detail(row.id, row.at)]).includes('SECRET')]).toEqual([again, true, 200, 23, `/v1?api_key=${MASK}`, false])
+      // The changed one starts from what was sent last.
+      proxy.repeat(row.id, row.at, { method: 'PUT', path: '/v2', body: 'longer than that before' })
+      await until(() => log.latest(1)[0]!.id !== row.id && log.latest(1)[0]!.state === 'done')
+      expect(last()).toMatchObject({ method: 'PUT', url: '/v2', body: 'longer than that before' })
+      expect(['authorization', 'content-length'].map(name => headerOf(last(), name))).toEqual([['Bearer SECRET-HEADER'], ['23']])
+      expect(() => proxy.repeat(id, at, { path: `/other?api_key=${MASK}` })).toThrow('still has')
+      expect([proxy.repeat(id, at + 1, {}), proxy.repeat(999, at, {})]).toEqual([undefined, undefined])
+      expect(heard).toHaveLength(before + 2)
+    })
+  })
+
+  test('still has the certificate of its server checked', async () => {
+    const other = new CertificateAuthority(temp())
+    other.open('memory')
+    await running(async ({ port, proxy, log, ca }) => {
+      await ask(port, '/', { trust: ca.certificate()! })
+      const { id, at } = log.latest(1)[0]!
+      const before = heard.length
+      proxy.repeat(id, at, {})
+      await until(() => log.latest(1)[0]!.id !== id && log.latest(1)[0]!.state === 'failed')
+      expect([log.latest(1)[0]!.status, heard.length]).toEqual([undefined, before])
+    }, { serverCa: other.certificate()! })
+    other.close()
+  })
+
+  test('also after it was dropped, and is gone after a clear, a stop and when it was too long', async () => {
+    await running(async ({ port, proxy, log, intercept }) => {
+      intercept.on = true
+      const answered = ask(port, '/dropped?key=SECRET-QUERY', { method: 'POST', body: 'a' })
+      intercept.drop((await until(() => intercept.shown())).id)
+      await answered
+      intercept.on = false
+      const dropped = log.latest(1)[0]!
+      const before = heard.length
+      expect(proxy.repeat(dropped.id, dropped.at, {})).toBeGreaterThan(dropped.id)
+      await until(() => heard.length > before)
+      expect(last()).toMatchObject({ url: '/dropped?key=SECRET-QUERY', body: 'a' })
+      await ask(port, '/', { method: 'POST', body: 'a'.repeat(MAX_BODY + 1) })
+      const long = log.latest(1)[0]!
+      expect(proxy.form(long.id, long.at)).toBeUndefined()
+      log.clear()
+      expect(proxy.form(dropped.id, dropped.at)).toBeUndefined()
+      await ask(port, '/')
+      const { id, at } = log.latest(1)[0]!
+      expect(proxy.form(id, at)).toBeDefined()
+      await proxy.stop()
+      await proxy.start(0)
+      expect([proxy.form(id, at), proxy.repeat(id, at, {})]).toEqual([undefined, undefined])
+    })
+  })
+
+  test('ends by itself when the server never does, and bundsh goes on when it cannot be reached', async () => {
+    await running(async ({ port, proxy, log }) => {
+      const slow = ask(port, '/slow').catch(() => {})
+      await until(() => (log.latest(1)[0]?.received ?? 0) > 0)
+      const { id, at } = log.latest(1)[0]!
+      proxy.repeat(id, at, {})
+      await until(() => log.latest(1)[0]!.error === 'ETIMEDOUT')
+      expect([log.latest(1)[0]!.received, log.latest(2)[1]!.state]).toEqual([5, 'open'])
+      const closed = await new Promise<number>((resolve) => {
+        const server = net.createServer().listen(0, '127.0.0.1', () => { const { port: free } = server.address() as AddressInfo; server.close(() => { resolve(free) }) })
+      })
+      await ask(port, '/', {}, `127.0.0.1:${closed}`)
+      const refused = log.latest(1)[0]!
+      proxy.repeat(refused.id, refused.at, {})
+      await until(() => log.latest(1)[0]!.id !== refused.id && log.latest(1)[0]!.error === 'ECONNREFUSED')
+      await proxy.stop()
+      await slow
+    }, { repeatMs: 300 })
+  })
+
+  test('keeps at most so much, and the latest', () => {
+    const originals = new Originals(1_000)
+    const target = { secure: false, host: 'a', port: 80 }
+    for (let id = 1; id <= 5; id++) originals.start(id, 0, target, { method: 'GET', path: '/', headers: [], body: Buffer.alloc(300), whole: true })
+    expect([1, 2, 3, 4, 5].map(id => originals.get(id, 0) !== undefined)).toEqual([false, false, true, true, true])
+    // Not whole until the program sent all of it.
+    originals.start(6, 0, target, { method: 'GET', path: '/', headers: [], body: Buffer.from('a'), whole: false })
+    originals.add(6, Buffer.from('b'))
+    expect(originals.get(6, 0)).toBeUndefined()
+    originals.end(6)
+    expect(originals.get(6, 0)!.request.body.toString()).toBe('ab')
+    originals.add(6, Buffer.alloc(2_000))
+    expect([5, 6].map(id => originals.get(id, 0))).toEqual([undefined, undefined])
+  })
+})
+
+describe('a paused answer', () => {
+  const shownAnswer = (intercept: Intercept): Promise<Paused> => until(() => { const shown = intercept.shown(); return shown?.kind === 'answer' && shown })
+  const rows = ({ headers }: Paused): { name: string; value: string; from: number }[] => headers.map(([name, value], from) => ({ name, value, from }))
+  const text = '{"access_token":"SECRET-ANSWER","text":"hello hello hello hello"}'
+  /** Answers each path as the test says, and gives the port. */
+  async function serving(answers: Record<string, (response: http.ServerResponse) => void>, use: (target: string) => Promise<void>): Promise<void> {
+    const server = http.createServer((request, response) => { answers[request.url!]!(response) })
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+    try { await use(`127.0.0.1:${(server.address() as AddressInfo).port}`) } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+  }
+  /** The answer as bytes, because a client would unpack or hide some of it. */
+  const raw = (port: number, target: string, path: string, method = 'GET'): Promise<Buffer> => new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    const socket = net.connect(port, '127.0.0.1', () => { socket.write(`${method} http://${target}${path} HTTP/1.1\r\nHost: ${target}\r\nProxy-Authorization: ${credential()}\r\nConnection: close\r\n\r\n`) })
+    socket.on('data', (chunk: Buffer) => { chunks.push(chunk) }).on('error', reject).on('close', () => { resolve(Buffer.concat(chunks)) })
+  })
+  const bodyOf = (all: Buffer): Buffer => all.subarray(all.indexOf('\r\n\r\n') + 4)
+  const headOf = (all: Buffer): string => all.subarray(0, all.indexOf('\r\n\r\n')).toString().toLowerCase()
+
+  test('is masked, and arrives byte for byte when nobody changed it', async () => {
+    const packed = gzipSync(text)
+    const binary = Buffer.from([0, 1, 2, 255, 13, 10])
+    await serving({
+      '/gzip?key=SECRET-QUERY': (response) => { response.writeHead(201, 'Made', { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': packed.length, 'set-cookie': 'a=SECRET-COOKIE' }).end(packed) },
+      '/binary': (response) => { response.writeHead(200, { 'content-type': 'image/png' }).end(binary) },
+    }, async (target) => {
+      await running(async ({ port, intercept, log }) => {
+        intercept.answers = true
+        const first = raw(port, target, '/gzip?key=SECRET-QUERY')
+        const shown = await shownAnswer(intercept)
+        expect([JSON.stringify([shown, intercept.list(), log.latest(1)]).includes('SECRET'), shown.status, shown.method, shown.path, shown.editable, shown.body.text]).toEqual([false, 201, 'GET', `/gzip?key=${MASK}`, true, text.replace('SECRET-ANSWER', MASK)])
+        expect([log.latest(1)[0]!.answer, outcomeOf(log.latest(1)[0]!).text]).toEqual(['paused', 'paused'])
+        // A click for the request does not let its answer go.
+        expect([intercept.forward(shown.id, {}), intercept.drop(shown.id), intercept.count]).toEqual([false, false, 1])
+        expect(intercept.forward(shown.id, { status: 201, headers: rows(shown), body: shown.body.text! }, 'answer')).toBe(true)
+        const all = await first
+        expect([bodyOf(all).equals(packed), headOf(all).startsWith('http/1.1 201 made'), headOf(all).includes('content-encoding: gzip'), headOf(all).includes('a=secret-cookie')]).toEqual([true, true, true, true])
+        expect(log.latest(1)).toMatchObject([{ answer: 'forwarded', state: 'done', status: 201, received: packed.length }])
+        const second = raw(port, target, '/binary')
+        const other = await shownAnswer(intercept)
+        expect([other.editable, other.body.text]).toEqual([false, undefined])
+        expect(() => intercept.forward(other.id, { body: 'x' }, 'answer')).toThrow('cannot be changed')
+        intercept.forward(other.id, {}, 'answer')
+        expect((await second).includes(binary)).toBe(true)
+      })
+    })
+  })
+
+  test('takes the changes of the user, also in a compressed one', async () => {
+    const packed = gzipSync(text)
+    await serving({ '/': (response) => { response.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': packed.length, 'x-token': 'SECRET-HEADER' }).end(packed) } }, async (target) => {
+      await running(async ({ port, intercept, log }) => {
+        intercept.answers = true
+        const answered = raw(port, target, '/')
+        const shown = await shownAnswer(intercept)
+        const { id } = shown
+        for (const edit of [{ status: 99 }, { status: 600 }, { status: 200.5 }, { status: 0 }, { status: 204 }, { body: `{"access_token":"${MASK}"}` }, { headers: [{ name: 'a', value: 'b\r\nc' }] }]) expect(() => intercept.forward(id, edit, 'answer')).toThrow()
+        expect(intercept.count).toBe(1)
+        intercept.forward(id, { status: 418, headers: [...rows(shown), { name: 'x-mine', value: '1' }], body: '{"text":"ü"}' }, 'answer')
+        const all = await answered
+        expect([bodyOf(all).toString(), headOf(all).includes('content-encoding'), headOf(all).includes('content-length: 13'), headOf(all).includes('x-token: secret-header'), headOf(all).includes('x-mine: 1'), headOf(all).split(' ')[1]]).toEqual(['{"text":"ü"}', false, true, true, true, '418'])
+        const row = log.latest(1)[0]!
+        expect(row).toMatchObject({ status: 418, answer: 'changed', received: 13, state: 'done' })
+        expect(log.detail(row.id, row.at)).toMatchObject({ received: { text: '{"text":"ü"}' } })
+        const emptied = raw(port, target, '/')
+        intercept.forward((await shownAnswer(intercept)).id, { status: 204, body: '' }, 'answer')
+        expect([headOf(await emptied).split(' ')[1], headOf(await emptied).includes('content-length'), bodyOf(await emptied).length]).toEqual(['204', false, 0])
+      })
+    })
+  })
+
+  test('that has no body, or not all of it, can have its headers changed', async () => {
+    const long = 'a'.repeat(MAX_BODY * 2)
+    let more = (): void => {}
+    await serving({
+      '/head': (response) => { response.writeHead(200, { 'content-length': 1_000 }).end() },
+      '/304': (response) => { response.writeHead(304, { etag: 'x' }).end() },
+      '/long': (response) => { response.writeHead(200, { 'content-length': long.length }).end(long) },
+      '/late': (response) => { response.writeHead(200, { 'content-type': 'text/plain' }).write('start,'); more = () => { response.end('end') } },
+      '/events': (response) => { response.writeHead(200, { 'content-type': 'text/event-stream' }).flushHeaders(); more = () => { response.end('data: 1\n\n') } },
+    }, async (target) => {
+      await running(async ({ port, intercept, log }) => {
+        intercept.answers = true
+        for (const [path, method, whole, expected] of [['/head', 'HEAD', true, ''], ['/304', 'GET', true, ''], ['/long', 'GET', false, long], ['/late', 'GET', false, 'start,end'], ['/events', 'GET', false, 'data: 1\n\n']] as const) {
+          const answered = ask(port, path, { method }, target)
+          const shown = await shownAnswer(intercept)
+          expect([path, shown.editable, shown.body.cut]).toEqual([path, false, whole ? undefined : true])
+          expect(() => intercept.forward(shown.id, { body: 'other' }, 'answer')).toThrow('cannot be changed')
+          if (!whole) expect(() => intercept.forward(shown.id, { status: 204 }, 'answer')).toThrow('has no body')
+          intercept.forward(shown.id, { headers: [...rows(shown), { name: 'x-mine', value: '1' }] }, 'answer')
+          more()
+          const { body, status } = await answered
+          expect([path, body === expected, status]).toEqual([path, true, path === '/304' ? 304 : 200])
+          await until(() => log.latest(1)[0]!.state === 'done')
+          expect([path, log.latest(1)[0]!.received, log.detail(shown.id, shown.at)!.responseHeaders!.some(([name]) => name === 'x-mine')]).toEqual([path, expected.length, true])
+        }
+      }, { answerMs: 200 })
+    })
+  }, 20_000)
+
+  test('disappears when the server or the program leaves, and can be dropped', async () => {
+    let cut = (): void => {}
+    await serving({
+      '/': (response) => { response.writeHead(200).end('whole') },
+      '/cut': (response) => { response.writeHead(200, { 'content-length': 100 }).write('start'); cut = () => { response.destroy() } },
+    }, async (target) => {
+      await running(async ({ port, intercept, log }) => {
+        intercept.answers = true
+        const lost = ask(port, '/cut', {}, target)
+        await shownAnswer(intercept)
+        cut()
+        expect((await lost).status).toBe(502)
+        expect([intercept.count, log.latest(1)[0]!.state]).toEqual([0, 'failed'])
+        const dropped = ask(port, '/', {}, target)
+        const shown = await shownAnswer(intercept)
+        expect(intercept.drop(shown.id, 'answer')).toBe(true)
+        expect(await dropped).toMatchObject({ status: 403, body: 'Dropped in SSL inspection of bundsh.\n' })
+        expect(log.latest(1)).toMatchObject([{ state: 'failed', error: 'DROPPED', answer: 'dropped', received: 0 }])
+        expect(log.detail(shown.id, shown.at)!.received!.text).toBe('whole')
+        const socket = net.connect(port, '127.0.0.1', () => { socket.write(`GET http://${target}/ HTTP/1.1\r\nHost: a\r\nProxy-Authorization: ${credential()}\r\n\r\n`) })
+        await shownAnswer(intercept)
+        socket.destroy()
+        await until(() => intercept.count === 0)
+        await until(() => log.latest(1)[0]!.error === 'ABORTED')
+      }, { answerMs: 200 })
+    })
+  })
+
+  test('waits apart from the requests, for the chosen hosts, and not when the user sent the request', async () => {
+    await running(async ({ port, intercept, hosts, proxy, log }) => {
+      intercept.on = intercept.answers = true
+      const both = ask(port, '/both')
+      const request = await until(() => intercept.shown())
+      expect(request.kind).toBe('request')
+      intercept.forward(request.id, {})
+      const shown = await shownAnswer(intercept)
+      expect(shown.id).toBe(request.id)
+      const second = ask(port, '/second')
+      await until(() => intercept.count === 2)
+      intercept.on = false
+      intercept.forwardAll('request')
+      await until(() => intercept.list().filter(({ kind }) => kind === 'answer').length === 2)
+      intercept.answers = false
+      intercept.forwardAll('answer')
+      expect([(await both).status, (await second).status]).toEqual([200, 200])
+      intercept.answers = true
+      hosts.push('other.example')
+      expect((await ask(port, '/free')).status).toBe(200)
+      hosts.length = 0
+      const { id, at } = log.latest(1)[0]!
+      proxy.repeat(id, at, {})
+      await until(() => log.latest(1)[0]!.id !== id && log.latest(1)[0]!.state === 'done')
+      expect(intercept.count).toBe(0)
+      // One too many gets no answer, like one too many request.
+      const waiting = Array.from({ length: 50 }, () => ask(port, '/wait'))
+      await until(() => intercept.count === 50)
+      expect((await ask(port, '/more')).status).toBe(503)
+      intercept.dropAll()
+      expect(new Set((await Promise.all(waiting)).map(({ status }) => status))).toEqual(new Set([403]))
+    })
+  })
+})
+
 describe('a paused request', () => {
-  const paused = (intercept: Intercept): Promise<Paused> => until(() => intercept.next())
+  const paused = (intercept: Intercept): Promise<Paused> => until(() => intercept.shown())
   const rows = ({ headers }: Paused): { name: string; value: string; from: number }[] => headers.map(([name, value], from) => ({ name, value, from }))
 
   test('is masked everywhere, and goes out exactly as it came when nobody changed it', async () => {
@@ -794,7 +1156,7 @@ describe('a paused request', () => {
       intercept.drop((await paused(intercept)).id)
       expect((await answered).status).toBe(403)
       const [{ id, at, sent }] = log.latest(1) as [Exchange]
-      const detail = log.captures.detail(id, at)!
+      const detail = log.detail(id, at)!
       expect([sent, detail]).toMatchObject([0, { method: 'POST', url: `http://127.0.0.1:${plainPort}/drop?api_key=${MASK}`, sent: { text: `{"password":"${MASK}"}`, bytes: 26 } }])
       expect(JSON.stringify(detail)).not.toContain('SECRET')
     })
@@ -850,7 +1212,7 @@ describe('the page', () => {
   })
 
   test('sends only what the user changed', () => {
-    const request: Paused = { id: 1, protocol: 'https', host: 'a', port: 443, method: 'GET', path: '/', headers: [['a', '1'], ['b', '2']], body: { bytes: 0 }, editable: true }
+    const request: Paused = { kind: 'request', id: 1, at: 1, protocol: 'https', host: 'a', port: 443, method: 'GET', path: '/', headers: [['a', '1'], ['b', '2']], body: { bytes: 0 }, editable: true }
     const draft = draftOf(request)
     expect(editOf(draft, request)).toEqual({})
     expect(editOf({ ...draft, path: '/x', body: 'y' }, request)).toEqual({ path: '/x', body: 'y' })
@@ -1053,7 +1415,7 @@ describe('in the real engine', () => {
       expect(await state()).toMatchObject({ running: false, waiting: 0, intercepting: false, autoStart: false, mode: 'memory', exchanges: [] })
       expect(existsSync(folder(env))).toBe(false)
       const post: RequestInit = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"running":true}' }
-      for (const path of [STATE_ROUTE, `${DETAIL_ROUTE}?id=1&at=1`, CERTIFICATE_ROUTE]) expect([401, 403]).toContain((await fetch(new URL(path, url))).status)
+      for (const path of [STATE_ROUTE, `${PAUSED_ROUTE}?id=1`, `${REPEAT_ROUTE}?id=1&at=1`, `${DETAIL_ROUTE}?id=1&at=1`, CERTIFICATE_ROUTE]) expect([401, 403]).toContain((await fetch(new URL(path, url))).status)
       for (const path of [SETTINGS_ROUTE, CA_ROUTE, DECIDE_ROUTE, CLEAR_ROUTE]) {
         expect([401, 403]).toContain((await fetch(new URL(path, url), post)).status)
         expect((await ask(path, { ...post, headers: { 'content-type': 'application/json', origin: 'https://evil.example' } })).status).toBe(403)
@@ -1080,11 +1442,14 @@ describe('in the real engine', () => {
       expect(readdirSync(folder(env)).some(name => name === 'ca')).toBe(false)
 
       const answered = ask0(begun.port!, '/engine?key=SECRET-QUERY', password)
-      const waiting = await until(async () => { const now = await state(); return now.paused && now })
+      const waiting = await until(async () => { const now = await state(); return now.queue[0] && now })
       expect(await (await ask(`${STATE_ROUTE}?brief=1`)).json()).toEqual({ running: true, waiting: 1 })
       expect((await ask(`${STATE_ROUTE}?since=${waiting.revision}`)).status).toBe(204)
       expect(JSON.stringify(waiting)).not.toContain('SECRET')
-      const { id } = waiting.paused!
+      const { id } = waiting.queue[0]!
+      const paused = await (await ask(`${PAUSED_ROUTE}?id=${id}`)).json() as Paused
+      expect([paused.path, JSON.stringify(paused).includes('SECRET')]).toEqual(['/engine?key=[masked]', false])
+      expect((await ask(`${PAUSED_ROUTE}?id=99`)).status).toBe(404)
       for (const edit of [{ path: '/a b' }, { method: 'A B' }, { headers: [{ name: 'a\r\nb', value: '' }] }, { headers: [{ name: 'a', value: 'b\r\nc' }] }]) {
         const refused = await send(DECIDE_ROUTE, { action: 'forward', id, edit })
         expect([refused.status, Object.keys(await refused.json() as object)]).toEqual([400, ['error']])
@@ -1098,12 +1463,33 @@ describe('in the real engine', () => {
       const done = await until(async () => (await state()).exchanges.find(({ state: how }) => how === 'done'))
       const detail = await (await ask(`${DETAIL_ROUTE}?id=${done.id}&at=${done.at}`)).json() as Detail
       expect([detail.url, done.intercept]).toEqual([`http://127.0.0.1:${plainPort}/engine?key=${MASK}`, 'changed'])
+      const form = await (await ask(`${REPEAT_ROUTE}?id=${done.id}&at=${done.at}`)).json() as Paused
+      expect([form.path, JSON.stringify(form).includes('SECRET')]).toEqual([`/engine?key=${MASK}`, false])
+      for (const wrong of [{}, { id: done.id }, { id: done.id, at: done.at, edit: { path: 1 } }, { id: done.id, at: done.at, edit: { path: '/a b' } }]) expect((await send(SEND_ROUTE, wrong)).status).toBe(400)
+      expect((await send(SEND_ROUTE, { id: 99, at: done.at })).status).toBe(404)
+      const { opened } = await (await send(SEND_ROUTE, { id: done.id, at: done.at, edit: { path: '/engine-again' } })).json() as State
+      const repeated = await until(async () => (await state()).exchanges.find(({ id: one, state: how }) => one === opened && how === 'done'))
+      expect([repeated.repeated, repeated.status, heard.filter(({ url }) => url === '/engine-again').length]).toEqual([true, 200, 1])
       expect((await (await send(CLEAR_ROUTE, {})).json() as State).exchanges).toEqual([])
+      expect((await ask(`${REPEAT_ROUTE}?id=${done.id}&at=${done.at}`)).status).toBe(404)
       expect((await ask(`${DETAIL_ROUTE}?id=${done.id}&at=${done.at}`)).status).toBe(404)
       const second = ask0(begun.port!, '/off', password)
       await until(async () => (await state()).waiting === 1)
       expect((await (await send(SETTINGS_ROUTE, { intercepting: false })).json() as State).waiting).toBe(0)
       expect((await second).status).toBe(200)
+      const held = await (await send(SETTINGS_ROUTE, { interceptingAnswers: true })).json() as State
+      expect([held.intercepting, held.interceptingAnswers]).toEqual([false, true])
+      const withAnswer = ask0(begun.port!, '/answered', password)
+      const [waits] = (await until(async () => { const now = await state(); return now.waiting === 1 && now })).queue
+      expect([waits!.kind, waits!.status]).toEqual(['answer', 200])
+      const whole = await (await ask(`${PAUSED_ROUTE}?id=${waits!.id}&kind=answer`)).json() as Paused
+      expect([whole.body.text!.includes(MASK), JSON.stringify(whole).includes('SECRET')]).toEqual([true, false])
+      // Without its kind, neither is the answer.
+      expect([(await ask(`${PAUSED_ROUTE}?id=${waits!.id}`)).status, (await send(DECIDE_ROUTE, { action: 'forward', id: waits!.id })).status]).toEqual([404, 404])
+      for (const wrong of [{ kind: 'x' }, { edit: { status: '200' } }, { edit: { status: 99 } }]) expect((await send(DECIDE_ROUTE, { action: 'forward', id: waits!.id, kind: 'answer', ...wrong })).status).toBe(400)
+      expect((await send(DECIDE_ROUTE, { action: 'forward', id: waits!.id, kind: 'answer', edit: { status: 503, body: 'mine' } })).status).toBe(200)
+      expect(await withAnswer).toMatchObject({ status: 503, body: 'mine' })
+      await send(SETTINGS_ROUTE, { interceptingAnswers: false })
       // Stopping sends nothing that the user did not let go.
       await send(SETTINGS_ROUTE, { intercepting: true })
       const third = ask0(begun.port!, '/engine-stopped', password).catch(() => undefined)

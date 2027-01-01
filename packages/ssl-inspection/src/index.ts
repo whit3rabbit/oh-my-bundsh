@@ -11,7 +11,7 @@ import { Log } from './log.ts'
 import { codeOf, InspectionProxy, USER } from './proxy.ts'
 import { isPort, Settings } from './settings.ts'
 import {
-  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, REPEAT_ROUTE, SEND_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Brief, type Edit, type SettingsChange, type State,
 } from './shared.ts'
 import { shellOf } from './view.ts'
@@ -24,9 +24,9 @@ interface ApiRouteHost {
   }
 }
 
-const MAX_SHOWN = 300
-
 const headers = { 'cache-control': 'no-store' }
+const NOT_WAITING = 'This does not wait any more.'
+const NOT_KEPT = 'This request cannot be sent again. Either it is not kept any more, or it was too long or not complete.'
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers })
 
 /** What the page may send. The first thing that is wrong, in words. */
@@ -35,7 +35,7 @@ function wrongIn(change: Record<string, unknown>): string | undefined {
   if (mode !== undefined && mode !== 'memory' && mode !== 'saved') return 'mode must be memory or saved.'
   if (port !== undefined && !isPort(port)) return 'The port must be 0, or between 1024 and 65535.'
   for (const [key, value] of Object.entries(rest)) {
-    if (['running', 'autoStart', 'intercepting'].includes(key)) {
+    if (['running', 'autoStart', 'intercepting', 'interceptingAnswers'].includes(key)) {
       if (typeof value !== 'boolean') return `${key} must be true or false.`
     } else if (['passthrough', 'interceptHosts'].includes(key)) {
       if (!Array.isArray(value) || !value.every(host => typeof host === 'string')) return `${key} must be a list of hosts.`
@@ -46,8 +46,8 @@ function wrongIn(change: Record<string, unknown>): string | undefined {
 
 function isEdit(edit: unknown): edit is Edit {
   if (typeof edit !== 'object' || edit === null) return false
-  const { method, path, headers: rows, body } = edit as Record<string, unknown>
-  return [method, path, body].every(value => value === undefined || typeof value === 'string') && (rows === undefined || (Array.isArray(rows) && rows.every((row: unknown) => {
+  const { method, path, status, headers: rows, body } = edit as Record<string, unknown>
+  return (status === undefined || typeof status === 'number') && [method, path, body].every(value => value === undefined || typeof value === 'string') && (rows === undefined || (Array.isArray(rows) && rows.every((row: unknown) => {
     const { name: key, value, from } = (row ?? {}) as Record<string, unknown>
     return typeof key === 'string' && typeof value === 'string' && (from === undefined || Number.isInteger(from))
   })))
@@ -58,27 +58,22 @@ export function apply(ctx: Context): void {
   const settings = new Settings(home)
   const log = new Log()
   const ca = new CertificateAuthority(home)
-  /**
-   * Moves with what the log does not know of. It starts with the time, in steps that are finer than changes can come, so
-   * that a page that stayed open over a restart does not take the new state for the one that it has.
-   */
-  let changes = Date.now() * 1_000
   let disposed = false
   let error: string | undefined
-  const intercept = new Intercept(() => settings.saved.interceptHosts, () => { changes++ })
+  const intercept = new Intercept(() => settings.saved.interceptHosts, () => { log.touch() })
   const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => settings.saved.passthrough, password: () => settings.password })
 
   const brief = (): Brief => ({ running: proxy.port !== undefined, waiting: intercept.count })
-  const state = (): State => {
+  /** `since` is the revision that the page has. */
+  const state = (since?: number): State => {
     const info = ca.info()
     const env = proxy.env()
     const browserFlags = proxy.browserFlags()
-    const paused = intercept.next()
     const { autoStart, port, mode, passthrough, interceptHosts } = settings.saved
     return {
-      ...brief(), revision: log.revision + changes, ...proxy.port !== undefined && { port: proxy.port }, platform: process.platform, shell: shellOf(process.platform, process.env.SHELL), wantedPort: port, autoStart, mode, passthrough,
-      intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
-      exchanges: log.latest(MAX_SHOWN), ...paused && { paused },
+      ...brief(), revision: log.revision, ...proxy.port !== undefined && { port: proxy.port }, platform: process.platform, shell: shellOf(process.platform, process.env.SHELL), wantedPort: port, autoStart, mode, passthrough,
+      intercepting: intercept.on, interceptingAnswers: intercept.answers, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
+      ...log.since(since), queue: intercept.list(),
     }
   }
 
@@ -102,7 +97,7 @@ export function apply(ctx: Context): void {
   /** One change after the other, because two pages can be open. */
   let work: Promise<unknown> = Promise.resolve()
   function inTurn<T>(run: () => Promise<T>): Promise<T> {
-    const result = work.then(run).finally(() => { changes++ })
+    const result = work.then(run).finally(() => { log.touch() })
     work = result.catch(() => {})
     return result
   }
@@ -119,7 +114,7 @@ export function apply(ctx: Context): void {
     }
   })
 
-  async function change({ running, intercepting, ...saved }: SettingsChange): Promise<void> {
+  async function change({ running, intercepting, interceptingAnswers, ...saved }: SettingsChange): Promise<void> {
     const before = settings.saved
     settings.set(saved)
     if (settings.saved.mode !== before.mode) {
@@ -129,7 +124,11 @@ export function apply(ctx: Context): void {
     }
     if (intercepting !== undefined) {
       intercept.on = intercepting
-      if (!intercepting) intercept.forwardAll()
+      if (!intercepting) intercept.forwardAll('request')
+    }
+    if (interceptingAnswers !== undefined) {
+      intercept.answers = interceptingAnswers
+      if (!interceptingAnswers) intercept.forwardAll('answer')
     }
     if (running === false) await stop()
     else if (running === true || (proxy.port !== undefined && (settings.saved.mode !== before.mode || settings.saved.port !== before.port))) {
@@ -172,14 +171,25 @@ export function apply(ctx: Context): void {
     route('GET', STATE_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)
       if (searchParams.has('brief')) return reply(200, brief())
-      const now = state()
+      // A missing number is 0, which is older than every revision.
+      const since = Number(searchParams.get('since'))
       // The page asks each second, and mostly nothing happened.
-      return searchParams.get('since') === String(now.revision) ? new Response(null, { status: 204, headers }) : reply(200, now)
+      return since === log.revision ? new Response(null, { status: 204, headers }) : reply(200, state(since))
+    })
+    route('GET', PAUSED_ROUTE, (request) => {
+      const { searchParams } = new URL(request.url)
+      const paused = intercept.shown(Number(searchParams.get('id')), searchParams.get('kind') === 'answer' ? 'answer' : 'request')
+      return paused ? reply(200, paused) : reply(404, { error: NOT_WAITING })
     })
     route('GET', DETAIL_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)
-      const detail = log.captures.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
+      const detail = log.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
       return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
+    })
+    route('GET', REPEAT_ROUTE, (request) => {
+      const { searchParams } = new URL(request.url)
+      const form = proxy.form(Number(searchParams.get('id')), Number(searchParams.get('at')))
+      return form ? reply(200, form) : reply(404, { error: NOT_KEPT })
     })
     route('GET', CERTIFICATE_ROUTE, () => {
       const pem = ca.certificate()
@@ -202,19 +212,26 @@ export function apply(ctx: Context): void {
         settings.set({}, true)
       })
     })
-    post(DECIDE_ROUTE, ({ action, id, edit = {} }) => {
+    // Without a kind it is a request, so that no answer goes that the user did not see.
+    post(DECIDE_ROUTE, ({ action, id, kind = 'request', edit = {} }) => {
       if (action === 'forward-all') intercept.forwardAll()
       else if (action === 'drop-all') intercept.dropAll()
-      else if ((action !== 'forward' && action !== 'drop') || !Number.isInteger(id) || !isEdit(edit)) return reply(400, { error: 'Expected an action and the number of a request.' })
+      else if ((action !== 'forward' && action !== 'drop') || (kind !== 'request' && kind !== 'answer') || !Number.isInteger(id) || !isEdit(edit)) return reply(400, { error: 'Expected an action and the number of a request.' })
       else {
         let found: boolean
-        try { found = action === 'drop' ? intercept.drop(id as number) : intercept.forward(id as number, edit) } catch (reason) {
+        try { found = action === 'drop' ? intercept.drop(id as number, kind) : intercept.forward(id as number, edit, kind) } catch (reason) {
           // It still waits, so the user can correct it.
           return reply(400, { error: (reason as Error).message })
         }
-        if (!found) return reply(404, { error: 'This request does not wait any more.' })
+        if (!found) return reply(404, { error: NOT_WAITING })
       }
       return reply(200, state())
+    })
+    post(SEND_ROUTE, ({ id, at, edit = {} }) => {
+      if (!Number.isInteger(id) || !Number.isInteger(at) || !isEdit(edit)) return reply(400, { error: 'Expected the number and time of a request.' })
+      let opened: number | undefined
+      try { opened = proxy.repeat(id as number, at as number, edit) } catch (reason) { return reply(400, { error: (reason as Error).message }) }
+      return opened === undefined ? reply(404, { error: NOT_KEPT }) : reply(200, { ...state(), opened })
     })
     post(CLEAR_ROUTE, () => {
       log.clear()

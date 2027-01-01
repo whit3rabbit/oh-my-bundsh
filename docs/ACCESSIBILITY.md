@@ -66,6 +66,10 @@ A terminal gives every key to its program, also Tab. These two belong to bundsh.
 
 Change them under **Settings > General > Keyboard shortcuts**.
 
+### SSL inspection
+
+In the table of requests, go to a path with Tab, then to the one above or below with the Up and Down arrows. Enter opens what is inside, and the arrows then open the next one. **Close** takes the keyboard back to the row.
+
 ### Kanban and the pet
 
 - **A card**: open it, then choose its column, or press **Move up** or **Move down**.
