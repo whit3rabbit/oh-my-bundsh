@@ -123,7 +123,8 @@ function LimitsForm({ limits, change, close, tr }: { limits: Limits; change: (ch
       {names.map(name => (
         <label key={name} className={css.limit}>
           {tr(LIMIT_KEYS[name])}
-          <Input inputMode="numeric" aria-label={tr(LIMIT_KEYS[name])} title={tr('limitRange', { least: count(LIMIT_RANGES[name][0]), most: count(LIMIT_RANGES[name][1]) })} value={typed[name]} onChange={(event) => { setTyped({ ...typed, [name]: event.target.value }) }} />
+          <Input inputMode="numeric" aria-label={tr(LIMIT_KEYS[name])} aria-describedby={`bundsh-inbox-range-${name}`} value={typed[name]} onChange={(event) => { setTyped({ ...typed, [name]: event.target.value }) }} />
+          <span id={`bundsh-inbox-range-${name}`} className={css.range}>{tr('limitRange', { least: count(LIMIT_RANGES[name][0]), most: count(LIMIT_RANGES[name][1]) })}</span>
         </label>
       ))}
       <Button variant="primary" type="submit" size="sm" disabled={!valid}>{tr('save')}</Button>

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { IconRefreshOutlineRegular, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconRefreshOutlineRegular, SegmentedTabs, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type Overview, type Page, type State } from '../shared.ts'
 import { engineAnswered, useTranslate, type Key, type Translate } from './locales.ts'
 import { NetworkSection, type Target } from './NetworkSection.tsx'
@@ -210,9 +210,11 @@ function SessionInfo({ session, visible, t }: { session: string; visible: boolea
           size="sm"
           value={section}
         />
-        <button aria-label={tr('refresh')} className={css.refresh} onClick={() => { setRefresh((n) => n + 1) }} title={tr('refresh')} type="button">
-          <IconRefreshOutlineRegular size={16} />
-        </button>
+        <Tooltip delayMs={500} label={tr('refresh')} portal side="bottom">
+          <button aria-label={tr('refresh')} className={css.refresh} onClick={() => { setRefresh((n) => n + 1) }} type="button">
+            <IconRefreshOutlineRegular size={16} />
+          </button>
+        </Tooltip>
       </div>
       {/* Its key makes each section start at its top. */}
       <div className={css.body} id={`${id}-${section}-panel`} key={section}>

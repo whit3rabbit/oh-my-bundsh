@@ -209,6 +209,7 @@ export function MarketplaceTab({
                   <ui.Button
                     variant="outline"
                     size="sm"
+                    aria-label={`${tr('refresh')}: ${cat.name}`}
                     disabled={busyId !== null}
                     onClick={() => void run(`cat-upd-${cat.name}`, async () => {
                       const res = await apiPost<{ results: { name: string; ok: boolean; message: string }[] }>('/marketplace/catalog-update', { name: cat.name })
@@ -222,6 +223,7 @@ export function MarketplaceTab({
                   <ui.Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`${tr('remove')}: ${cat.name}`}
                     disabled={busyId !== null}
                     onClick={() => void run(`cat-rm-${cat.name}`, async () => {
                       await apiPost('/marketplace/catalog-remove', { name: cat.name })
@@ -277,6 +279,7 @@ export function MarketplaceTab({
                   <ui.Button
                     variant="outline"
                     size="sm"
+                    aria-label={`${busyId === plugin.id ? tr('upgrading') : tr('upgrade')}: ${plugin.id}`}
                     disabled={busyId !== null}
                     onClick={() => startInstall(plugin.id, true)}
                   >
@@ -285,6 +288,7 @@ export function MarketplaceTab({
                   <ui.Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`${tr('uninstall')}: ${plugin.id}`}
                     disabled={busyId !== null}
                     onClick={() => void run(`uninst-${plugin.id}`, async () => {
                       await apiPost('/marketplace/plugin-uninstall', { id: plugin.id })
@@ -335,7 +339,7 @@ export function MarketplaceTab({
             onChange={e => setSearch(e.target.value)}
             aria-label={tr('mpSearchAria')}
           />
-          <div className="bsm-group">
+          <div className="bsm-group" role="tabpanel" id={`bsm-mp-plugin-filter-${pluginFilter}-panel`} aria-labelledby={`bsm-mp-plugin-filter-${pluginFilter}`}>
             {filteredCatalog.slice(0, 60).map((entry) => {
               const installed = installedById.get(entry.id)
               return (
@@ -352,6 +356,7 @@ export function MarketplaceTab({
                     <ui.Button
                       variant={installed ? 'outline' : 'primary'}
                       size="sm"
+                      aria-label={`${busyId === entry.id ? (installed ? tr('upgrading') : tr('installing')) : installed ? tr('upgrade') : tr('install')}: ${entry.id}`}
                       disabled={busyId !== null}
                       onClick={() => startInstall(entry.id, Boolean(installed))}
                     >
@@ -412,6 +417,7 @@ export function MarketplaceTab({
                   <ui.Button
                     variant="outline"
                     size="sm"
+                    aria-label={`${tr('update')}: ${skill.name}`}
                     disabled={busyId !== null}
                     onClick={() => void run(`sk-upd-${skill.name}`, async () => {
                       const res = await apiPost<{ results: { status?: string; message: string }[] }>('/marketplace/skill-update', { name: skill.name })
@@ -424,6 +430,7 @@ export function MarketplaceTab({
                   <ui.Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`${tr('remove')}: ${skill.name}`}
                     disabled={busyId !== null}
                     onClick={() => void run(`sk-rm-${skill.name}`, async () => {
                       const res = await apiPost<{ removed: boolean; needsConfirm?: boolean; message: string }>('/marketplace/skill-remove', { name: skill.name })

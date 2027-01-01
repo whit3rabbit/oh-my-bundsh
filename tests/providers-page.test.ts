@@ -357,7 +357,7 @@ async function configured(providers: Record<string, object>): Promise<void> {
   window.document.body.replaceChildren()
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
   root.render(requireReact('react').createElement(page));
-  (await until(() => all('[role=tab]').find(tab => tab.textContent === `Configured${Object.keys(providers).length}`))).click()
+  (await until(() => all('.bpv-tab').find(tab => tab.textContent === `Configured${Object.keys(providers).length}`))).click()
   await until(() => all('.bpv-card').length === Object.keys(providers).length)
 }
 const rows = (group: string) => all(`[role=group][aria-label^="${group}"] label`).map(row => row.textContent)

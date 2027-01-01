@@ -17,6 +17,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { createFrameBatcher } from './frame-batcher.ts'
 import { parseDrag, TabBar } from './tab-bar.tsx'
 import css from './workbench.module.css'
+import { Tip } from '../ui/index.ts'
 
 /** Actions the workbench needs (bound to the store by the sidebar shell). */
 export interface WorkbenchActions {
@@ -139,17 +140,17 @@ function PaneEmptyCards(props: {
   return (
     <div className={css.paneEmptyCards}>
       {newTabOptions.map(option => (
-        <button
-          key={option.id}
-          type="button"
-          className={css.paneCard}
-          disabled={option.disabled === true}
-          title={option.label}
-          onClick={() => { onNewTab(option.id) }}
-        >
-          {option.icon ?? null}
-          <span>{option.label}</span>
-        </button>
+        <Tip key={option.id} clipped label={option.label}>
+          <button
+            type="button"
+            className={css.paneCard}
+            disabled={option.disabled === true}
+            onClick={() => { onNewTab(option.id) }}
+          >
+            {option.icon ?? null}
+            <span>{option.label}</span>
+          </button>
+        </Tip>
       ))}
     </div>
   )

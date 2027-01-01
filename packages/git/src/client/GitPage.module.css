@@ -167,7 +167,7 @@
 
 .badgeOk {
   border-color: var(--dsw-alias-state-success-primary);
-  color: var(--dsw-alias-state-success-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));
 }
 
 .badgeWarn {
@@ -177,7 +177,7 @@
 
 .badgeBad {
   border-color: var(--dsw-alias-state-error-primary);
-  color: var(--dsw-alias-state-error-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 70%, var(--dsw-alias-label-primary));
 }
 
 .row .input,
@@ -228,7 +228,7 @@
 }
 
 .ok {
-  color: var(--dsw-alias-state-success-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));
   font-size: 12px;
   line-height: 18px;
   overflow-wrap: anywhere;

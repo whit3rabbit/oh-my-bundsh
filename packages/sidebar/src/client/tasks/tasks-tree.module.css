@@ -104,9 +104,9 @@
   align-items: center;
   justify-content: center;
   align-self: flex-start;
-  width: 16px;
-  height: 16px;
-  margin: calc(var(--ds-sidebar-tree-summary-height) / 2 - 8px) 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin: calc(var(--ds-sidebar-tree-summary-height) / 2 - 12px) 0 0 auto;
   padding: 0;
   border: none;
   border-radius: 2px;

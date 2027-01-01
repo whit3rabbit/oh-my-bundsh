@@ -159,7 +159,7 @@ export function BackgroundSection({ ui, t, choice, theme, animations, onShow }: 
       {choice.page === 'theme' && !theme?.page && <p className="bth-hint">{t('themeNoBackground')}</p>}
       {choice.page === 'effect' && <Options name={t('effect')} value={choice.effect ?? 'aurora'} disabled={busy} options={EFFECTS.map(id => [id, t(EFFECT_NAMES[id])] as const)} onPick={(effect) => { change({ effect }) }} />}
       {choice.page === 'animation' && <Options name={t('animation')} value={choice.animation ?? 'tide'} disabled={busy} options={ANIMATIONS.map(id => [id, t(ANIMATION_NAMES[id])] as const)} onPick={(animation) => { change({ animation }) }} />}
-      {choice.page === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="secondary" size="sm" disabled={busy} onClick={() => { page.current?.click() }}>{t(busy ? 'working' : 'chooseAnother')}</ui.Button></div>}
+      {choice.page === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="outline" size="sm" disabled={busy} onClick={() => { page.current?.click() }}>{t(busy ? 'working' : 'chooseAnother')}</ui.Button></div>}
       <Options
         name={t('sidebar')} value={choice.sidebar} disabled={busy}
         options={[['theme', t('fromTheme')], ['plain', t('sidebarPlain')], ['page', t('sidebarPage')], ['picture', t('myPicture')]]}
@@ -169,7 +169,7 @@ export function BackgroundSection({ ui, t, choice, theme, animations, onShow }: 
         }}
       />
       {choice.sidebar === 'page' && !scene.page && <p className="bth-hint">{t('pageNoBackground')}</p>}
-      {choice.sidebar === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="secondary" size="sm" disabled={busy} onClick={() => { side.current?.click() }}>{t(busy ? 'working' : 'chooseAnother')}</ui.Button></div>}
+      {choice.sidebar === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="outline" size="sm" disabled={busy} onClick={() => { side.current?.click() }}>{t(busy ? 'working' : 'chooseAnother')}</ui.Button></div>}
       {scene.page && <Options<'none' | Overlay> name={t('overlay')} value={scene.overlay ?? 'none'} disabled={busy} options={[['none', t('overlayNone')], ...OVERLAYS.map(id => [id, t(OVERLAY_NAMES[id])] as const)]} onPick={(overlay) => { change({ overlay }) }} />}
       {moves && <Options<Motion> name={t('motion')} value={choice.motion} disabled={busy} options={[['once', t('motionOnce')], ['loop', t('motionLoop')], ['still', t('motionStill')]]} onPick={(motion) => { change({ motion }) }} />}
       {moves && choice.motion === 'loop' && <p className="bth-hint">{t('motionLoopNote')}</p>}

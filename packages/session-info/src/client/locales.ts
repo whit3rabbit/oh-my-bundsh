@@ -246,6 +246,7 @@ export const zh = {
   stateRunning: '运行中',
   stateIdle: '空闲',
   imagesOne: ' · 1 张图片',
+  asTable: '以表格显示',
 }
 
 export type Key = keyof typeof zh
@@ -487,6 +488,7 @@ export const en: Record<Key, string> = {
   stateRunning: 'running',
   stateIdle: 'idle',
   imagesOne: ' · 1 image',
+  asTable: 'Show as a table',
 }
 
 export const ja: Record<Key, string> = {
@@ -726,6 +728,7 @@ export const ja: Record<Key, string> = {
   stateRunning: '実行中',
   stateIdle: 'アイドル',
   imagesOne: ' · 画像 1 枚',
+  asTable: '表で表示',
 }
 
 export const es: Record<Key, string> = {
@@ -965,6 +968,7 @@ export const es: Record<Key, string> = {
   stateRunning: 'en ejecución',
   stateIdle: 'inactiva',
   imagesOne: ' · 1 imagen',
+  asTable: 'Mostrar como tabla',
 }
 
 export const fr: Record<Key, string> = {
@@ -1204,6 +1208,7 @@ export const fr: Record<Key, string> = {
   stateRunning: 'en cours',
   stateIdle: 'inactive',
   imagesOne: ' · 1 image',
+  asTable: 'Afficher sous forme de tableau',
 }
 
 export const de: Record<Key, string> = {
@@ -1443,6 +1448,7 @@ export const de: Record<Key, string> = {
   stateRunning: 'läuft',
   stateIdle: 'inaktiv',
   imagesOne: ' · 1 Bild',
+  asTable: 'Als Tabelle anzeigen',
 }
 
 export const ru: Record<Key, string> = {
@@ -1682,6 +1688,7 @@ export const ru: Record<Key, string> = {
   stateRunning: 'работает',
   stateIdle: 'бездействует',
   imagesOne: ' · 1 изображение',
+  asTable: 'Показать таблицей',
 }
 
 export const pt: Record<Key, string> = {
@@ -1921,6 +1928,7 @@ export const pt: Record<Key, string> = {
   stateRunning: 'em execução',
   stateIdle: 'inativa',
   imagesOne: ' · 1 imagem',
+  asTable: 'Mostrar como tabela',
 }
 
 /** A component's translate function: a dictionary key, with `{name}` values. */

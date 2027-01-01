@@ -131,7 +131,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.3;
   color: var(--dsw-alias-label-secondary);
 }
@@ -249,9 +249,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px -4px auto;
   padding: 0;
   border: none;
   border-radius: 2px;
@@ -285,7 +285,7 @@
   gap: 4px;
   margin-top: 3px;
   min-width: 0;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.3;
   color: var(--dsw-alias-label-secondary);
   white-space: nowrap;
@@ -318,7 +318,7 @@
 .taskState {
   flex: none;
   font-family: var(--ds-font-family-code, monospace);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -328,7 +328,7 @@
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 2px;
   font-family: var(--ds-font-family-code, monospace);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -341,7 +341,7 @@
   margin-top: 3px;
   min-width: 0;
   font-family: var(--ds-font-family-code, monospace);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.3;
   color: var(--dsw-alias-state-business-primary);
   white-space: nowrap;
@@ -365,7 +365,7 @@
 
 .liveText {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dsw-alias-label-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -455,7 +455,7 @@
   height: 28px;
   padding: 0 5px;
   font-family: var(--ds-font-family-code, monospace);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-tertiary);
 }

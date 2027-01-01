@@ -34,6 +34,7 @@ beforeAll(() => {
   const primitives = {
     SegmentedTabs: ({ items, onChange }: { items: { value: string; label: string }[]; onChange: (value: string) => void }) =>
       items.map(({ value, label }) => createElement('button', { key: value, onClick: () => { onChange(value) } }, label)),
+    Tooltip: ({ children }: { children: unknown }) => children,
     IconRefreshOutlineRegular: () => null,
     IconInfoOutlineRegular: () => null,
   }

@@ -510,6 +510,20 @@ test('every tab that needs the settings of Git says why they could not be read',
   }
 })
 
+test('the arrow keys go through the tabs, which are one Tab stop', async () => {
+  await show()
+  await openTab('General')
+  const key = (name: string) => { const tab = window.document.activeElement!; tab.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true })) }
+  const now = () => [...window.document.querySelectorAll('[role="tab"][tabindex="0"]')].map(tab => `${tab.textContent} ${tab.getAttribute('aria-selected')}`)
+  ;(window.document.querySelector('[role="tab"]') as HTMLElement).focus()
+  for (const [name, title] of [['ArrowLeft', 'Worktrees'], ['ArrowRight', 'General'], ['ArrowRight', 'SSH'], ['End', 'Worktrees'], ['Home', 'General']] as const) {
+    key(name)
+    await until(() => now()[0] === `${title} true`)
+    expect(now()).toHaveLength(1)
+    expect(window.document.activeElement!.textContent).toBe(title)
+  }
+})
+
 test('a look at another tab keeps the SSH hosts that were typed', async () => {
   await show()
   await openTab('SSH')

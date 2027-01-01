@@ -72,6 +72,7 @@
 .explorerGitName[data-git-tone='copied'] { color: var(--dsw-alias-state-success-primary); }
 .explorerGitName[data-git-tone='conflict'] { color: var(--dsw-alias-state-error-primary); }
 
+.explorerDirDot { flex: none; color: var(--dsw-alias-state-business-primary); }
 .explorerDirChanged {
   color: var(--dsw-alias-state-business-primary);
 }
@@ -223,7 +224,7 @@
   flex: none;
   display: none;
   align-items: center;
-  height: 20px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 999px;

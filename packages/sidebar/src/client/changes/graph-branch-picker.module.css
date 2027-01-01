@@ -1,6 +1,6 @@
 .anchor { display: inline-flex; }
 
-.trigger { gap: 4px; padding: 2px 6px; min-height: 22px; font: var(--dsw-font-xxxs-11); color: var(--dsw-alias-label-secondary); }
+.trigger { gap: 4px; padding: 2px 6px; min-height: 24px; font: var(--dsw-font-xxxs-11); color: var(--dsw-alias-label-secondary); }
 .trigger[aria-expanded='true'] { color: var(--dsw-alias-label-primary); }
 .triggerLabel { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

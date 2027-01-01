@@ -399,7 +399,7 @@ export function ImportSkillModal({
           onChange={next => { setMode(next); setFiles([]); setError(null) }}
         />
       </div>
-      <div className="bsm-dropzone" onDragOver={e => e.preventDefault()} onDrop={onDrop}>
+      <div className="bsm-dropzone" role="tabpanel" id={`bsm-import-mode-${mode}-panel`} aria-labelledby={`bsm-import-mode-${mode}`} onDragOver={e => e.preventDefault()} onDrop={onDrop}>
         <div>
           {files.length === 0
             ? (mode === 'zip' ? tr('dropZip')

@@ -136,7 +136,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 ### Accessibility
 
 - **Everything works with the keyboard alone**, and each control shows an outline while it has the focus. When a control disappears, the focus goes to what is next, not to the page. `keep-focus.ts` in `commands` does that for every page, but not for windows outside of it.
-- **Each control has a name for screen readers.** A native `title` never shows on keyboard focus or touch, so it may only repeat something. What happens by itself is announced in a `role="status"` that is always there. Screen readers ignore one that appears together with its text. Put it around the text, with `display: contents`.
+- **Each control has a name for screen readers.** A native `title` never shows on keyboard focus or touch, so it may only repeat something, and a control uses the engine's `Tooltip` instead. A button that each row of a list has also names the row: its own text first, as in `Remove: notes`. What happens by itself is announced in a `role="status"` that is always there. Screen readers ignore one that appears together with its text. Put it around the text, with `display: contents`.
+- **Text is at least 11px and has a contrast of 4.5:1, and a target is at least 24px.** The engine's `label-tertiary` and its `state-*-primary` are too light for text in the light theme.
 - **Color is never the only sign**, and nothing moves for a user who asked for reduced motion.
 
 ### Packaging

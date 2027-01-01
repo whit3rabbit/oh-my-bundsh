@@ -149,7 +149,7 @@ function List({ label, items, scale, tr }: { label: string; items: readonly Item
       <ul>
         {items.map(({ name, tokens, deferred }) => (
           <li key={name}>
-            <span className={css.name} title={name}>{name}</span>
+            <span className={css.name}>{name}</span>
             <span className={css.tokens}>{deferred ? tr('itemDeferred') : tokens === undefined ? '' : `~${formatTokens(tokens * scale)}`}</span>
           </li>
         ))}

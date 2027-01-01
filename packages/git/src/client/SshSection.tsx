@@ -180,7 +180,7 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
                 <option value="" disabled>{tr('chooseKey')}</option>
                 {[...new Set([...fileKeys.map(item => item.name), ...key === '' ? [] : [key]])].map(item => <option key={item} value={item}>{item}</option>)}
               </select>
-              <Button variant="ghost" size="sm" disabled={busy} aria-expanded={isOpen} onClick={() => { toggleExpand(index) }}>{tr('options')}</Button>
+              <Button variant="ghost" size="sm" disabled={busy} aria-expanded={isOpen} aria-label={host ? `${tr('options')}: ${host}` : undefined} onClick={() => { toggleExpand(index) }}>{tr('options')}</Button>
               <Button variant="ghost" size="sm" disabled={busy || !canTest} aria-label={tr('ariaTestHost', { host })} onClick={() => {
                 const opts = { ...(clean[index]!.user !== undefined ? { user: clean[index]!.user } : {}), ...(clean[index]!.port !== undefined ? { port: clean[index]!.port } : {}) }
                 void test(clean[index]!.host, opts)
@@ -189,9 +189,9 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
             </div>
             {isOpen && (
               <div className={css.row}>
-                <input className={css.input} aria-label={tr('ariaHostName')} placeholder={tr('phHostName')} value={hostName ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { hostName: event.currentTarget.value || undefined }) }} />
-                <input className={css.input} aria-label={tr('ariaSshUser')} placeholder={tr('phUser')} value={user ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { user: event.currentTarget.value || undefined }) }} />
-                <input className={`${css.input} ${css.inputSmall}`} aria-label={tr('ariaSshPort')} placeholder={tr('phPort')} inputMode="numeric" value={port === undefined ? '' : String(port)} disabled={busy} onChange={(event) => { const raw = event.currentTarget.value.trim(); edit(index, { port: raw === '' ? undefined : (/^\d+$/u.test(raw) ? Number(raw) : NaN) }) }} />
+                <input className={css.input} aria-label={host ? `${tr('ariaHostName')}: ${host}` : tr('ariaHostName')} placeholder={tr('phHostName')} value={hostName ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { hostName: event.currentTarget.value || undefined }) }} />
+                <input className={css.input} aria-label={host ? `${tr('ariaSshUser')}: ${host}` : tr('ariaSshUser')} placeholder={tr('phUser')} value={user ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { user: event.currentTarget.value || undefined }) }} />
+                <input className={`${css.input} ${css.inputSmall}`} aria-label={host ? `${tr('ariaSshPort')}: ${host}` : tr('ariaSshPort')} placeholder={tr('phPort')} inputMode="numeric" value={port === undefined ? '' : String(port)} disabled={busy} onChange={(event) => { const raw = event.currentTarget.value.trim(); edit(index, { port: raw === '' ? undefined : (/^\d+$/u.test(raw) ? Number(raw) : NaN) }) }} />
               </div>
             )}
             {rowError && <p id={`bundsh-git-host-${index}-error`} className={css.error}>{rowError}</p>}

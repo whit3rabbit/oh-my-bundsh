@@ -158,7 +158,7 @@ test('keeps arguments that its field cannot show, and does not let them be edite
   const args = ['-c', 'cd /srv\nexec server', '--sep', '', ' x ']
   state.servers = [{ ...local, raw: { ...local.raw, args } }]
   show()
-  await click('Edit')
+  await click('Edit: notes')
   await type('Value of variable 1', 'new')
   expect(all<HTMLTextAreaElement>('textarea')[0]!.disabled).toBe(true)
   expect(text()).toContain('Change them in cordis.patch.yml')
@@ -171,7 +171,7 @@ test('keeps arguments that its field cannot show, and does not let them be edite
 test('edits a server without its secrets, and keeps the form when the servers changed elsewhere', async () => {
   state.servers = [{ ...remote, raw: { ...remote.raw, oauth: undefined, headers: { Authorization: 'Bearer ${credential:MCP_WEB_TOKEN}' } } }]
   show()
-  await click('Edit')
+  await click('Edit: web')
   await type('Address', 'https://web.example/v2')
   refusal = { status: 409, error: 'The servers changed elsewhere.' }
   state = { ...state, revision: 'r2' }
@@ -196,7 +196,7 @@ test('switches, tests and removes', async () => {
   expect(text()).toContain('demo-tracker')
   expect(text()).toContain('it broke')
 
-  await click('Test')
+  await click('Test: notes')
   await until(() => text().includes('It works. Tools: read, write'))
   expect(sent('test')).toEqual([{ name: 'notes' }])
 
@@ -213,7 +213,7 @@ test('switches, tests and removes', async () => {
   expect(sent('switch')).toEqual([{ revision: 'r1', id: 'mcp-server-notes', enabled: false }, { revision: 'r1', id: 'mcp-server-notes', enabled: true }])
 
   refusal = { status: 400, error: 'It did not work.' }
-  await click('Remove')
+  await click('Remove: notes')
   await until(() => text().includes('This also deletes the secrets'))
   expect(sent('remove')).toEqual([])
   all<HTMLButtonElement>('[role=dialog] button').find(button => button.textContent === 'Remove')!.click()

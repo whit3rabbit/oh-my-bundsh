@@ -46,12 +46,16 @@ const MOVES: string[] = []
 /** Labels that name nothing. */
 const LONE_LABELS: string[] = []
 /** Looks of a button that the engine does not have, so it looks like text. */
-const UNKNOWN_LOOKS = ['themes/src/client/BackgroundSection.tsx secondary', 'themes/src/client/ThemesPage.tsx danger', 'themes/src/client/ThemesPage.tsx secondary']
-/** What axe-core finds on our pages. */
-const FOUND = [
-  'Git: color-contrast', 'Providers: aria-required-children', 'Providers: color-contrast', 'Side card: color-contrast',
-  'Side card: label-content-name-mismatch', 'Skills: aria-valid-attr-value', 'Themes: color-contrast',
+const UNKNOWN_LOOKS: string[] = []
+/** Controls with a native `title`. It never shows on keyboard focus or touch. */
+const TITLED = [
+  // They repeat the name, which the row below or the list shows in full.
+  'model-switch/src/client/ModelPicker.tsx button',
+  // One on each line. Its name for screen readers is the same.
+  'sidebar/src/client/diff/diff-rows.tsx button',
 ]
+/** What axe-core finds on our pages. */
+const FOUND: string[] = []
 
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort()
 
@@ -161,6 +165,18 @@ describe('sources', () => {
       .filter(look => !known.includes(look)).map(look => `${path} ${look}`))
     expect(sorted(wrong)).toEqual(sorted(UNKNOWN_LOOKS))
   })
+
+  test('a control has no native title, which never shows on keyboard focus or touch', () => {
+    const wrong = files('*/src/**/*.tsx').flatMap(({ path, text }) => ['button', 'Button', 'ui.Button', 'a', 'input', 'Input', 'select', 'textarea', 'summary', 'Switch', 'ui.Switch']
+      .flatMap(name => [...tags(text, name)].filter(({ tag }) => /\stitle=/u.test(tag)).map(() => `${path} ${name}`)))
+    expect(sorted(wrong)).toEqual(sorted(TITLED))
+  })
+
+  test('no text is smaller than 11px', () => {
+    const wrong = sheets.flatMap(({ path, rules }) => rules.filter(({ body }) => [...body.matchAll(/(?:^|[;\s])font(?:-size)?:[^;]*?\b([\d.]+)px/gu)].some(match => Number(match[1]) < 11))
+      .map(({ selectors }) => `${path} ${selectors.join(', ')}`))
+    expect(wrong).toEqual([])
+  })
 })
 
 const chrome = (): Promise<Browser> => chromium.launch({
@@ -176,7 +192,7 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
     const { part, wrong } = await page.evaluate(async () => {
       const ours = '[data-plugin^="@bundsh/"]'
       const { axe } = window as unknown as { axe: { run(context: object, options: object): Promise<{ violations: { id: string; nodes: { html: string; any: { message: string }[] }[] }[] }> } }
-      const { violations } = await axe.run({ include: [[ours]] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })
+      const { violations } = await axe.run({ include: [[ours]] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], rules: { 'target-size': { enabled: true } } })
       return {
         part: [...document.querySelectorAll('h1, h2')].some(title => title.getClientRects().length > 0 && title.closest(ours) !== null),
         wrong: violations.map(({ id, nodes }) => ({ id, first: `${nodes[0]!.html.slice(0, 200)} ${nodes[0]!.any.map(({ message }) => message).join(' ')}` })),

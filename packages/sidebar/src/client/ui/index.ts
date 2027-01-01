@@ -15,6 +15,7 @@ export {
   type GitFileStatus,
   type GitStatusView,
   type GitTone,
+  gitToneLabel,
   invalidateGitStatus,
   statusOfXY,
   useGitStatus,
@@ -38,8 +39,11 @@ export {
   type IconButtonProps,
   Notice,
   SectionHeader,
+  Spoken,
   StatusBadge,
   type StatusTone,
+  Tip,
+  type TipProps,
 } from './kit.tsx'
 export { LoadingIndicator, type LoadingIndicatorProps } from './loading-indicator.tsx'
 export { Menu, MenuSurface } from './menu.tsx'

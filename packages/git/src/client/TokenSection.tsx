@@ -190,12 +190,12 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
                     </div>
                   </div>
                   {showToggle && (
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => { void toggleEnv(entry.kind, !entry.allowed) }}>
+                    <Button variant="outline" size="sm" disabled={busy} aria-label={`${entry.allowed ? tr('stopEnv') : tr('allowEnv')}: ${entry.envVar}`} onClick={() => { void toggleEnv(entry.kind, !entry.allowed) }}>
                       {entry.allowed ? tr('stopEnv') : tr('allowEnv')}
                     </Button>
                   )}
                   {entry.host !== undefined && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void importEnv(entry.kind, entry.host!) }}>
+                    <Button variant="ghost" size="sm" disabled={busy} aria-label={`${tr('importFor', { host: entry.host })}: ${entry.envVar}`} onClick={() => { void importEnv(entry.kind, entry.host!) }}>
                       {tr('importFor', { host: entry.host })}
                     </Button>
                   )}
@@ -306,14 +306,14 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
                     )}
                     {status?.cliSignedIn && <div className={css.hint}>{`${tr('signOutHint1')}${programFor(entry.kind)}${hasPat ? tr('signOutPat') : ''}${tr('signOutHint2')}${programFor(entry.kind)}${tr('signOutHint3')}`}</div>}
                   </div>
-                  <Button variant="outline" size="sm" disabled={busy || isChecking} onClick={() => { void checkHost(entry.kind, entry.host) }}>
+                  <Button variant="outline" size="sm" disabled={busy || isChecking} aria-label={`${isChecking ? tr('checking') : tr('checkStatus')}: ${entry.host}`} onClick={() => { void checkHost(entry.kind, entry.host) }}>
                     {isChecking ? tr('checking') : tr('checkStatus')}
                   </Button>
                   {hasPat && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void forgetPat(entry.kind, entry.host) }}>{tr('forgetPat')}</Button>
+                    <Button variant="ghost" size="sm" disabled={busy} aria-label={`${tr('forgetPat')}: ${entry.host}`} onClick={() => { void forgetPat(entry.kind, entry.host) }}>{tr('forgetPat')}</Button>
                   )}
                   {status?.cliSignedIn && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>{tr('signOut')}</Button>
+                    <Button variant="ghost" size="sm" disabled={busy} aria-label={`${tr('signOut')}: ${entry.host}`} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>{tr('signOut')}</Button>
                   )}
                 </li>
               )

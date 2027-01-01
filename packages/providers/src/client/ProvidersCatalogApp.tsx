@@ -502,7 +502,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
               variant="outline"
               size="sm"
               disabled={!writable || refreshing}
-              title={tr('refreshAllTitle')}
+              aria-describedby="bundsh-providers-refresh"
               onClick={() => void handleRefresh(refreshable)}
             >
               {asking.size > 0 ? tr('refreshingLeft', { count: asking.size }) : listing ? tr('updatingPrices') : tr('refreshAll', { count: refreshable.length })}
@@ -513,6 +513,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
           </ui.Button>
         </div>
       </header>
+      {tab === 'configured' && refreshable.length > 0 && <p id="bundsh-providers-refresh" className="bpv-hint">{tr('refreshAllTitle')}</p>}
 
       <div role="status" style={{ display: 'contents' }}>{toast && <div className="bpv-banner bpv-banner-ok">{toast}</div>}</div>
       {loadError && (
@@ -558,7 +559,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
             <span className="bpv-search-kbd" aria-hidden="true">/</span>
           )}
         </div>
-        <div className="bpv-tabs" role="tablist" aria-label={tr('tabsAria')}>
+        <div className="bpv-tabs" role="group" aria-label={tr('tabsAria')}>
           {FILTER_TABS.map(({ id, key }) => {
             const count = counts[id]
             const active = tab === id
@@ -566,8 +567,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
               <button
                 key={id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 className={active ? 'bpv-tab bpv-tab-active' : 'bpv-tab'}
                 onClick={() => setTab(id)}
               >

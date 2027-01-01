@@ -62,11 +62,27 @@ import type { GitLineCounts, GitStatusResult, SessionScope } from '../shell/api.
  * fetch in flight.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
 
 /** The semantic class of one changed path (drives the row's ink). */
 export type GitTone
   = | 'modified' | 'added' | 'deleted' | 'untracked' | 'renamed' | 'copied' | 'conflict'
+
+/** What a badge's letter stands for. */
+export function gitToneLabel(tone: GitTone): string {
+  switch (tone) {
+    case 'added': return t('gitStatusAdded')
+    case 'deleted': return t('gitStatusDeleted')
+    case 'untracked': return t('gitStatusUntracked')
+    case 'renamed': return t('gitStatusRenamed')
+    case 'conflict': return t('gitStatusConflict')
+    // A copy is an added path from the tree's point of view, and the
+    // `gitStatus*` vocabulary has no separate word for it.
+    case 'copied': return t('gitStatusAdded')
+    case 'modified': return t('gitStatusModified')
+  }
+}
 
 /** One path's git state, derived from its two-letter porcelain code. */
 export interface GitFileStatus {

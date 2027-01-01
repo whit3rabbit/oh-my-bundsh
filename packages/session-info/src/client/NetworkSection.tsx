@@ -10,6 +10,7 @@ import { bytes, clock, count, duration, indented, moment } from '../format.ts'
 import { engineAnswered, useTranslate, type Translate } from './locales.ts'
 import { Block, Figures, Fold, Mono, Pairs, Raw } from './parts.tsx'
 import { nameOf, titleOf, useNow } from './TraceSection.tsx'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './SessionInfo.module.css'
 
 /** Lanes that one row of the timeline grows to, and hosts with a row of their own. */
@@ -168,6 +169,7 @@ function Timeline({ run, placed, live, session, names, chosen, go, look, t }: {
               {lanesOf(items, MAX_LANES).map((lane, index) => (
                 <div className={css.lane} key={index}>
                   {lane.map((bar) => (
+                    <Tooltip delayMs={500} key={bar.key} label={bar.label} portal side="top">
                     <button
                       aria-label={bar.label}
                       aria-pressed={bar.key === selected}
@@ -175,12 +177,11 @@ function Timeline({ run, placed, live, session, names, chosen, go, look, t }: {
                       data-dim={item !== undefined && !belongs.has(bar.key) ? '' : undefined}
                       data-error={bar.failed ? '' : undefined}
                       data-kind={bar.kind}
-                      key={bar.key}
                       onClick={() => { setSelected(bar.key === selected ? undefined : bar.key) }}
                       style={{ insetInlineStart: `min(${place(bar.start)}, 100% - 6px)`, width: `${((bar.end - bar.start) / width) * 100}%` }}
-                      title={bar.label}
                       type="button"
                     />
+                    </Tooltip>
                   ))}
                 </div>
               ))}

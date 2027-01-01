@@ -34,7 +34,7 @@ import {
   type EndpointSignIn,
   type HeaderRow,
 } from './filter.ts'
-import { aboutModels, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
+import { aboutModels, aboutOf, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
 import { hostText } from './host-text.ts'
 import { trOf, type Key, type Translate } from './locales.ts'
 import { ModelPrice } from './ModelPrice.tsx'
@@ -682,6 +682,7 @@ export function ProviderSetupView({
             {listing === 'loaded' && listedModels.length === 0 && (
               <p className="bpv-hint">{tr('noModelsReturned')}</p>
             )}
+            {allModelChoices.some(model => aboutOf(about, model.id)?.price !== undefined) && <p className="bpv-hint">{tr('priceTitle')}</p>}
             <div className="bpv-model-list">
               {allModelChoices.map((model) => {
                 const checked = selectedIds.has(model.id)
@@ -695,7 +696,7 @@ export function ProviderSetupView({
                         disabled={saving}
                         onChange={() => toggleModel(selectedItem)}
                       />
-                      <span className="bpv-model-id" title={model.id}>
+                      <span className="bpv-model-id">
                         {model.name ? `${model.name} (${model.id})` : model.id}
                       </span>
                       <ModelPrice about={about} model={model.id} t={t} />

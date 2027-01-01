@@ -8,6 +8,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - Terminals: **Cmd+Shift+Period** (Ctrl+Shift+Period on Windows and Linux) leaves the terminal, which gives every Tab to its program. **Cmd+Shift+Comma** (Ctrl+Shift+Comma) turns on a screen reader mode, in which a screen reader can read the output. [How they work](packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader). Change the keys under **Settings > General > Keyboard shortcuts**
 - Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
+- Charts in cards: **Show data** opens the numbers as a table. Lines also differ in their dashes and points, not only in color
+- **Session info**: a failed call says so and has a cross, the chart of the context has a table, and the prices used are on the page
 
 ### Fixed
 
@@ -21,6 +23,13 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Sidebar: windows and cards take the keyboard when they open and give it back when they close. Shift+F10 opens the menu of a tab, a changed file and a commit, also on a Mac. Escape in the message box no longer cancels an upload
 - Files: saving a file without a preview, such as code, keeps the cursor and the undo history. Before, the editor was loaded again after each save
 - Screen readers hear that a file was saved, could not be saved or changed on disk, more results on the pages of the plugins, and which field an error belongs to
+- Tooltips of the sidebar's buttons, files and changes also show when the keyboard reaches them. Before, they needed a mouse
+- Facts that only a mouse could find are on the page: the limits of runs in **Inbox**, why a skill cannot be switched on, and the unit of the prices in **Providers**
+- Buttons in lists say what they belong to, such as "Remove: notes", in **Skills**, **MCP**, **Git** and **Themes**. Each model menu of **Model switch** says what it is for
+- Files: a folder with changes has a dot, and screen readers hear the state of a file in words
+- Badges in **Providers** and **Git** and the small text of **Side card** have enough contrast. No text of the plugins is smaller than 11 px, and the small buttons of the sidebar are easier to hit
+- **Settings > Git**: the arrow keys go through the tabs
+- **Themes**: **Get template** and others look like buttons, not like plain text
 
 ## [0.0.8] - 2027-01-01
 

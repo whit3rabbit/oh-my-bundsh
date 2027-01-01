@@ -17,6 +17,8 @@ const CSS = `
 .bsm-banner-err{border-color:rgba(239,68,68,0.45);color:var(--dsw-alias-state-error-primary,#ef4444)}
 .bsm-summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:12px;color:var(--dsw-alias-label-secondary)}
 .bsm-summary strong{color:var(--dsw-alias-label-primary);font-weight:600}
+.bsm-placement{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.bsm-panel{display:flex;flex-direction:column;gap:16px}
 .bsm-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .bsm-search{flex:1;min-width:200px}
 .bsm-select{height:30px;padding:0 10px;border-radius:var(--dsw-radius-sm,6px);border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}

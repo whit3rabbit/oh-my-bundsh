@@ -20,7 +20,7 @@ import { IconListPenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives
  */
 import { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
-import { IconButton } from '../ui/index.ts'
+import { IconButton, Tip } from '../ui/index.ts'
 import css from './preview.module.css'
 
 /** Fewer headings than this and the button stays hidden (no outline value). */
@@ -142,16 +142,16 @@ export function MdToc({ scopeSelector }: { readonly scopeSelector?: string } = {
       {open && showOutline && (
         <div className={css.tocPanel} data-dsh-md-toc-panel>
           {entries.map((entry, index) => (
-            <button
-              key={index}
-              type="button"
-              className={css.tocItem}
-              data-level={entry.level}
-              title={entry.text}
-              onClick={() => { jump(entry) }}
-            >
-              <span className={css.tocItemText}>{entry.text}</span>
-            </button>
+            <Tip key={index} row clipped label={entry.text}>
+              <button
+                type="button"
+                className={css.tocItem}
+                data-level={entry.level}
+                onClick={() => { jump(entry) }}
+              >
+                <span className={css.tocItemText}>{entry.text}</span>
+              </button>
+            </Tip>
           ))}
         </div>
       )}

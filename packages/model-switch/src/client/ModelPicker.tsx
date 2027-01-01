@@ -45,6 +45,8 @@ export interface ModelPickerProps {
   disabled?: boolean
   className?: string
   placement?: 'top' | 'bottom'
+  /** What the model is for, when several pickers are on a page. */
+  purpose?: string
 }
 
 type Pane = 'root' | 'model' | 'effort'
@@ -58,7 +60,7 @@ interface EffortChoice {
 
 export function ModelPicker({
   sessionId, access, value, onChange, t, disabled, className,
-  placement = 'bottom',
+  placement = 'bottom', purpose,
 }: ModelPickerProps) {
   const [catalog, setCatalog] = useState<ModelCatalogLike | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -297,7 +299,7 @@ export function ModelPicker({
         ref={triggerRef}
         type="button"
         className={css.trigger}
-        aria-label={triggerAria}
+        aria-label={purpose === undefined ? triggerAria : `${purpose}: ${triggerAria}`}
         aria-haspopup={pane === 'model' ? 'dialog' : 'menu'}
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
@@ -385,7 +387,6 @@ export function ModelPicker({
                             aria-checked={isSelected}
                             className={css.option}
                             key={model.id}
-                            title={model.name}
                             disabled={disabled}
                             onClick={() => { chooseModel(group.id, model.id) }}
                           >

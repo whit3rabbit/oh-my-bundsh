@@ -142,7 +142,7 @@ export function ProfilesSection({ state, onChange, t }: { state: State; onChange
                     {profile.values['user.signingkey'] ? tr('signedSuffix') : ''}
                   </div>
                 </div>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => { editExisting(profile) }}>{tr('edit')}</Button>
+                <Button variant="outline" size="sm" disabled={busy} aria-label={`${tr('edit')}: ${profile.label}`} onClick={() => { editExisting(profile) }}>{tr('edit')}</Button>
                 <Button variant="ghost" size="sm" disabled={busy} aria-label={tr('ariaRemoveProfile', { name: profile.label })} onClick={() => { void remove(profile) }}>{tr('remove')}</Button>
               </div>
             </li>

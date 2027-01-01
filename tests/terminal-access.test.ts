@@ -25,11 +25,20 @@ test.concurrent.skipIf(process.platform === 'win32').each([
     await page.addInitScript((value) => { Object.defineProperty(navigator, 'platform', { value }) }, platform)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
+    // What the shell wrote since the last terminal was opened. Keys that come before it are lost.
+    let output = ''
+    page.on('websocket', socket => socket.on('framereceived', ({ payload }) => { if (payload.toString().includes('"type":"output"')) output += payload.toString() }))
+    const shell = async (): Promise<void> => {
+      const deadline = Date.now() + 10_000
+      while (output === '' && Date.now() < deadline) await Bun.sleep(50)
+      expect(output).not.toBe('')
+    }
     await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!)
     const later = page.getByText('Later', { exact: true })
     await later.waitFor().then(() => later.click())
 
     const use = async (input: Locator, page: Page, mirror: string): Promise<void> => {
+      await shell()
       await input.focus()
       const name = await input.getAttribute('aria-label')
       expect(name).toMatch(/^.+\. Leave with .*Period\. Screen reader mode: .*Comma$/u)
@@ -63,6 +72,7 @@ test.concurrent.skipIf(process.platform === 'win32').each([
 
     // The sidebar's own, in the bottom panel
     await page.getByRole('button', { name: 'Expand bottom panel' }).first().click()
+    output = ''
     await page.getByRole('button', { name: 'Terminal', exact: true }).last().click()
     const own = page.locator('[data-dsh-bottom-terminal] textarea')
     await own.waitFor({ state: 'attached' })

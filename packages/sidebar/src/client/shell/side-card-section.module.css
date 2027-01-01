@@ -32,14 +32,14 @@
   font-size: 11px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 /* A one-line explanation inside a group card. */
 .groupHint {
   margin: 0;
   padding: 0 2px 4px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -81,7 +81,7 @@
 .guideEmpty {
   margin: 0;
   padding: 12px 2px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -126,7 +126,7 @@
 .count {
   font-size: 11px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
 }
 .grid {
@@ -171,7 +171,7 @@
 }
 .cardText { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
 .cardTitle { min-width: 0; font-weight: 500; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
-.cardDesc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+.cardDesc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 /* A read-only inventory row (a type the host owns, issue 874): it carries no switch,
    so its title stays secondary to the switchable cards above it. */
 .cardHost .cardTitle { color: var(--dsw-alias-label-secondary); }
@@ -201,7 +201,7 @@
 .hostChevron { flex: none; transition: transform 120ms ease; }
 .hostChevronOpen { transform: rotate(90deg); }
 .hostToggleLabel { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; }
-.hostHint { margin: 0; padding: var(--ds-sidebar-space-2) 0 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.hostHint { margin: 0; padding: var(--ds-sidebar-space-2) 0 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
 .addCard {
   composes: button from "../ui/kit.module.css";
   justify-content: flex-start;
@@ -224,7 +224,7 @@
   min-width: 0;
 }
 .title { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
-.desc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+.desc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .control {
   flex: none;
   display: flex;
@@ -287,7 +287,7 @@
 }
 .pluginList { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; }
 .pluginTopicBtn { width: 100%; }
-.pluginEmpty { padding: 20px 0; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.pluginEmpty { padding: 20px 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .pluginEntry { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); min-width: 0; }
 .pluginEntryHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .pluginEntryActions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
@@ -316,7 +316,7 @@
   min-width: 0;
 }
 .pluginGroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.pluginGroupHeading { font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-tertiary); }
+.pluginGroupHeading { font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
 .openWithEditorRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto auto; gap: 8px; align-items: center; min-width: 0; }
 .openWithEditorInput, .openWithEditorTemplate { width: 100%; min-width: 0; }
 .openWithFamily { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); white-space: nowrap; cursor: pointer; }
@@ -410,7 +410,7 @@
   }
   .groupPane { padding: 12px; }
 }
-.subHeading { padding-top: 12px; font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-tertiary); }
+.subHeading { padding-top: 12px; font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
 .card:last-child, .popupRow:last-child, .patternsRow:last-child, .row:last-child { border-bottom: 0; }
 .dialogContent {
   flex: 1 1 auto;

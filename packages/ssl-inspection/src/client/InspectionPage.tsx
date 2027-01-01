@@ -1,7 +1,7 @@
 /** The proxy: what went through it, what waits, and how programs and browsers get to use it. */
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, Input, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, SegmentedControl, Switch, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, type Body, type Detail, type Exchange, type State, type TlsInfo } from '../shared.ts'
 import { duration, matchesHost, outcomeOf, size, targetOf } from '../view.ts'
 import css from './InspectionPage.module.css'
@@ -104,7 +104,7 @@ function Row({ exchange, bypass, tr }: { exchange: Exchange; bypass: ((host: str
       <span className={css.dot} data-tone={tone} aria-hidden="true" />
       {exchange.method === undefined
         ? <span className={css.name} title={target}>{target}</span>
-        : <button type="button" className={css.name} title={target} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button>}
+        : <Tooltip label={target} side="top" delayMs={500} onlyWhenClipped portal><button type="button" className={css.name} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button></Tooltip>}
       <span className={css.outcome} data-tone={tone}>{outcomeText(exchange, tr)}</span>
       <span className={css.details}>
         <span>{new Date(exchange.at).toLocaleTimeString()}</span>

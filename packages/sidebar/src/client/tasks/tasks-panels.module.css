@@ -641,7 +641,7 @@
   border-radius: 3px;
   background: var(--dsw-alias-bg-layer-1);
   font-family: var(--ds-font-family-code, monospace);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dsw-alias-state-error-primary);
   white-space: nowrap;
 }

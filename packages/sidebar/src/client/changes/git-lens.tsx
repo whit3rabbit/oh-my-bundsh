@@ -38,6 +38,7 @@ import { api, SidebarApiError } from '../shell/api.ts'
 import { menuByKey } from '../shell/own-focus.ts'
 import { usePolling } from '../shell/use-polling.ts'
 import {
+  gitToneLabel,
   ActionButton,
   ConfirmDialog,
   IconButton,
@@ -51,6 +52,7 @@ import {
   useGitStatus,
   WorkbenchSection,
   WorkbenchStack,
+  Tip,
 } from '../ui/index.ts'
 import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-parts.tsx'
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
@@ -337,29 +339,31 @@ const FileRow = memo((props: {
   return (
     <div className={css.row} style={{ paddingLeft: props.depth * 12 + 8 }} data-row={node.path} data-selected={selected ? 'true' : undefined}>
       <IndentGuides depth={props.depth} />
-      <button
-        type="button"
-        className={css.rowMain}
-        data-path={node.path}
-        title={node.path}
-        onClick={() => { props.onPreview(node, staged) }}
-        onContextMenu={(event) => { props.onContextMenu(event, node, staged) }}
-        onKeyDown={menuByKey}
-      >
-        <span className={css.rowIcon} aria-hidden="true">{props.glyph(node.path)}</span>
-        <span className={css.rowName}>{node.name}</span>
-        <StatusBadge tone={BADGE_TONE[node.status.tone]} title={node.path}>{node.status.letter}</StatusBadge>
-        {/* The row's own line counts (#131): read straight off the node, so a
-            poll that answered different numbers re-renders this row with them. */}
-        <LineCounts counts={node.counts} />
-      </button>
+      <Tip row label={`${node.path}\n${gitToneLabel(node.status.tone)}`}>
+        <button
+          type="button"
+          className={css.rowMain}
+          data-path={node.path}
+          onClick={() => { props.onPreview(node, staged) }}
+          onContextMenu={(event) => { props.onContextMenu(event, node, staged) }}
+          onKeyDown={menuByKey}
+        >
+          <span className={css.rowIcon} aria-hidden="true">{props.glyph(node.path)}</span>
+          <span className={css.rowName}>{node.name}</span>
+          <StatusBadge tone={BADGE_TONE[node.status.tone]} word={gitToneLabel(node.status.tone)}>{node.status.letter}</StatusBadge>
+          {/* The row's own line counts (#131): read straight off the node, so a
+              poll that answered different numbers re-renders this row with them. */}
+          <LineCounts counts={node.counts} />
+        </button>
+      </Tip>
       {discardable && (
         <IconButton
           size="sm"
           className={`${css.rowAction} ${css.rowDiscard}`}
           disabled={busy}
           data-action="discard"
-          label={t('discard')}
+          label={`${t('discard')} ${node.name}`}
+          title={t('discard')}
           icon={DISCARD_ICON}
           onClick={() => { props.onDiscard(node) }}
         />
@@ -369,7 +373,8 @@ const FileRow = memo((props: {
         className={css.rowAction}
         disabled={busy}
         data-action={staged ? 'unstage' : 'stage'}
-        label={action}
+        label={`${action} ${node.name}`}
+        title={action}
         icon={staged
           ? MINUS_ICON
           : <IconPlusOutlineRegular size={12} />}
@@ -423,30 +428,32 @@ const DirRow = memo((props: {
   return (
     <div className={css.row} style={{ paddingLeft: props.depth * 12 + 8 }} data-row={node.path}>
       <IndentGuides depth={props.depth} />
-      <button
-        type="button"
-        className={css.dirRow}
-        data-dir={node.path}
-        aria-expanded={open}
-        title={node.path}
-        onClick={() => { props.onToggle(key) }}
-      >
-        <span className={css.chevron} data-open={open ? 'true' : undefined} aria-hidden="true">
-          <IconChevronRightOutlineRegular size={12} />
-        </span>
-        <span className={css.rowIcon} aria-hidden="true">{props.folderGlyph(node.path, open)}</span>
-        <span className={css.dirLabel}>
-          {dirPrefix !== '' && <span className={css.dirPath}>{dirPrefix}</span>}
-          <span className={css.dirName}>{dirLeaf}</span>
-        </span>
-      </button>
+      <Tip row label={node.path}>
+        <button
+          type="button"
+          className={css.dirRow}
+          data-dir={node.path}
+          aria-expanded={open}
+          onClick={() => { props.onToggle(key) }}
+        >
+          <span className={css.chevron} data-open={open ? 'true' : undefined} aria-hidden="true">
+            <IconChevronRightOutlineRegular size={12} />
+          </span>
+          <span className={css.rowIcon} aria-hidden="true">{props.folderGlyph(node.path, open)}</span>
+          <span className={css.dirLabel}>
+            {dirPrefix !== '' && <span className={css.dirPath}>{dirPrefix}</span>}
+            <span className={css.dirName}>{dirLeaf}</span>
+          </span>
+        </button>
+      </Tip>
       {props.discardable && (
         <IconButton
           size="sm"
           className={`${css.rowAction} ${css.rowDiscard}`}
           disabled={busy}
           data-action="discard"
-          label={t('discard')}
+          label={`${t('discard')} ${node.path}`}
+          title={t('discard')}
           icon={DISCARD_ICON}
           onClick={(event) => {
             event.stopPropagation()
@@ -458,7 +465,8 @@ const DirRow = memo((props: {
         size="sm"
         className={css.rowAction}
         disabled={busy}
-        label={action}
+        label={`${action} ${node.path}`}
+        title={action}
         icon={staged
           ? MINUS_ICON
           : <IconPlusOutlineRegular size={12} />}

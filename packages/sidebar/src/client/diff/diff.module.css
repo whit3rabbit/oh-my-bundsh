@@ -9,7 +9,7 @@
 .rows { padding: 4px 0 8px; font-family: var(--ds-font-family-code, monospace); font-size: 11px; }
 .row { display: flex; align-items: flex-start; gap: 5px; padding: 0 10px; line-height: 18px; cursor: default; }
 .row[data-folded='true'] { cursor: pointer; }
-.lineNo { flex: none; width: 2.5em; color: var(--dsw-alias-label-tertiary); text-align: right; user-select: none; font-size: 10px; }
+.lineNo { flex: none; width: 2.5em; color: var(--dsw-alias-label-tertiary); text-align: right; user-select: none; font-size: 11px; }
 .sign { flex: none; width: 1em; text-align: center; user-select: none; font-weight: 700; }
 
 .row[data-kind='del'] .sign, .row[data-kind='del'] .text { color: var(--dsw-alias-state-error-primary); }
@@ -71,7 +71,7 @@
 .fileChevronExpanded { transform: rotate(90deg); }
 .filePath { font-family: var(--ds-font-family-code, monospace); color: var(--dsw-alias-label-primary); word-break: break-all; min-width: 0; }
 .fileOld { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-tertiary); font-family: var(--ds-font-family-code, monospace); }
-.fileTag { flex: none; border-radius: 4px; font-size: 10px; line-height: 16px; padding: 0 5px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+.fileTag { flex: none; border-radius: 4px; font-size: 11px; line-height: 16px; padding: 0 5px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
 .fileStats { margin-left: auto; flex: none; display: inline-flex; gap: 5px; font: var(--dsw-font-xxxs-11); }
 .statAdd { color: var(--dsw-alias-state-success-primary); }
 .statDel { color: var(--dsw-alias-state-error-primary); }

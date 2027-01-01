@@ -118,6 +118,8 @@
 .target:hover { fill: var(--dsw-alias-interactive-bg-hover); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .key { display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; border-radius: 2px; }
+.sign { margin-inline-end: 6px; vertical-align: -2px; }
+.data { min-height: 24px; margin-top: 4px; font-size: 12px; }
 .tip { position: absolute; display: flex; flex-direction: column; max-width: 220px; padding: 6px 10px; border-radius: 8px; background: var(--dsw-alias-tooltip-bg); color: var(--dsw-alias-tooltip-label); font-size: 12px; pointer-events: none; }
 .pie { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
 .pie svg { width: 150px; }

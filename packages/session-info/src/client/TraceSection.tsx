@@ -10,6 +10,7 @@ import { bytes, clock, compact, costText, count, dollars, duration, moment, perc
 import { engineAnswered, useTranslate, type Translate } from './locales.ts'
 import type { Target } from './NetworkSection.tsx'
 import { Block, Figures, Fold, Json as JsonView, Mono, Pairs } from './parts.tsx'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './SessionInfo.module.css'
 
 /** Requests under one call. The rest are in the Network section. */
@@ -90,7 +91,8 @@ function ContextChart({ requests, t }: { requests: readonly Request[]; t: Transl
   const tr = useTranslate(t)
   const most = Math.max(1, ...requests.map((request) => request.context))
   return (
-    <div className={css.chart}>
+    <>
+    <div aria-label={tr('contextPerRequest')} className={css.chart} role="img">
       {requests.map((request) => (
         <div
           className={css.chartBar}
@@ -104,6 +106,24 @@ function ContextChart({ requests, t }: { requests: readonly Request[]; t: Transl
         </div>
       ))}
     </div>
+    {requests.length === 0 ? null : (
+      <Fold title={tr('asTable')}>
+        <table className={css.table}>
+          <thead><tr><th>{tr('entries')}</th><th className={css.number}>{tr('input')}</th><th className={css.number}>{tr('cacheRead')}</th>{requests.some(request => request.error) ? <th>{tr('state')}</th> : null}</tr></thead>
+          <tbody>
+            {requests.map((request) => (
+              <tr key={request.entry}>
+                <td>{request.entry}</td>
+                <td className={css.number}>{compact(request.context)}</td>
+                <td className={css.number}>{compact(request.cacheRead)}</td>
+                {request.error ? <td className={css.error}>{tr('failed')}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Fold>
+    )}
+    </>
   )
 }
 
@@ -225,10 +245,11 @@ function SpanRow({ span, start, width, end, live, session, requests, target, go,
   const first = span.kind === 'model' && span.firstToken !== null ? ((span.firstToken - span.start) / width) * 100 : 0
   return (
     <>
-      <button className={css.span} ref={row} data-open={open ? '' : undefined} onClick={() => { setOpen(!open) }} title={nameOf(span)} type="button">
+      <Tooltip delayMs={500} label={nameOf(span)} onlyWhenClipped portal side="top">
+      <button aria-expanded={open} className={css.span} ref={row} data-open={open ? '' : undefined} onClick={() => { setOpen(!open) }} type="button">
         <span className={css.spanName} data-depth={span.kind === 'sub' ? '1' : '0'}>
           <span className={css.dot} data-error={failed(span) ? '' : undefined} data-kind={span.kind} />
-          {nameOf(span)}
+          {nameOf(span)}{failed(span) ? <span className={css.error}> {tr('failed')}</span> : null}
         </span>
         <span className={css.track}>
           {first > 0 ? <span className={css.bar} data-kind="firstToken" style={{ insetInlineStart: `${from}%`, width: `${first}%` }} /> : null}
@@ -243,12 +264,14 @@ function SpanRow({ span, start, width, end, live, session, requests, target, go,
           {span.kind === 'waiting' ? (live ? duration(end - span.start, tr) : tr('noResultYet')) : duration(span.end - span.start, tr)}
         </span>
       </button>
+      </Tooltip>
       {requests?.slice(0, MAX_REQUESTS).map(({ event, key, calls }) => {
         const at = Math.min(100, ((event.at - start) / width) * 100)
         const size = event.ms === undefined ? (event.state === 'open' ? 100 : 0) : (event.ms / width) * 100
         const label = `${hostOf(event, tr)} · ${outcomeOf(event, tr)}`
         return (
-          <button className={`${css.span} ${css.request}`} key={key} onClick={() => { go({ section: 'network', request: key }) }} title={tr('openInNetworkTitle', { label })} type="button">
+          <Tooltip delayMs={500} key={key} label={tr('openInNetworkTitle', { label })} portal side="top">
+          <button aria-description={tr('openInNetworkTitle', { label })} className={`${css.span} ${css.request}`} onClick={() => { go({ section: 'network', request: key }) }} type="button">
             <span className={css.spanName} data-depth="1">
               <span className={css.dot} data-error={isFailed(event) ? '' : undefined} data-kind="request" />
               {label}{calls.length > 1 ? <span className={css.faded}>{tr('maybeSuffix')}</span> : null}
@@ -258,6 +281,7 @@ function SpanRow({ span, start, width, end, live, session, requests, target, go,
             </span>
             <span className={css.spanTime}>{event.ms === undefined ? '' : duration(event.ms, tr)}</span>
           </button>
+          </Tooltip>
         )
       })}
       {requests !== undefined && requests.length > MAX_REQUESTS ? (

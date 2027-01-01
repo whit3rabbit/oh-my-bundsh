@@ -170,6 +170,8 @@ describe('files that are open while they change', () => {
       } }],
     })
     const engine: Record<string, unknown> = new Proxy({
+      // One component, as the engine's is: a new one for each access would draw its child anew.
+      Tooltip: ({ children }: Record<string, unknown>) => children,
       Modal: ({ open, children, footer }: Record<string, unknown>) => open ? React.createElement('div', { role: 'dialog' }, children, footer) : null,
     } as Record<string, unknown>, { get: (known, name: string) => known[name] ?? (/^[A-Z]/.test(name) ? ({ children }: { children?: unknown }) => children ?? null : undefined) })
     const module = { exports: {} }
@@ -389,7 +391,7 @@ describe('files that are open while they change', () => {
       ...scope, expanded: ['/w/folder'], revealed: [], onToggle: () => {}, onOpenFile: () => {}, onReferenceFile: () => {},
       refreshTick: 0, onUploadRequest: () => {}, busy: false,
     }))
-    const row = (path: string): any => page.document.querySelector(`[title="${path}"]`)
+    const row = (path: string): any => page.document.querySelector(`[data-dsh-tree-path="${path}"]`)
     await until(() => row('/w/z.txt') && row('/w/folder/a.txt'))
     row('/w/folder').dispatchEvent(new page.MouseEvent('click', { bubbles: true, ctrlKey: true }))
     row('/w/z.txt').dispatchEvent(new page.MouseEvent('click', { bubbles: true, shiftKey: true }))

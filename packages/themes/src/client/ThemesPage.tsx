@@ -140,7 +140,7 @@ function ImportDialog({ ui, t, stage, onDone, onClose }: { ui: DshPrimitives; t:
       footer={(
         <div className="bth-footer">
           <ui.Button variant="ghost" onClick={onClose}>{t('cancel')}</ui.Button>
-          <ui.Button variant="secondary" disabled={!found || busy} onClick={() => void save(false)}>{t(found?.replaces ? 'replace' : 'save')}</ui.Button>
+          <ui.Button variant="outline" disabled={!found || busy} onClick={() => void save(false)}>{t(found?.replaces ? 'replace' : 'save')}</ui.Button>
           <ui.Button variant="primary" disabled={!found || busy} onClick={() => void save(true)}>{t(found?.replaces ? 'replaceUse' : 'saveUse')}</ui.Button>
         </div>
       )}
@@ -179,7 +179,7 @@ function ImportDialog({ ui, t, stage, onDone, onClose }: { ui: DshPrimitives; t:
             }}
           />
         </label>
-        <div><ui.Button variant="secondary" size="sm" disabled={!pasted.trim() || busy} onClick={() => void inspect([{ name: t('pastedTheme'), text: pasted }])}>{t('previewText')}</ui.Button></div>
+        <div><ui.Button variant="outline" size="sm" disabled={!pasted.trim() || busy} onClick={() => void inspect([{ name: t('pastedTheme'), text: pasted }])}>{t('previewText')}</ui.Button></div>
         {error && <div className="bth-error" role="alert">{error}</div>}
         <div role="status" style={{ display: 'contents' }}>{found && (
           <div className="bth-found">
@@ -239,7 +239,7 @@ export function ThemesPage({ ui, stage, t }: { ui: DshPrimitives; stage: Stage; 
         </div>
         <div className="bth-actions">
           <ui.Button variant="ghost" size="sm" onClick={() => { background.current?.scrollIntoView({ block: 'start' }) }}>{t('background')}</ui.Button>
-          <ui.Button variant="secondary" size="sm" onClick={() => { download('my-theme.json', `${JSON.stringify(template, null, 2)}\n`) }}>{t('getTemplate')}</ui.Button>
+          <ui.Button variant="outline" size="sm" onClick={() => { download('my-theme.json', `${JSON.stringify(template, null, 2)}\n`) }}>{t('getTemplate')}</ui.Button>
           <ui.Button variant="primary" size="sm" onClick={() => { setDialog({ kind: 'import' }) }}>{t('import')}</ui.Button>
         </div>
       </header>
@@ -249,8 +249,8 @@ export function ThemesPage({ ui, stage, t }: { ui: DshPrimitives; stage: Stage; 
           <Card t={t} name={t('engineDefault')} by={t('engineDefaultNote')} swatches={ENGINE} used={state.selected === null} busy={busy} onPick={() => void pick(null)} />
           {state.themes.map(card => (
             <Card key={card.id} t={t} name={card.name} by={describe(t, card)} swatches={card.swatches} used={state.selected === card.id} busy={busy} onPick={() => void pick(card.id)}>
-              <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDialog({ kind: 'export', card }) }}>{t('export')}</ui.Button>
-              {card.origin === 'user' && <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDialog({ kind: 'delete', card }) }}>{t('delete')}</ui.Button>}
+              <ui.Button variant="ghost" size="sm" disabled={busy} aria-label={`${t('export')}: ${card.name}`} onClick={() => { setDialog({ kind: 'export', card }) }}>{t('export')}</ui.Button>
+              {card.origin === 'user' && <ui.Button variant="ghost" size="sm" disabled={busy} aria-label={`${t('delete')}: ${card.name}`} onClick={() => { setDialog({ kind: 'delete', card }) }}>{t('delete')}</ui.Button>}
             </Card>
           ))}
         </ul>
@@ -288,7 +288,7 @@ export function ThemesPage({ ui, stage, t }: { ui: DshPrimitives; stage: Stage; 
           <div className="bth-form">
             <p>{t(dialog.card.background ? 'exportNoteBackground' : 'exportNote')}</p>
             <div className="bth-footer">
-              {([['dsh-theme-plugin/v1', 'exportDshTheme', 'secondary'], ['bundsh-theme/v1', 'exportBundsh', 'primary']] as const).map(([format, label, variant]) => (
+              {([['dsh-theme-plugin/v1', 'exportDshTheme', 'outline'], ['bundsh-theme/v1', 'exportBundsh', 'primary']] as const).map(([format, label, variant]) => (
                 <ui.Button key={format} variant={variant} onClick={() => {
                   const { id } = dialog.card
                   close()
@@ -312,7 +312,7 @@ export function ThemesPage({ ui, stage, t }: { ui: DshPrimitives; stage: Stage; 
           footer={(
             <div className="bth-footer">
               <ui.Button variant="ghost" onClick={close}>{t('cancel')}</ui.Button>
-              <ui.Button variant="danger" onClick={() => {
+              <ui.Button variant="outline" className="bth-danger" onClick={() => {
                 const { id } = dialog.card
                 close()
                 void act(async () => {

@@ -32,7 +32,7 @@ import clsx from 'clsx'
 import { useCallback, useMemo, useRef } from 'react'
 import { t } from '../locales/index.ts'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
-import { EmptyState, IconButton, StatusBadge } from '../ui/index.ts'
+import { EmptyState, IconButton, Spoken, StatusBadge } from '../ui/index.ts'
 import {
   formatMinutes,
   formatProgress,
@@ -282,7 +282,7 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                         <IconButton
                           size="sm"
                           className={css.treeCaretBtn}
-                          label={t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')}
+                          label={`${t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')} ${task.title}`}
                           title={t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')}
                           icon={collapsed
                             ? <IconChevronRightOutlineRegular size={12} />
@@ -347,7 +347,10 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                           </StatusBadge>
                         )}
                         {explicitEta !== null && (
-                          <span className={css.quietMonoMeta} title={t('timelineRemaining')}>{explicitEta}</span>
+                          <span className={css.quietMonoMeta} title={t('timelineRemaining')}>
+                            <Spoken>{t('timelineRemaining')}</Spoken>
+                            {explicitEta}
+                          </span>
                         )}
                         {node.discussionCount > 0 && (
                           <span className={clsx(css.quietDiscText, node.unresolvedDiscussionCount > 0 && css.quietDiscOpen)}>
@@ -373,9 +376,9 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                             <IconButton
                               size="sm"
                               className={css.rowQuickBtn}
-                              label={t(controlAction === 'pause'
+                              label={`${t(controlAction === 'pause'
                                 ? 'timelinePauseTask'
-                                : 'timelineResumeTask')}
+                                : 'timelineResumeTask')} ${task.title}`}
                               title={t(controlAction === 'pause'
                                 ? 'timelinePauseTask'
                                 : 'timelineResumeTask')}
@@ -392,7 +395,7 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                             <IconButton
                               size="sm"
                               className={css.rowQuickBtn}
-                              label={t('timelineQuickComment')}
+                              label={`${t('timelineQuickComment')} ${task.title}`}
                               title={t('timelineQuickComment')}
                               icon={<IconListPenOutlineRegular size={11} />}
                               onClick={(event) => {

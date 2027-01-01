@@ -65,6 +65,8 @@ beforeAll(async () => {
     } }],
   })
   const engine: Record<string, unknown> = new Proxy({
+    // One component, as the engine's is: a new one for each access would draw its child anew.
+    Tooltip: ({ children }: any) => children,
     Modal: ({ open, children, footer }: any) => open ? React.createElement('div', { role: 'dialog' }, children, footer) : null,
     // Like the engine's, it takes the focus only if asked, and gives it back to the control that it is told.
     Menu: ({ open, items, onSelect, onClose, autoFocus, returnFocus }: any) => {
