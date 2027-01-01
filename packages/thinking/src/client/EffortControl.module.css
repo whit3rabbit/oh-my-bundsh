@@ -237,7 +237,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: min(340px, calc(100vw - 24px));
+  width: min(380px, calc(100vw - 24px));
   padding: 14px 16px 12px;
   overflow: visible;
   border: 1px solid var(--dsw-alias-border-l1);
@@ -541,9 +541,10 @@
   box-shadow: none;
 }
 
+/* All labels share one cell, so a label with two lines makes the scale higher. */
 .scale {
-  position: relative;
-  height: 20px;
+  display: grid;
+  min-height: 20px;
   margin-top: 6px;
   animation: effortRise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) 90ms both;
 }
@@ -555,8 +556,10 @@
 }
 
 .scaleLabel {
-  position: absolute;
-  top: 0;
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
   left: calc(12px + (100% - 24px) * var(--bundsh-tick, 0));
   transform: translateX(-50%);
   padding: 0;
@@ -567,7 +570,7 @@
   color: var(--dsw-alias-label-tertiary);
   font: inherit;
   font-size: 12px;
-  line-height: 18px;
+  line-height: 16px;
   white-space: nowrap;
   cursor: pointer;
   transition: color 160ms ease;
@@ -590,12 +593,23 @@
   cursor: default;
 }
 
+/* The ends keep to the ends of the track and may wrap: "Provider default" on one line covers the next label. */
 .scaleLabel[data-edge='start'] {
+  left: 0;
   transform: none;
+  text-align: left;
 }
 
 .scaleLabel[data-edge='end'] {
-  transform: translateX(-100%);
+  left: 0;
+  justify-self: end;
+  transform: none;
+  text-align: right;
+}
+
+.scale:not([data-many]) .scaleLabel[data-edge] {
+  width: min-content;
+  white-space: normal;
 }
 
 .scaleLabel[data-current] {
