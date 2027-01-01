@@ -21,7 +21,7 @@ const CSS = `
 .bth-dot{height:9px;width:26px;border-radius:5px}
 .bth-name{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-weight:600}
 .bth-name span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bth-use{flex-shrink:0;font-size:11px;font-weight:500;color:var(--dsw-alias-state-business-primary)}
+.bth-use{flex-shrink:0;font-size:11px;font-weight:500;color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 60%,var(--dsw-alias-label-primary))}
 .bth-by{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bth-more{display:flex;gap:4px;padding:0 6px 6px}
 .bth-background{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2)}
@@ -37,6 +37,8 @@ const CSS = `
 .bth-row input[type=range]{flex:1 1 140px;max-width:260px;accent-color:var(--dsw-alias-state-business-primary)}
 .bth-value{min-width:44px;font-size:12px;font-variant-numeric:tabular-nums}
 .bth-hint{margin:-6px 0 0 84px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+/* Twice, to win over the color of the engine's button */
+.bth-danger.bth-danger{color:var(--dsw-alias-state-error-primary)}
 .bth-error{padding:8px 12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-state-error-primary)}
 .bth-form{display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:1.45}
 .bth-form p{margin:0}

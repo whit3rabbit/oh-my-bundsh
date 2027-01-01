@@ -357,7 +357,7 @@ async function configured(providers: Record<string, object>): Promise<void> {
   window.document.body.replaceChildren()
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
   root.render(requireReact('react').createElement(page));
-  (await until(() => all('[role=tab]').find(tab => tab.textContent === `Configured${Object.keys(providers).length}`))).click()
+  (await until(() => all('.bpv-tab').find(tab => tab.textContent === `Configured${Object.keys(providers).length}`))).click()
   await until(() => all('.bpv-card').length === Object.keys(providers).length)
 }
 const rows = (group: string) => all(`[role=group][aria-label^="${group}"] label`).map(row => row.textContent)
@@ -679,4 +679,24 @@ test('a provider of the user does not become a subscription by its name', async 
   (await button('Save')).click()
   await saved()
   expect(Object.keys(settings['llm-pi-ai']!.providers)).toEqual(['cline-2'])
+})
+
+test('Escape closes the form only while nothing would be lost, and every field has a name', async () => {
+  const escape = (): boolean => all('.bpv-detail')[0]!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  card('Ollama')!.click()
+  await until(() => all('.bpv-detail').length > 0)
+  escape()
+  // The keyboard goes on from the card.
+  await until(() => card('Ollama') && window.document.activeElement === card('Ollama'))
+
+  await openOllama()
+  await choose('model-a')
+  const unnamed = all<HTMLInputElement>('.bpv-detail :is(input, select, textarea)')
+    .filter(field => !field.labels?.length && !field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby'))
+  expect(unnamed.map(field => field.outerHTML)).toEqual([])
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'typed-key')
+  // The engine's Settings dialog closes, and the form with it, unless the key is marked as used.
+  expect(escape()).toBe(false)
+  await Bun.sleep(30)
+  expect(all<HTMLInputElement>('#bpv-key')[0]?.value).toBe('typed-key')
 })

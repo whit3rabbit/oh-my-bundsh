@@ -202,7 +202,7 @@ function StartCard({ id, nameOf, onClose, onBack, tr }: { id: number; nameOf: Na
   )
 }
 
-function CardDialog({ card, waiting, nameOf, titleOf, openSession, onClose, onStart, tr }: { card: CardSummary; waiting: boolean; nameOf: NameOf; titleOf: (session: string) => string; openSession: (id: string) => void; onClose: () => void; onStart: () => void; tr: Tr }) {
+function CardDialog({ card, order, waiting, nameOf, titleOf, openSession, onClose, onStart, tr }: { card: CardSummary; /** The cards of its column, from the top. */ order: readonly number[]; waiting: boolean; nameOf: NameOf; titleOf: (session: string) => string; openSession: (id: string) => void; onClose: () => void; onStart: () => void; tr: Tr }) {
   const id = useId()
   const { detail, error: unread, loading } = useDetail(card.id, `${card.revision}/${card.comments}`)
   /** The text while it is changed, with the revision that it is based on. */
@@ -225,6 +225,17 @@ function CardDialog({ card, waiting, nameOf, titleOf, openSession, onClose, onSt
     void act({ action: 'comment', id: card.id, text: comment }).then((done) => { if (done) setComment(now => now === comment ? '' : now) })
   }
   const editConflict = !!draft && errorStatus === 409
+  const place = order.indexOf(card.id)
+  /** The board arrives a moment after the answer. Until then, `revision` and `order` are those from before the move. */
+  const [moved, setMoved] = useState(0)
+  const first = place < 1 || revision < moved
+  const last = place < 0 || place === order.length - 1 || revision < moved
+  /** Without `before`, it goes to the end. */
+  const moveTo = (before: number | undefined): void => {
+    setDeleting(false)
+    clear()
+    void act({ action: 'move', id: card.id, revision, status: card.status, ...before !== undefined && { before } }).then((done) => { if (done?.revision !== undefined) setMoved(done.revision) })
+  }
   return (
     <Modal
       open onClose={onClose} title={spellOut(card.title)} closeLabel={tr('close')} contentClassName={css.scroll as string}
@@ -261,6 +272,10 @@ function CardDialog({ card, waiting, nameOf, titleOf, openSession, onClose, onSt
                   <select id={`${id}-column`} className={css.select} value={card.status} disabled={busy || card.archived} onChange={(event) => { setDeleting(false); clear(); void act({ action: 'move', id: card.id, revision, status: event.target.value as Status }) }}>
                     {STATUSES.map(status => <option key={status} value={status} disabled={status === 'running'}>{tr(COLUMN_KEYS[status])}</option>)}
                   </select>
+                  {/* What dragging the card does */}
+                  <Button size="sm" variant="outline" className={css.step} disabled={busy} aria-disabled={first} onClick={() => { if (!first) moveTo(order[place - 1]) }}>{tr('moveUp')}</Button>
+                  <Button size="sm" variant="outline" className={css.step} disabled={busy} aria-disabled={last} onClick={() => { if (!last) moveTo(order[place + 2]) }}>{tr('moveDown')}</Button>
+                  <span className={css.note} role="status">{place >= 0 && tr('placeInColumn', { place: place + 1, count: order.length })}</span>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => { setDeleting(false); clear(); setDraft({ title: detail.card.title, body: detail.card.body, revision: detail.card.revision }) }}>{tr('edit')}</Button>
                   {card.status !== 'running' && <Button size="sm" variant="outline" disabled={busy} onClick={() => { setDeleting(false); clear(); void act({ action: 'archive', id: card.id, revision, archived: !card.archived }) }}>{card.archived ? tr('unarchive') : tr('archive')}</Button>}
                   {card.status !== 'running' && (deleting
@@ -509,9 +524,9 @@ export function KanbanPage({ useSessions, openSession, t }: PropsRuntime<'main'>
           </>
         )}
       </header>
-      {!connected && <p className={css.error} role="status">{tr('notConnected')}</p>}
+      <div role="status" style={{ display: 'contents' }}>{!connected && <p className={css.error}>{tr('notConnected')}</p>}</div>
       <Problem text={error} />
-      {notice && <p className={css.note} role="status">{notice}</p>}
+      <div role="status" style={{ display: 'contents' }}>{notice && <p className={css.note}>{notice}</p>}</div>
       {snapshot && workspaces.length === 0 && <p className={css.empty}>{tr('openFolderFirst')}</p>}
       {workspace && !workspace.board && (
         <div className={css.empty}>
@@ -544,7 +559,7 @@ export function KanbanPage({ useSessions, openSession, t }: PropsRuntime<'main'>
         </div>
       )}
       {dialog?.kind === 'new' && workspace && <NewCard workspace={workspace.id} onClose={close} tr={tr} />}
-      {dialog?.kind === 'card' && shown && <CardDialog key={shown.id} card={shown} waiting={isWaiting(shown)} nameOf={nameOf} titleOf={titleOf} openSession={openSession} onClose={close} onStart={() => { setDialog({ kind: 'start', id: shown.id }) }} tr={tr} />}
+      {dialog?.kind === 'card' && shown && <CardDialog key={shown.id} card={shown} order={allCards.filter(({ status, archived }) => status === shown.status && !archived).map(({ id }) => id)} waiting={isWaiting(shown)} nameOf={nameOf} titleOf={titleOf} openSession={openSession} onClose={close} onStart={() => { setDialog({ kind: 'start', id: shown.id }) }} tr={tr} />}
       {dialog?.kind === 'start' && <StartCard key={dialog.id} id={dialog.id} nameOf={nameOf} onClose={close} onBack={() => { setDialog({ kind: 'card', id: dialog.id }) }} tr={tr} />}
       {dialog?.kind === 'mcp' && workspace?.board && <OutsideAgents workspace={workspace} address={snapshot?.mcp} onClose={close} tr={tr} />}
       {dialog?.kind === 'delete-board' && workspace && <DeleteBoardModal workspace={workspace} count={allCards.length} onClose={close} tr={tr} />}

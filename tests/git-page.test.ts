@@ -179,8 +179,11 @@ test('shows each change before it saves only that', async () => {
   expect(button('Save')!.disabled).toBe(true)
   await enter('Email', 'ada')
   expect(text()).toContain('not an email address')
+  expect(field('Email')!.getAttribute('aria-invalid')).toBe('true')
+  expect(window.document.getElementById(field('Email')!.getAttribute('aria-describedby')!)!.textContent).toContain('not an email address')
   expect(button('Save')!.disabled).toBe(true)
   await enter('Email', 'ada@example.com')
+  expect(field('Email')!.hasAttribute('aria-invalid')).toBe(false)
   await enter('Name', 'Ada L')
   await enter('Sign commits', 'key:work')
   for (const line of ['user.name: Ada → Ada L', 'user.email: ada@example.com', 'gpg.format: ssh', 'user.signingkey: ~/.ssh/work.pub', 'commit.gpgsign: true']) expect(text()).toContain(line)
@@ -504,6 +507,36 @@ test('every tab that needs the settings of Git says why they could not be read',
   for (const tab of ['General', 'SSH', 'Accounts & tokens']) {
     await openTab(tab)
     await until(() => window.document.querySelector('[role="alert"]')?.textContent === 'The file cannot be read.')
+  }
+})
+
+test('a tab names its panel only while that is there, also before the settings of Git are read', async () => {
+  const named = () => [...window.document.querySelectorAll('[role="tab"][aria-controls]')].map(tab => window.document.getElementById(tab.getAttribute('aria-controls')!)?.getAttribute('aria-labelledby') === tab.id)
+  const reading = Promise.withResolvers<Response>()
+  hook = route => route === 'state' ? reading.promise : undefined
+  root.render(requireReact('react').createElement(Page, pageInject()))
+  await openTab('General')
+  expect(named()).toEqual([])
+  reading.resolve(Response.json(state))
+  await until(() => field('Name'))
+  for (const [tab, panels] of [['General', 3], ['Worktrees', 4]] as const) {
+    await openTab(tab)
+    await until(() => named().length === panels)
+    expect(named()).not.toContain(false)
+  }
+})
+
+test('the arrow keys go through the tabs, which are one Tab stop', async () => {
+  await show()
+  await openTab('General')
+  const key = (name: string) => { const tab = window.document.activeElement!; tab.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true })) }
+  const now = () => [...window.document.querySelectorAll('[role="tab"][tabindex="0"]')].map(tab => `${tab.textContent} ${tab.getAttribute('aria-selected')}`)
+  ;(window.document.querySelector('[role="tab"]') as HTMLElement).focus()
+  for (const [name, title] of [['ArrowLeft', 'Worktrees'], ['ArrowRight', 'General'], ['ArrowRight', 'SSH'], ['End', 'Worktrees'], ['Home', 'General']] as const) {
+    key(name)
+    await until(() => now()[0] === `${title} true`)
+    expect(now()).toHaveLength(1)
+    expect(window.document.activeElement!.textContent).toBe(title)
   }
 })
 

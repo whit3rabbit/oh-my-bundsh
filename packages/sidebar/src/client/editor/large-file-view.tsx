@@ -189,8 +189,8 @@ export function LargeFileView(props: {
           <ActionButton
             size="sm"
             className={css.largeFileNoticeAction}
-            disabled={pager.atEnd || pager.atCap || pager.loadingAll}
-            title={pager.atCap
+            disabled={pager.atEnd || pager.loadingAll}
+            unavailable={pager.atCap
               ? t('previewRowLimit', { rows: maxRows })
               : undefined}
             onClick={pager.loadAll}

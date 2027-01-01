@@ -147,11 +147,11 @@ export function InboxPage({ openSession, t }: PageInjected): ReactNode {
         {done > 0 && <Button variant="outline" size="sm" aria-pressed={showDone} onClick={() => { setShowDone(!showDone) }}>{showDone ? tr('hideDone') : tr('showDone', { count: done })}</Button>}
       </div>
       {error && <p role="alert" className={css.error}>{error}</p>}
-      {notice && <p role="status" className={css.note}>{notice}</p>}
-      {snapshot && !snapshot.available && <p role="status" className={css.note}>{tr('forgeOff')}</p>}
+      <div role="status" style={{ display: 'contents' }}>{notice && <p className={css.note}>{notice}</p>}</div>
+      <div role="status" style={{ display: 'contents' }}>{snapshot && !snapshot.available && <p className={css.note}>{tr('forgeOff')}</p>}</div>
 
       {/* The reason is below the list, which can be long. */}
-      {failed.length > 0 && <p role="status" className={css.error}>{tr('couldNotRead', { names: failed.map(nameOf).join(', ') })}</p>}
+      <div role="status" style={{ display: 'contents' }}>{failed.length > 0 && <p className={css.error}>{tr('couldNotRead', { names: failed.map(nameOf).join(', ') })}</p>}</div>
       {!snapshot && !error && <p className={css.note}>{tr('reading')}</p>}
       {sources.length > 0 && shown.length === 0 && !reading && failed.length === 0 && <p className={css.note}>{tr('nothingWaits', { days: DAYS })}</p>}
       <ul className={css.list}>

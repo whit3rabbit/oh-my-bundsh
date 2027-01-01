@@ -168,6 +168,7 @@ describe('in the page', () => {
     const primitives = {
       useMarkdownDelegate: () => ({ openExternalLink: (url: string) => { opened.push(url) } }),
       Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', props),
+      Tooltip: ({ children }: Record<string, unknown>) => children,
       Input: (props: Record<string, unknown>) => React.createElement('input', props),
       Checkbox: ({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled: boolean; onChange: (next: boolean) => void }) =>
         React.createElement('label', null, React.createElement('input', { type: 'checkbox', checked, disabled, onChange: () => { onChange(!checked) } }), label),
@@ -290,7 +291,7 @@ $price = 10`
     ask.click()
     await until(() => drafts.length > 0)
     expect(drafts).toEqual(['append: Which plan?'])
-    expect((await button('Site')).title).toBe('https://example.com/a');
+    expect((await button('Site')).getAttribute('aria-description')).toBe('https://example.com/a');
     (await button('Site')).click()
     await until(() => opened.length > 0)
     const asked = requests.length;
@@ -368,9 +369,9 @@ $price = 10`
       answer = real
       show(`root = Col([Button("Path", @OpenUrl("https://example.com/\u202Etxt.exe${tags('x')}")), Button("Host", @OpenUrl("https://exa\u200Bmple.com/")), Button("Bidi", @OpenUrl("https://ex\u202Eample.com/"))])`)
       const path = await button('Path')
-      const shown = [path.title, (await button('Host')).title]
+      const shown = [path, await button('Host')].map(element => element.getAttribute('aria-description') ?? '')
       expect(shown).toEqual(['https://example.com/%E2%80%AEtxt.exe%F3%A0%81%B8', 'https://example.com/'])
-      expect((await button('Bidi')).title).toBe('')
+      expect((await button('Bidi')).getAttribute('aria-description')).toBeNull()
       for (const name of ['Path', 'Host', 'Bidi']) {
         const asked = requests.length;
         (await button(name)).click()
@@ -451,6 +452,20 @@ $price = 10`
     expect([...page().querySelectorAll('b')].map(element => element.textContent)).toEqual(['$1500'])
     expect([...page().querySelectorAll('svg text')].map(element => element.textContent)).toContain('$1000')
     expect(page().textContent).not.toContain('missing')
+  })
+
+  test('a chart has its data as a table that everyone can open, and lines that differ in more than color', async () => {
+    answer = real
+    show('root = Chart("line", d, "n", ["a", "b"])\nd = [{n: "May", a: 1, b: 2}, {n: "June", a: 3, b: 4}]')
+    const toggle = await button('Show data')
+    expect(page().querySelector('table')!.textContent).toBe('nabMay12June34')
+    const hidden = page().querySelector('table')!.parentElement!.className
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    toggle.click()
+    expect((await button('Hide data')).getAttribute('aria-expanded')).toBe('true')
+    expect(page().querySelector('table')!.parentElement!.className).not.toBe(hidden)
+    const [first, second] = [...page().querySelectorAll('polyline')].map(line => line.getAttribute('stroke-dasharray'))
+    expect(first).not.toBe(second)
   })
 
   test('a long table is cut, and says so', async () => {

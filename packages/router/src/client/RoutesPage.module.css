@@ -111,7 +111,7 @@
 
 .gone {
   flex: 0 0 auto;
-  color: var(--dsw-alias-state-warn-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 50%, var(--dsw-alias-label-primary));
   font-size: 12px;
 }
 
@@ -161,7 +161,7 @@
 .select:focus-visible,
 .small:focus-visible,
 .choice:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
 .list {

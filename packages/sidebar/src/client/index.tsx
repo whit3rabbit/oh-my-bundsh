@@ -48,6 +48,7 @@ import { insertReferenceOrText } from './sidechat/conversation-draft.ts'
 import { registerQuoteSource } from './sidechat/selection-quote.ts'
 import { registerSidechatComposerMenu } from './sidechat/sidechat-header.tsx'
 import { officialSidechatFailureKey, officialSidechatStateOf, registerOfficialSidechatCover, startSideConversation } from './sidechat/sidechat-official.tsx'
+import { registerTerminalAccess, type ShortcutsFace } from './terminal/terminal-access.ts'
 import { registerOfficialTimelineCover } from './timeline/official-cover.tsx'
 import './shell/layout.css'
 
@@ -271,6 +272,9 @@ export function apply(ctx: Context): void {
   )
   ctx.effect(() => registerChangesChip(ctx, sidebarStore), 'bundsh-sidebar: changes chip')
   ctx.effect(() => registerBranchSwitch(ctx), 'bundsh-sidebar: branch of a new session')
+  ctx.inject(['shortcuts' as never], (scope) => {
+    scope.effect(() => registerTerminalAccess(scope.get('shortcuts') as unknown as ShortcutsFace), 'bundsh-sidebar: terminal access')
+  })
   // The macOS-desktop-only "close window" control, at the inner end of the same
   // header utilities row (dock toggle 10, diagnostics 20, this 30). It renders
   // nothing on Web or on Windows / Linux desktop (those shells keep their native

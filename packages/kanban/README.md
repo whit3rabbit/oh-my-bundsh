@@ -14,7 +14,7 @@ Open **Kanban** on the left, choose a workspace and press **Create a board**, or
 | `/kanban on` | Creates the board of this workspace |
 | `/kanban add <title>` | Adds a card to **To do** |
 
-Drag a card to move it, or open it and choose the column there. Dropping one on **Running** asks as **Start** does. **Filter cards** looks in the number, title, author and the reason of a blocked card. Enter in a title saves, and Cmd or Ctrl with Enter in a text.
+Drag a card to move it, or open it and choose the column there, or press **Move up** or **Move down**. Dropping one on **Running** asks as **Start** does. **Filter cards** looks in the number, title, author and the reason of a blocked card. Enter in a title saves, and Cmd or Ctrl with Enter in a text.
 
 | Column | What it means |
 | --- | --- |

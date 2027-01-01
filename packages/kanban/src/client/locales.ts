@@ -136,6 +136,9 @@ export const zh = {
   agentOfSession: '「{session}」的智能体',
   personOn: '{login}（{host}）',
   engineAnswered: '引擎返回了 {status}。',
+  moveUp: '上移',
+  moveDown: '下移',
+  placeInColumn: '列中第 {place} 张，共 {count} 张',
 }
 
 export const ja: Record<Key, string> = {
@@ -264,6 +267,9 @@ export const ja: Record<Key, string> = {
   agentOfSession: '「{session}」のエージェント',
   personOn: '{login}（{host}）',
   engineAnswered: 'エンジンが {status} を返しました。',
+  moveUp: '上へ移動',
+  moveDown: '下へ移動',
+  placeInColumn: '列内の {count} 枚中 {place} 枚目',
 }
 
 export const es: Record<Key, string> = {
@@ -392,6 +398,9 @@ export const es: Record<Key, string> = {
   agentOfSession: 'el agente de «{session}»',
   personOn: '{login} en {host}',
   engineAnswered: 'El motor respondió {status}.',
+  moveUp: 'Subir',
+  moveDown: 'Bajar',
+  placeInColumn: '{place} de {count} en su columna',
 }
 
 export const fr: Record<Key, string> = {
@@ -520,6 +529,9 @@ export const fr: Record<Key, string> = {
   agentOfSession: 'l’agent de « {session} »',
   personOn: '{login} sur {host}',
   engineAnswered: 'Le moteur a répondu {status}.',
+  moveUp: 'Monter',
+  moveDown: 'Descendre',
+  placeInColumn: '{place} sur {count} dans sa colonne',
 }
 
 export const de: Record<Key, string> = {
@@ -648,6 +660,9 @@ export const de: Record<Key, string> = {
   agentOfSession: 'der Agent von „{session}“',
   personOn: '{login} auf {host}',
   engineAnswered: 'Die Engine hat mit {status} geantwortet.',
+  moveUp: 'Nach oben',
+  moveDown: 'Nach unten',
+  placeInColumn: '{place} von {count} in der Spalte',
 }
 
 export const ru: Record<Key, string> = {
@@ -776,6 +791,9 @@ export const ru: Record<Key, string> = {
   agentOfSession: 'агент сессии «{session}»',
   personOn: '{login} на {host}',
   engineAnswered: 'Движок ответил {status}.',
+  moveUp: 'Вверх',
+  moveDown: 'Вниз',
+  placeInColumn: '{place} из {count} в колонке',
 }
 
 export const pt: Record<Key, string> = {
@@ -904,6 +922,9 @@ export const pt: Record<Key, string> = {
   agentOfSession: 'o agente de “{session}”',
   personOn: '{login} em {host}',
   engineAnswered: 'O motor respondeu {status}.',
+  moveUp: 'Mover para cima',
+  moveDown: 'Mover para baixo',
+  placeInColumn: '{place} de {count} na coluna',
 }
 
 export type Key = keyof typeof zh
@@ -1034,6 +1055,9 @@ export const en: Record<Key, string> = {
   agentOfSession: 'the agent of “{session}”',
   personOn: '{login} on {host}',
   engineAnswered: 'The engine answered {status}.',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  placeInColumn: '{place} of {count} in its column',
 }
 
 interface LocaleService {

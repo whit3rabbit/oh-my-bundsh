@@ -82,6 +82,7 @@ function RouteBlock(props: {
             disabled={busy}
             t={t}
             placement="bottom"
+            purpose={title}
             onChange={(selection: ModelSelectionConfig) => {
               onChange({ mode: 'custom', selection })
             }}
@@ -174,6 +175,7 @@ export function SettingsSection(props: SettingsSectionProps) {
               disabled={disabled}
               t={t}
               placement="bottom"
+              purpose={t('mainTitle')}
               onChange={(selection) => { runWrite(store.saveMainDefault(selection)) }}
             />
           </div>

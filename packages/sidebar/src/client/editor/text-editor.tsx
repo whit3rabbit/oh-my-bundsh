@@ -655,7 +655,7 @@ export function TextEditor(props: FileViewerProps) {
         lineNumbers(),
         history(),
         EditorState.tabSize.of(2),
-        CodeMirrorView.contentAttributes.of({ spellcheck: 'false' }),
+        CodeMirrorView.contentAttributes.of({ 'spellcheck': 'false', 'aria-label': path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1) }),
         cmSurfaceTheme,
         // The landing flash's range field and its per-line decorations
         // (inert until a navigation hands this editor a quoted span).
@@ -1471,6 +1471,10 @@ export function TextEditor(props: FileViewerProps) {
           } as CSSProperties
         : undefined}
     >
+      {/* The label is in the toolbar, which can belong to the host. */}
+      <span className={css.editorSpoken} role="status">
+        {conflict ? t('saveConflict') : saveState === 'saved' || saveState === 'failed' ? saveLabel : ''}
+      </span>
       {!hostToolbar && (
         <div className={css.editorHeader}>
           {markdown && editable && <MarkdownFontStepper store={props.store} surface={fontSurface} />}

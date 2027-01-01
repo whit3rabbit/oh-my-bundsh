@@ -23,7 +23,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
-import { Menu, WorkbenchSection } from '../ui/index.ts'
+import { Menu, Tip, WorkbenchSection } from '../ui/index.ts'
 import {
   buildRepositoryTree,
   repositoryTreeKey,
@@ -304,57 +304,60 @@ export function RepositoriesSection(props: RepositoriesSectionProps): ReactNode 
               </button>
             )
           : <span className={css.repoDisclosure} aria-hidden="true" />}
-        <button
-          type="button"
-          className={css.repoMain}
-          title={repo.root}
-          disabled={disabled && !active}
-          aria-current={active ? 'true' : undefined}
-          onClick={() => {
-            if (!active)
-              onSelect(repo.root)
-          }}
-        >
-          <span className={css.repoIcon} data-kind={repo.kind} data-selected={active ? 'true' : undefined}>
-            <RepositoryGlyph kind={repo.kind} selected={active} />
-          </span>
-          <span className={css.repoName}>{repo.name}</span>
-        </button>
-        {head !== undefined && (
+        <Tip row label={repo.root}>
           <button
             type="button"
-            className={css.repoBranch}
-            data-repo-branch={repo.root}
-            data-head-type={head.type}
-            title={`${t('branch')}: ${head.name}`}
-            aria-label={`${t('branch')}: ${head.name}`}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            disabled={disabled}
-            onClick={(event) => { openBranchMenu(repo, event) }}
-          >
-            <span className={css.repoHeadIcon}><HeadGlyph type={head.type} /></span>
-            <span className={css.repoBranchName}>{head.name}</span>
-          </button>
-        )}
-        {trailing !== undefined && (
-          <button
-            type="button"
-            className={css.repoAction}
-            data-repo-action={trailing.kind}
-            data-repo-action-root={repo.root}
-            title={trailing.title}
-            aria-label={trailing.title}
-            disabled={disabled || !trailing.enabled}
-            onClick={(event) => {
-              event.stopPropagation(); if (trailing.run !== undefined)
-                trailing.run(repo)
+            className={css.repoMain}
+            disabled={disabled && !active}
+            aria-current={active ? 'true' : undefined}
+            onClick={() => {
+              if (!active)
+                onSelect(repo.root)
             }}
           >
-            {trailing.kind === 'sync'
-              ? <Glyph size={14}><path d={SYNC_PATH} /></Glyph>
-              : <Glyph size={14}><path d={CLOUD_UPLOAD_PATH} /></Glyph>}
+            <span className={css.repoIcon} data-kind={repo.kind} data-selected={active ? 'true' : undefined}>
+              <RepositoryGlyph kind={repo.kind} selected={active} />
+            </span>
+            <span className={css.repoName}>{repo.name}</span>
           </button>
+        </Tip>
+        {head !== undefined && (
+          <Tip label={`${t('branch')}: ${head.name}`}>
+            <button
+              type="button"
+              className={css.repoBranch}
+              data-repo-branch={repo.root}
+              data-head-type={head.type}
+              aria-label={`${t('branch')}: ${head.name}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              disabled={disabled}
+              onClick={(event) => { openBranchMenu(repo, event) }}
+            >
+              <span className={css.repoHeadIcon}><HeadGlyph type={head.type} /></span>
+              <span className={css.repoBranchName}>{head.name}</span>
+            </button>
+          </Tip>
+        )}
+        {trailing !== undefined && (
+          <Tip label={trailing.title}>
+            <button
+              type="button"
+              className={css.repoAction}
+              data-repo-action={trailing.kind}
+              data-repo-action-root={repo.root}
+              aria-label={`${trailing.title} ${repo.name}`}
+              disabled={disabled || !trailing.enabled}
+              onClick={(event) => {
+                event.stopPropagation(); if (trailing.run !== undefined)
+                  trailing.run(repo)
+              }}
+            >
+              {trailing.kind === 'sync'
+                ? <Glyph size={14}><path d={SYNC_PATH} /></Glyph>
+                : <Glyph size={14}><path d={CLOUD_UPLOAD_PATH} /></Glyph>}
+            </button>
+          </Tip>
         )}
       </div>
     )

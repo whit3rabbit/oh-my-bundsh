@@ -1,4 +1,4 @@
-import type { ReactNode, PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import type { KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { WindowBox } from '../windows/geometry.ts'
 import { IconCloseFillRegular, IconFullscreenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
@@ -52,7 +52,7 @@ import {
 import { createPortal } from 'react-dom'
 import { t } from '../locales/index.ts'
 import design from '../ui/design.module.css'
-import { ActionButton, IconButton } from '../ui/index.ts'
+import { ActionButton, arrowStep, IconButton, Tip } from '../ui/index.ts'
 import {
   clampNumber,
   clampWindowBox,
@@ -68,6 +68,7 @@ import { useWindowLayer } from '../windows/layer.ts'
 import { isNarrowWidth } from './breakpoints.ts'
 import css from './floating-window.module.css'
 import { createFrameBatcher } from './frame-batcher.ts'
+import { useOwnFocus } from './own-focus.ts'
 import { useViewportInsetTop } from './viewport-inset.ts'
 
 /** Default share of the viewport a fresh (legacy, unchecked) window takes. */
@@ -381,6 +382,8 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
     close: () => { void requestCloseRef.current() },
   })
 
+  useOwnFocus(frameRef, !docked)
+
   const toggleMaximize = useCallback((): void => {
     const next = !maximizedRef.current
     if (maximizedControlledRef.current) {
@@ -452,6 +455,21 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
   }, [dragBatcher, commitBox, min, topFloor])
+
+  /** The same with the arrow keys on the title. With Shift they change the size. */
+  const onTitleKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    const box = currentBoxRef.current
+    if (box === null || maximizedRef.current)
+      return
+    const x = (arrowStep(event, 'x') ?? 0) * 24
+    const y = (arrowStep(event, 'y') ?? 0) * 24
+    if (x === 0 && y === 0)
+      return
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    commitBox(event.shiftKey
+      ? resizeWindowFromEdge(box, { width: box.width + x, height: box.height + y }, viewport, min)
+      : clampWindowBox({ ...box, left: box.left + x, top: box.top + y }, viewport, min, topFloor))
+  }
 
   /** Resize from one edge handle: `axis` picks which dimension the handle owns. */
   const resizeBatcher = useRef(createFrameBatcher()).current
@@ -536,6 +554,7 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
       ref={frameRef}
       role={docked ? 'region' : 'dialog'}
       aria-label={title}
+      tabIndex={-1}
       data-floating-window={docked ? undefined : ''}
       data-window-docked={docked ? 'true' : undefined}
       data-window-maximized={maximized ? 'true' : 'false'}
@@ -552,7 +571,20 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
         {titleLeading !== undefined && (
           <span className={css.titleLeading} data-window-no-drag>{titleLeading}</span>
         )}
-        {!docked && <span className={css.title} title={title}>{title}</span>}
+        {!docked && (
+          <Tip label={maximized ? title : `${title}\n${t('windowKeys')}`}>
+            <span
+              className={css.title}
+              role="group"
+              aria-label={title}
+              aria-description={maximized ? undefined : t('windowKeys')}
+              tabIndex={maximized ? undefined : 0}
+              onKeyDown={onTitleKeyDown}
+            >
+              {title}
+            </span>
+          </Tip>
+        )}
         {dirty === true && (
           <span
             className={css.dirty}

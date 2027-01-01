@@ -74,12 +74,12 @@ function Row({ server, busy, note, account, tr, onSwitch, onTest, onReconnect, o
       {error !== undefined && <p className={css.error}>{error}</p>}
       {account}
       <div className={css.actions}>
-        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} onClick={onTest}>{tr('test')}</Button>}
-        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} onClick={onReconnect}>{tr('reconnect')}</Button>}
-        {raw !== undefined && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('edit') }}>{tr('edit')}</Button>}
-        {!inherited && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('remove') }}>{tr('remove')}</Button>}
+        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} aria-label={`${tr('test')}: ${name}`} onClick={onTest}>{tr('test')}</Button>}
+        {state === 'on' && <Button size="sm" variant="outline" disabled={busy} aria-label={`${tr('reconnect')}: ${name}`} onClick={onReconnect}>{tr('reconnect')}</Button>}
+        {raw !== undefined && <Button size="sm" variant="outline" disabled={busy} aria-label={`${tr('edit')}: ${name}`} onClick={() => { onOpen('edit') }}>{tr('edit')}</Button>}
+        {!inherited && <Button size="sm" variant="outline" disabled={busy} aria-label={`${tr('remove')}: ${name}`} onClick={() => { onOpen('remove') }}>{tr('remove')}</Button>}
       </div>
-      {note !== undefined && <p className={note.failed ? css.error : css.note} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== undefined && <p className={note.failed ? css.error : css.note}>{note.text}</p>}</div>
     </li>
   )
 }

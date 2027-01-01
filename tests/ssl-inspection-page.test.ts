@@ -105,7 +105,10 @@ test('is an icon at the foot of the sidebar that says when the proxy is on', asy
     expect(selected).toEqual([slots.get('main')!.options.key!])
   })
   state = { ...running, waiting: 2 }
-  await shown('sidebar.footer.action', props, async () => { expect(labelled('SSL inspection, 2 paused')).toBeDefined() })
+  await shown('sidebar.footer.action', props, async () => {
+    expect(labelled('SSL inspection, 2 paused').textContent).toBe('2')
+    expect(all('[role=status]').map(item => item.textContent)).toEqual(['SSL inspection: 2 paused, waiting for you'])
+  })
 })
 
 test('turns the proxy on only on a click, and shows why it did not work', async () => {

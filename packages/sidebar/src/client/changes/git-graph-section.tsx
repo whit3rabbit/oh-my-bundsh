@@ -21,6 +21,7 @@ import { relativeTime, t } from '../locales/index.ts'
 import { AnchoredPopover } from '../shell/anchored-popover.tsx'
 import { api, SidebarApiError } from '../shell/api.ts'
 import { createFrameBatcher } from '../shell/frame-batcher.ts'
+import { menuByKey } from '../shell/own-focus.ts'
 import { ActionButton, Notice } from '../ui/index.ts'
 import { windowedRange } from './git-graph-windowing.ts'
 import { edgePath, layoutGraph } from './graph-layout.ts'
@@ -533,6 +534,7 @@ export function GitGraphSection({ scope, worktree, branch = '', author = '', vis
               onContextMenu={onContextMenu === undefined
                 ? undefined
                 : (event) => { onContextMenu(event, entry) }}
+              onKeyDown={menuByKey}
             >
               {!linearFallback && (
                 <svg width={width} height={ROW_HEIGHT} viewBox={`0 0 ${width} ${ROW_HEIGHT}`} preserveAspectRatio="none" className={css.graph} aria-hidden="true">

@@ -51,7 +51,8 @@ function badgeColors(hex: string): { background: string; foreground: string; bor
     b = Math.round(b + (255 - b) * 0.28)
   }
   const adjustedLum = relativeLuminance(r, g, b)
-  const foreground = adjustedLum > 0.42 ? '#111827' : '#ffffff'
+  // Whichever has more contrast: at least 4.5:1 on every color
+  const foreground = adjustedLum > 0.179 ? '#000000' : '#ffffff'
   const background = `rgb(${r}, ${g}, ${b})`
   return { background, foreground, border: 'rgba(255,255,255,0.14)' }
 }
@@ -61,8 +62,8 @@ export function ProviderIcon({ icon, textIcon, color, alt = '', size = 30 }: Pro
   const [tone, setTone] = useState<IconTone>()
 
   useEffect(() => {
+    // Not the tone: this can run after an icon from the cache has loaded, and the next one brings its own.
     setFailed(false)
-    setTone(undefined)
   }, [icon])
 
   if (icon && !failed) {

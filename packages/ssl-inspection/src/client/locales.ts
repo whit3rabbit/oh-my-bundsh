@@ -150,6 +150,7 @@ export const zh = {
   sizeMb: '{size} MB',
   durMs: '{count} 毫秒',
   durS: '{count} 秒',
+  waitingStatus: 'SSL 检查：已暂停 {count} 个，正在等你处理',
 } as const
 
 export const ja: Record<Key, string> = {
@@ -292,6 +293,7 @@ export const ja: Record<Key, string> = {
   sizeMb: '{size} MB',
   durMs: '{count} ミリ秒',
   durS: '{count} 秒',
+  waitingStatus: 'SSL 検査：{count} 件が一時停止し、あなたを待っています',
 }
 
 export const es: Record<Key, string> = {
@@ -434,6 +436,7 @@ export const es: Record<Key, string> = {
   sizeMb: '{size} MB',
   durMs: '{count} ms',
   durS: '{count} s',
+  waitingStatus: 'Inspección SSL: {count} en pausa, a la espera de ti',
 }
 
 export const fr: Record<Key, string> = {
@@ -576,6 +579,7 @@ export const fr: Record<Key, string> = {
   sizeMb: '{size} Mo',
   durMs: '{count} ms',
   durS: '{count} s',
+  waitingStatus: 'Inspection SSL : {count} en pause, en attente de votre part',
 }
 
 export const de: Record<Key, string> = {
@@ -718,6 +722,7 @@ export const de: Record<Key, string> = {
   sizeMb: '{size} MB',
   durMs: '{count} ms',
   durS: '{count} s',
+  waitingStatus: 'SSL-Inspektion: {count} pausiert, wartet auf dich',
 }
 
 export const ru: Record<Key, string> = {
@@ -860,6 +865,7 @@ export const ru: Record<Key, string> = {
   sizeMb: '{size} МБ',
   durMs: '{count} мс',
   durS: '{count} с',
+  waitingStatus: 'Проверка SSL: приостановлено {count}, ждут вас',
 }
 
 export const pt: Record<Key, string> = {
@@ -1002,6 +1008,7 @@ export const pt: Record<Key, string> = {
   sizeMb: '{size} MB',
   durMs: '{count} ms',
   durS: '{count} s',
+  waitingStatus: 'Inspeção SSL: {count} em pausa, à sua espera',
 }
 
 export type Key = keyof typeof zh
@@ -1146,6 +1153,7 @@ export const en: Record<Key, string> = {
   sizeMb: '{size} MB',
   durMs: '{count} ms',
   durS: '{count} s',
+  waitingStatus: 'SSL inspection: {count} paused, waiting for you',
 }
 
 interface LocaleService {

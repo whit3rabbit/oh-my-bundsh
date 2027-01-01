@@ -288,6 +288,12 @@ export const zh = {
   'failure.notStarted': '登录未能开始。',
   maxOutPlaceholder: '自动',
   headerValuePlaceholder: '值',
+  tokenAria: '令牌或凭据',
+  modelIdAria: '要添加的模型 ID',
+  filterModelsAria: '筛选模型',
+  headerNameAria: '请求头 {number} 的名称',
+  headerValueAria: '请求头 {name} 的值',
+  removeHeaderAria: '移除请求头 {name}',
 }
 
 export type Key = keyof typeof zh
@@ -570,6 +576,12 @@ export const ja: Record<Key, string> = {
   'failure.notStarted': 'サインインが開始されませんでした。',
   maxOutPlaceholder: '自動',
   headerValuePlaceholder: '値',
+  tokenAria: 'トークンまたは認証情報',
+  modelIdAria: '追加するモデル ID',
+  filterModelsAria: 'モデルを絞り込み',
+  headerNameAria: 'ヘッダー {number} の名前',
+  headerValueAria: 'ヘッダー {name} の値',
+  removeHeaderAria: 'ヘッダー {name} を削除',
 }
 
 export const es: Record<Key, string> = {
@@ -850,6 +862,12 @@ export const es: Record<Key, string> = {
   'failure.notStarted': 'El inicio de sesión no empezó.',
   maxOutPlaceholder: 'auto',
   headerValuePlaceholder: 'valor',
+  tokenAria: 'Token o credencial',
+  modelIdAria: 'ID del modelo que se añade',
+  filterModelsAria: 'Filtrar modelos',
+  headerNameAria: 'Nombre del encabezado {number}',
+  headerValueAria: 'Valor del encabezado {name}',
+  removeHeaderAria: 'Quitar el encabezado {name}',
 }
 
 export const fr: Record<Key, string> = {
@@ -1130,6 +1148,12 @@ export const fr: Record<Key, string> = {
   'failure.notStarted': 'La connexion n’a pas démarré.',
   maxOutPlaceholder: 'auto',
   headerValuePlaceholder: 'valeur',
+  tokenAria: 'Jeton ou identifiant',
+  modelIdAria: 'ID du modèle à ajouter',
+  filterModelsAria: 'Filtrer les modèles',
+  headerNameAria: 'Nom de l’en-tête {number}',
+  headerValueAria: 'Valeur de l’en-tête {name}',
+  removeHeaderAria: 'Retirer l’en-tête {name}',
 }
 
 export const de: Record<Key, string> = {
@@ -1410,6 +1434,12 @@ export const de: Record<Key, string> = {
   'failure.notStarted': 'Die Anmeldung wurde nicht gestartet.',
   maxOutPlaceholder: 'auto',
   headerValuePlaceholder: 'Wert',
+  tokenAria: 'Token oder Zugangsdaten',
+  modelIdAria: 'Hinzuzufügende Modell-ID',
+  filterModelsAria: 'Modelle filtern',
+  headerNameAria: 'Name von Header {number}',
+  headerValueAria: 'Wert von Header {name}',
+  removeHeaderAria: 'Header {name} entfernen',
 }
 
 export const ru: Record<Key, string> = {
@@ -1690,6 +1720,12 @@ export const ru: Record<Key, string> = {
   'failure.notStarted': 'Вход не начался.',
   maxOutPlaceholder: 'авто',
   headerValuePlaceholder: 'значение',
+  tokenAria: 'Токен или учётные данные',
+  modelIdAria: 'ID добавляемой модели',
+  filterModelsAria: 'Фильтр моделей',
+  headerNameAria: 'Имя заголовка {number}',
+  headerValueAria: 'Значение заголовка {name}',
+  removeHeaderAria: 'Удалить заголовок {name}',
 }
 
 export const pt: Record<Key, string> = {
@@ -1970,6 +2006,12 @@ export const pt: Record<Key, string> = {
   'failure.notStarted': 'O login não começou.',
   maxOutPlaceholder: 'auto',
   headerValuePlaceholder: 'valor',
+  tokenAria: 'Token ou credencial',
+  modelIdAria: 'ID do modelo a adicionar',
+  filterModelsAria: 'Filtrar modelos',
+  headerNameAria: 'Nome do cabeçalho {number}',
+  headerValueAria: 'Valor do cabeçalho {name}',
+  removeHeaderAria: 'Remover o cabeçalho {name}',
 }
 
 export const en: Record<Key, string> = {
@@ -2250,6 +2292,12 @@ export const en: Record<Key, string> = {
   'failure.notStarted': 'The sign-in did not start.',
   maxOutPlaceholder: 'auto',
   headerValuePlaceholder: 'value',
+  tokenAria: 'Token or credential',
+  modelIdAria: 'Model ID to add',
+  filterModelsAria: 'Filter models',
+  headerNameAria: 'Name of header {number}',
+  headerValueAria: 'Value of header {name}',
+  removeHeaderAria: 'Remove header {name}',
 }
 
 export type Translate = (key: Key, params?: Record<string, string | number>) => string

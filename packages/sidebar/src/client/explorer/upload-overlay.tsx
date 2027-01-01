@@ -7,9 +7,10 @@ import type { ReactNode } from 'react'
  * Rendered inside TreePanel (absolute inset-0), so it covers only the file
  * window and never the conversation column.
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { t } from '../locales/index.ts'
 import { IconUploadOutline16 } from '../shell/icons.tsx'
+import { useOwnFocus } from '../shell/own-focus.ts'
 import { ActionButton } from '../ui/index.ts'
 import css from './explorer.module.css'
 import { uploadHintText } from './upload.ts'
@@ -26,11 +27,14 @@ export function UploadOverlay(props: {
   cancelling?: boolean
 }): ReactNode {
   const { dir, done, total, current, onCancel, cancelling } = props
-  // Esc cancels (MermaidModal-style native listener; the overlay is not a
-  // focus-trapped dialog, so a window listener is the honest scope).
+  const overlay = useRef<HTMLDivElement>(null)
+  useOwnFocus(overlay, true, 'button')
+  // Esc cancels, but not while the user is in another part of the page, such
+  // as the message box: the overlay covers only the files.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape')
+      const at = document.activeElement
+      if (event.key === 'Escape' && (at === null || at === document.body || overlay.current?.contains(at) === true))
         onCancel()
     }
     window.addEventListener('keydown', onKey)
@@ -41,7 +45,7 @@ export function UploadOverlay(props: {
     ? 0
     : Math.min(100, Math.round((done / total) * 100))
   return (
-    <div className={css.uploadOverlay} role="dialog" aria-modal="true" aria-label={t('uploadingTo', { dir })}>
+    <div className={css.uploadOverlay} ref={overlay} tabIndex={-1} role="dialog" aria-label={t('uploadingTo', { dir })}>
       <div className={css.uploadOverlayCard}>
         <div className={css.uploadOverlayTitle} title={dir}>
           <IconUploadOutline16 size={14} />

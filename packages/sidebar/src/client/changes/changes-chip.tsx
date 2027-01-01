@@ -10,7 +10,7 @@ import { IconBranchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/
 import { useEffect, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
 import { useSessionRoot } from '../shell/use-session-root.ts'
-import { useGitStatus } from '../ui/index.ts'
+import { Tip, useGitStatus } from '../ui/index.ts'
 import css from './changes.module.css'
 
 interface ChipProps {
@@ -53,20 +53,21 @@ export function registerChangesChip(ctx: Context, store: SidebarStore): () => vo
     const hint = t('changesChip', { root: snapshot.root ?? cwd ?? '' })
     const branch = snapshot.branch ?? t('gitDetached')
     return (
-      <button
-        type="button"
-        className={css.composerChip}
-        data-changes-chip=""
-        title={`${branch}. ${hint}`}
-        aria-label={`${branch} +${added} -${deleted}. ${hint}`}
-        onPointerEnter={refresh}
-        onClick={() => { ctx.get('betterSidebar')?.openTab({ type: 'git' }, { sessionId: session, cwd }) }}
-      >
-        <IconBranchOutlineRegular size={12} />
-        <span className={css.composerBranch}>{branch}</span>
-        {added > 0 && <span data-sign="add">{`+${added.toLocaleString()}`}</span>}
-        {deleted > 0 && <span data-sign="del">{`\u2212${deleted.toLocaleString()}`}</span>}
-      </button>
+      <Tip label={`${branch}. ${hint}`}>
+        <button
+          type="button"
+          className={css.composerChip}
+          data-changes-chip=""
+          aria-label={`${branch} +${added} -${deleted}. ${hint}`}
+          onPointerEnter={refresh}
+          onClick={() => { ctx.get('betterSidebar')?.openTab({ type: 'git' }, { sessionId: session, cwd }) }}
+        >
+          <IconBranchOutlineRegular size={12} />
+          <span className={css.composerBranch}>{branch}</span>
+          {added > 0 && <span data-sign="add">{`+${added.toLocaleString()}`}</span>}
+          {deleted > 0 && <span data-sign="del">{`\u2212${deleted.toLocaleString()}`}</span>}
+        </button>
+      </Tip>
     )
   }
   return ctx.slots.inject('conversation.input.right', () => ctx.slots.register({

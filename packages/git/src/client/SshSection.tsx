@@ -153,13 +153,13 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
         </div>
       ))}
       <div className={css.actions}>
-        <input className={css.input} aria-label={tr('ariaNewKeyName')} placeholder="id_ed25519_github" value={name} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setName(event.currentTarget.value.trim()) }} />
-        <input className={css.input} aria-label={tr('ariaNewKeyComment')} placeholder={state.effective['user.email'] ?? 'bundsh'} value={comment} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setComment(event.currentTarget.value) }} />
+        <input className={css.input} aria-label={tr('ariaNewKeyName')} aria-invalid={keyNameInvalid || keyNameTaken || undefined} aria-describedby={keyNameInvalid || keyNameTaken ? 'bundsh-git-key-error' : undefined} placeholder="id_ed25519_github" value={name} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setName(event.currentTarget.value.trim()) }} />
+        <input className={css.input} aria-label={tr('ariaNewKeyComment')} aria-invalid={commentInvalid || undefined} aria-describedby={commentInvalid ? 'bundsh-git-comment-error' : undefined} placeholder={state.effective['user.email'] ?? 'bundsh'} value={comment} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setComment(event.currentTarget.value) }} />
         <Button variant="outline" size="sm" disabled={busy || !isKeyName(name) || keyNameTaken || commentInvalid} onClick={() => { void create() }}>{tr('createKey')}</Button>
       </div>
-      {keyNameInvalid && <p className={css.error}>{tr('keyNameInvalid')}</p>}
-      {keyNameTaken && <p className={css.error}>{tr('keyNameTaken', { name })}</p>}
-      {commentInvalid && <p className={css.error}>{tr('commentInvalid')}</p>}
+      {keyNameInvalid && <p id="bundsh-git-key-error" className={css.error}>{tr('keyNameInvalid')}</p>}
+      {keyNameTaken && <p id="bundsh-git-key-error" className={css.error}>{tr('keyNameTaken', { name })}</p>}
+      {commentInvalid && <p id="bundsh-git-comment-error" className={css.error}>{tr('commentInvalid')}</p>}
       <p className={css.hint}>
         {tr('noPass1')}<code>ssh-keygen -t ed25519</code>{tr('noPass2')}<code>ssh-add</code>{tr('noPass3')}
       </p>
@@ -175,12 +175,12 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
         return (
           <div key={index} className={css.card}>
             <div className={css.row}>
-              <input className={css.input} aria-label={tr('ariaSshHost')} placeholder="github.com" value={host} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { host: event.currentTarget.value }) }} />
+              <input className={css.input} aria-label={tr('ariaSshHost')} aria-invalid={rowError !== undefined || undefined} aria-describedby={rowError === undefined ? undefined : `bundsh-git-host-${index}-error`} placeholder="github.com" value={host} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { host: event.currentTarget.value }) }} />
               <select className={css.input} aria-label={host ? tr('keyFor', { host }) : tr('keyForNew')} value={key} disabled={busy} onChange={(event) => { edit(index, { key: event.currentTarget.value }) }}>
                 <option value="" disabled>{tr('chooseKey')}</option>
                 {[...new Set([...fileKeys.map(item => item.name), ...key === '' ? [] : [key]])].map(item => <option key={item} value={item}>{item}</option>)}
               </select>
-              <Button variant="ghost" size="sm" disabled={busy} aria-expanded={isOpen} onClick={() => { toggleExpand(index) }}>{tr('options')}</Button>
+              <Button variant="ghost" size="sm" disabled={busy} aria-expanded={isOpen} aria-label={host ? `${tr('options')}: ${host}` : undefined} onClick={() => { toggleExpand(index) }}>{tr('options')}</Button>
               <Button variant="ghost" size="sm" disabled={busy || !canTest} aria-label={tr('ariaTestHost', { host })} onClick={() => {
                 const opts = { ...(clean[index]!.user !== undefined ? { user: clean[index]!.user } : {}), ...(clean[index]!.port !== undefined ? { port: clean[index]!.port } : {}) }
                 void test(clean[index]!.host, opts)
@@ -189,17 +189,17 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
             </div>
             {isOpen && (
               <div className={css.row}>
-                <input className={css.input} aria-label={tr('ariaHostName')} placeholder={tr('phHostName')} value={hostName ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { hostName: event.currentTarget.value || undefined }) }} />
-                <input className={css.input} aria-label={tr('ariaSshUser')} placeholder={tr('phUser')} value={user ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { user: event.currentTarget.value || undefined }) }} />
-                <input className={`${css.input} ${css.inputSmall}`} aria-label={tr('ariaSshPort')} placeholder={tr('phPort')} inputMode="numeric" value={port === undefined ? '' : String(port)} disabled={busy} onChange={(event) => { const raw = event.currentTarget.value.trim(); edit(index, { port: raw === '' ? undefined : (/^\d+$/u.test(raw) ? Number(raw) : NaN) }) }} />
+                <input className={css.input} aria-label={host ? `${tr('ariaHostName')}: ${host}` : tr('ariaHostName')} placeholder={tr('phHostName')} value={hostName ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { hostName: event.currentTarget.value || undefined }) }} />
+                <input className={css.input} aria-label={host ? `${tr('ariaSshUser')}: ${host}` : tr('ariaSshUser')} placeholder={tr('phUser')} value={user ?? ''} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { user: event.currentTarget.value || undefined }) }} />
+                <input className={`${css.input} ${css.inputSmall}`} aria-label={host ? `${tr('ariaSshPort')}: ${host}` : tr('ariaSshPort')} placeholder={tr('phPort')} inputMode="numeric" value={port === undefined ? '' : String(port)} disabled={busy} onChange={(event) => { const raw = event.currentTarget.value.trim(); edit(index, { port: raw === '' ? undefined : (/^\d+$/u.test(raw) ? Number(raw) : NaN) }) }} />
               </div>
             )}
-            {rowError && <p className={css.error}>{rowError}</p>}
+            {rowError && <p id={`bundsh-git-host-${index}-error`} className={css.error}>{rowError}</p>}
           </div>
         )
       })}
       {changed && valid && (
-        <div className={css.changes} role="status">
+        <div className={css.changes}>
           {clean.length === 0 ? <p>{tr('saveRemoves')}<code>{sshFile}</code>{tr('saveRemovesEnd')}</p> : <><p>{tr('savePuts')}<code>{sshFile}</code>{tr('savePutsEnd')}</p><pre>{sshBlock(clean)}</pre></>}
         </div>
       )}
@@ -231,7 +231,7 @@ export function SshSection({ state, onChange, t }: { state: State; onChange: (mo
         </div>
       )}
 
-      {note !== null && <p className={note.bad ? css.error : css.hint} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== null && <p className={note.bad ? css.error : css.hint}>{note.text}</p>}</div>
     </section>
   )
 }

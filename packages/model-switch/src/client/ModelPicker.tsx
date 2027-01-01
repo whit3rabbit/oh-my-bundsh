@@ -45,6 +45,8 @@ export interface ModelPickerProps {
   disabled?: boolean
   className?: string
   placement?: 'top' | 'bottom'
+  /** What the model is for, when several pickers are on a page. */
+  purpose?: string
 }
 
 type Pane = 'root' | 'model' | 'effort'
@@ -58,7 +60,7 @@ interface EffortChoice {
 
 export function ModelPicker({
   sessionId, access, value, onChange, t, disabled, className,
-  placement = 'bottom',
+  placement = 'bottom', purpose,
 }: ModelPickerProps) {
   const [catalog, setCatalog] = useState<ModelCatalogLike | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -194,6 +196,18 @@ export function ModelPicker({
     load()
   }
 
+  /** The row that had the focus is gone with its pane, and without the focus in here no key reaches the menu. */
+  const shownPane = useRef<Pane>('root')
+  useEffect(() => {
+    const before = shownPane.current
+    shownPane.current = pane
+    // The list of models puts the focus in its search box.
+    if (!open || pane === before || pane === 'model') return
+    const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
+    const wanted = pane === 'effort' ? items.find(item => item.getAttribute('aria-checked') === 'true') : items[before === 'effort' ? 1 : 0]
+    ;(wanted ?? items[0])?.focus()
+  }, [open, pane])
+
   const moveFocus = (offset: number): void => {
     const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
     if (items.length === 0) return
@@ -213,7 +227,8 @@ export function ModelPicker({
       return
     }
     if (!open) return
-    if (event.target instanceof HTMLInputElement) return
+    // Down leaves the search box for the list. Its other keys belong to the text.
+    if (event.target instanceof HTMLInputElement && event.key !== 'ArrowDown') return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       moveFocus(event.key === 'ArrowDown' ? 1 : -1)
@@ -284,7 +299,7 @@ export function ModelPicker({
         ref={triggerRef}
         type="button"
         className={css.trigger}
-        aria-label={triggerAria}
+        aria-label={purpose === undefined ? triggerAria : `${purpose}: ${triggerAria}`}
         aria-haspopup={pane === 'model' ? 'dialog' : 'menu'}
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
@@ -372,7 +387,6 @@ export function ModelPicker({
                             aria-checked={isSelected}
                             className={css.option}
                             key={model.id}
-                            title={model.name}
                             disabled={disabled}
                             onClick={() => { chooseModel(group.id, model.id) }}
                           >

@@ -17,7 +17,7 @@ async function answer<T>(response: Response): Promise<T> {
 
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** What the page needs of an answer: the token of `mcp-on`, which is never shown again, and the revision that an `edit` made. */
+/** What the page needs of an answer: the token of `mcp-on`, which is never shown again, and the revision that an `edit` or a `move` made. */
 export interface Answer { token?: string; revision?: number }
 
 export async function send(change: Change): Promise<Answer> {

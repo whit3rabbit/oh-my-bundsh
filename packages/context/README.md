@@ -36,7 +36,7 @@ It works with every model. With a local one, it tells you whether a model, a qua
 | `~38 tok/s` | The reply that is arriving, over the last 5 seconds. It appears after one second and changes twice a second |
 | `42 tok/s` | The last reply, from its first token to its end, with the token count of the provider |
 
-Point at it, or click it, for the model, the number of tokens, how long they took, and how long you waited for the first one. That wait is mostly the time that a local model needs to read the prompt.
+Point at it, click it or go to it with Tab for the model, the number of tokens, how long they took, and how long you waited for the first one. That wait is mostly the time that a local model needs to read the prompt.
 
 A reply is one answer of the model. A turn with tool calls has several, and the time that the tools take does not count.
 

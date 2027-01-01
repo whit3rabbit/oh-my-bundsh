@@ -320,3 +320,10 @@ button.name:focus-visible,
   gap: 12px;
   font-size: 12px;
 }
+
+/* These say something by their background only, which the system would replace. */
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+  }
+}
