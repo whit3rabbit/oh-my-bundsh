@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby bright azure-blue whale desktop pet mascot facing STRAIGHT FORWARD looking directly at the viewer, with a clean dark navy outline, smooth cel shading with glossy highlights, a pale ice-blue vertically ribbed belly across the lower front, two expressive dark eyes with white shine dots looking straight ahead, a friendly centered smile, two small stubby side flippers, a small turquoise water spout centered on top of its head, and a playful heart-shaped bright blue tail fin peeking behind its left shoulder. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous magenta margins around every whale. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping FRONT-FACING IDLE animation, looking directly AT THE VIEWER in every frame:
+- Cell 1 (top-left): Neutral floating rest pose matching Image 1, smiling warmly at the viewer.
+- Cell 2 (top-middle): Gentle inhale — body rises slightly, chest slightly fuller, both flippers dipping slightly down, tail tipping softly up behind.
+- Cell 3 (top-right): Happy peak float — cute blinking closed-arc smiling eyes, small turquoise spout gently curling upward, flippers relaxed slightly outward.
+- Cell 4 (bottom-left): Eyes opening smoothly back up toward the viewer as the body settles softly downward.
+- Cell 5 (bottom-middle): Gentle relaxed lower float — body slightly lower, flippers lifted slightly, tail relaxed behind.
+- Cell 6 (bottom-right): Smooth return rising slightly back toward the neutral rest pose of Cell 1.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 6 whales.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every whale.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO water splashes, NO extra bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the whale and its spout in every frame.

@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:51.238Z",
+  "name": "ember-front",
+  "subject": "a cute chubby crimson pocket dragon pet facing straight forward, full body",
+  "identity_recap": "cute chubby crimson pocket dragon pet facing straight forward, full body (the exact same cute compact crimson-maroon pocket dragon mascot from the reference, turned straight forward to look cheerfully at the viewer: deep crimson-maroon scales with clean dark maroon outline and smooth cel shading, darker maroon spiked head crest behind, two small curved golden-yellow horns symmetrically on top of its head, expressive dark eyes with white shine dots looking straight ahead, a warm golden-yellow rounded snout with a friendly closed smile, a matching golden-yellow belly patch and golden shoulder bands, tiny crimson bat-like dragon wings peeking symmetrically behind its shoulders, stubby red arms and chunky feet, and a stubby tail tip peeking behind one side)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      201,
+      138,
+      822,
+      926
+    ],
+    "anchor": [
+      513.0,
+      926.0
+    ],
+    "opaque_area_px": 371703,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "6e713f2f7c4fa0b1066e6327f03d9599b0f9955026441fe95856f135905439cd",
+      "bytes": 460124,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "4b905caadd20861adf332820ea46389e173ed4ad8428f8dfdb41489d17217770",
+      "bytes": 530420,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "04ec5ab2ea40d644e9db8ff574f9197f2ba786bab0a48a40ae4be9cacb1979fc",
+      "bytes": 1291348,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "a1bad13a9f268744ea07bd4941cf31a87be226e1d11ca6f6cfc3867b0d2c6409",
+      "bytes": 3255
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "c54c8e2cea38cd5ca4c006b9e539aa258a68346e847ed3c0824ffe127a0217b9",
+      "bytes": 3191
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../ember/master.png",
+      "sha256": "de92e038dcb6a8a9041cd323b38b163c0707ac03a2960d3bbfe3a509a3d6d6da",
+      "bytes": 437847,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      242,
+      163,
+      1008,
+      1136
+    ],
+    "crop_box": [
+      236,
+      157,
+      1014,
+      1142
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8098663926002055,
+    "offset": [
+      5.833504624871523,
+      5.9917780061664985
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2648,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../ember-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "04ec5ab2ea40d644e9db8ff574f9197f2ba786bab0a48a40ae4be9cacb1979fc",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "04ec5ab2ea40d644e9db8ff574f9197f2ba786bab0a48a40ae4be9cacb1979fc",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        2.0,
+        249.0,
+        3.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6383998636579851,
+      "distance_from_declared": 7.0
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.008870462748629767,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 568516
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

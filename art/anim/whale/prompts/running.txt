@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby bright azure-blue whale desktop pet mascot facing RIGHT, with a clean dark navy outline, smooth cel shading with soft highlights, a pale ice-blue ribbed belly with soft vertical groove lines, a playful heart-shaped bright blue tail fin curving upward behind its back on the left, two small stubby azure-blue side flippers, expressive dark eyes with tiny white shine dots, a friendly gentle smile, and a small turquoise water spout on top of its head. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous magenta margins around every whale. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping WORKING / BUSY IN PLACE animation, clearly FACING RIGHT in every frame:
+- Cell 1 (top-left): Focused forward lean — determined happy little eyes, slight forward tilt, nearer flipper reaching slightly forward-down, far flipper tucked up ready to tap.
+- Cell 2 (top-middle): Active tap A — nearer flipper taps briskly down-forward, far flipper lifts slightly, tail swishes energetically up behind, subtle busy bob down.
+- Cell 3 (top-right): Active tap B — nearer flipper lifts while far flipper taps forward-down, body bobs slightly up, spout perked excitedly.
+- Cell 4 (bottom-left): Focused mid-rhythm — gentle forward nod of concentration, nearer flipper tapping down again, tail kicking playfully lower.
+- Cell 5 (bottom-middle): Quick double-beat — lively small upward bob, both flippers angled energetically forward-right, bright focused smile.
+- Cell 6 (bottom-right): Smooth rhythmic return toward Cell 1.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 6 whales.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every whale.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO sparkles, NO particles, NO motion lines, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the whale and its spout in every frame.

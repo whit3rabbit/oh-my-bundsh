@@ -1,0 +1,28 @@
+{
+  "pet": "waddle",
+  "webp": "art/anim/waddle/sheets/waddle-hd-multiview-q85.webp",
+  "zip": "art/anim/waddle/sheets/waddle-hd-multiview.zip",
+  "bytes": 264392,
+  "kb": 258.2,
+  "zip_kb": 257.1,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 640,
+  "empty_above": 0.1923,
+  "side_scale": 1.1803,
+  "front_scale": 1.1613,
+  "matched_height_px": 144.0,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}

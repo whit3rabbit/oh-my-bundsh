@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:52.256Z",
+  "name": "pinch-front",
+  "subject": "a cute chubby red crab pet facing straight forward, full body",
+  "identity_recap": "cute chubby red crab pet facing straight forward, full body (the exact same cute compact glossy crimson-red crab mascot from the reference, turned straight forward to look playfully at the viewer: plump glossy bright crimson-red rounded crab shell with clean dark red-brown outline and cel shading, two cute smooth slightly tapered dark red-brown crab eye stalks rising symmetrically from the top of its head topped with round glossy white eyeballs with large dark pupils and tiny white shine dots looking straight ahead, a wide cheerful cream-white mouth grin with dark open center centered on the front, two chunky glossy red pincer claws held symmetrically out at left and right sides, and two stubby red crab legs underneath)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      118,
+      138,
+      906,
+      926
+    ],
+    "anchor": [
+      512.0,
+      926.0
+    ],
+    "opaque_area_px": 393087,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "7593a917bdd99a8de9f0598b08f4bb17b3d9fffe3aab4ce9ca272660377d8776",
+      "bytes": 399469,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "07623656b4f846e53d6a23f1f12283ac0e4a1d79a35096436396100674c9e1cf",
+      "bytes": 453731,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "7d0311dde36e274e279358bc21c047fd633f30fafe16ce24142a950f12588733",
+      "bytes": 1296777,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "787eddff1a85588f981c4b1bdc59562d791ba6b9db8f4fab59e7b720388f69de",
+      "bytes": 3238
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "83626dd2e9ec1652e5470c99f6db5a0e94773de13ec47e928154f2afa722a8c2",
+      "bytes": 3208
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../pinch/master.png",
+      "sha256": "722e1f383dba093edcc49c3cb081eccf31f11cf8cd0db1414ed380f80c9bd7c8",
+      "bytes": 415384,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      139,
+      159,
+      1112,
+      1133
+    ],
+    "crop_box": [
+      133,
+      153,
+      1118,
+      1139
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8090349075975359,
+    "offset": [
+      5.948665297741286,
+      9.363449691991775
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2637,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../pinch-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "7d0311dde36e274e279358bc21c047fd633f30fafe16ce24142a950f12588733",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "7d0311dde36e274e279358bc21c047fd633f30fafe16ce24142a950f12588733",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        3.0,
+        248.0,
+        6.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6169183652185415,
+      "distance_from_declared": 9.7
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.007838442738357728,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 602288
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T23:18:45.934Z",
+  "name": "fire-goat",
+  "subject": "a cute chubby flaming goat pet for Chinese New Year 2027, full body",
+  "identity_recap": "cute chubby flaming goat pet for Chinese New Year 2027, full body (drawn as a cute compact 2D desktop pet mascot standing on all four hooves (about two heads tall, big expressive head and plump little woolly body): soft warm cream-white fluffy wool coat with subtle warm peach shading and clean dark maroon-brown outlines, two cute curved golden-amber striated goat horns curling gently backward on top of its head, floppy cream goat ears with warm coral-pink inner ears, big glossy dark eyes with crisp white catchlights, warm rosy cheeks, a cute pale snout with a tiny dark nose, a cheerful happy smile, and a tiny tuft of chin goatee beard; crowned by a vibrant stylized blazing flame mane in crimson-red, bright fiery orange, and golden-yellow flowing along its forehead tuft and neck crest, a matching perky flaming goat tail curling up behind it on the left, and tiny stylized flame tufts curling neatly around its four dark-brown hooves — all flames rendered as crisp, solid, fully opaque cel-shaded shapes inside clean dark outlines; wearing a small festive Chinese New Year crimson-red ribbon collar with gold trim and a tiny round golden bell at its chest)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      122,
+      138,
+      902,
+      926
+    ],
+    "anchor": [
+      454.0,
+      926.0
+    ],
+    "opaque_area_px": 403688,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "56361698305e811ecd735512271927d3f174d68e34bf59cbb35248017204093c",
+      "bytes": 611125,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "88b54855853e30655f252f27593d08637402b5d6f5caf2e9d60c0635d1c81dc5",
+      "bytes": 707693,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "08de61d8ebb0f6bffaea2f4bdac64793077603aff3cc38e01624a88898e83f8a",
+      "bytes": 1540733,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "54be530d207a5d311786d1bc3f19cb2dbd9aefb63ffa6c40ac90154154c13cd5",
+      "bytes": 4396
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "5707cf48c3ef31beaa4f855702925e34d4516c602039c1ad8e071ea3be67cbdb",
+      "bytes": 4035
+    }
+  },
+  "references": [
+    {
+      "role": "style",
+      "path": "../zoom/master.png",
+      "sha256": "53e1ec945838300ff81ca6080694e94f862df5b022e4936315422297bab11111",
+      "bytes": 530605,
+      "what": "an approved peer 2D quadruped desktop pet mascot (fox) in side view facing right, showing the exact cute compact proportions, thick dark outlines, cel shading, eye style, and scale to match"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      151,
+      156,
+      1112,
+      1127
+    ],
+    "crop_box": [
+      145,
+      150,
+      1118,
+      1133
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.811534500514933,
+    "offset": [
+      -0.48403707518025385,
+      11.400617919670452
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 4218,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../fire-goat-gen",
+    "take": 2,
+    "source_name": "generated.png",
+    "source_sha256": "08de61d8ebb0f6bffaea2f4bdac64793077603aff3cc38e01624a88898e83f8a",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "08de61d8ebb0f6bffaea2f4bdac64793077603aff3cc38e01624a88898e83f8a",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        1.0,
+        247.0,
+        1.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6082526346313806,
+      "distance_from_declared": 8.12
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.013302394008726449,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 615829
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

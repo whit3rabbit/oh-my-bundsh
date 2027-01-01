@@ -1,0 +1,17 @@
+Create a clean 2D game sprite animation sheet in square 1:1 aspect ratio containing exactly 4 poses arranged in 2 rows x 2 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby bright azure-blue whale desktop pet mascot facing STRAIGHT FORWARD looking directly at the viewer, with a clean dark navy outline, smooth cel shading with glossy highlights, a pale ice-blue vertically ribbed belly across the lower front, two expressive dark eyes with white shine dots looking straight ahead, a friendly centered smile, two small stubby side flippers, a small turquoise water spout centered on top of its head, and a playful heart-shaped bright blue tail fin peeking behind its left shoulder. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 2 columns cell locations, camera distance, anatomical scale, root position, and generous magenta margins around every whale. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 4-frame cheerful FRONT-FACING WAVING greeting animation, looking directly AT THE VIEWER in every frame:
+- Cell 1 (top-left): Neutral floating rest pose matching Image 1.
+- Cell 2 (top-right): Friendly wave up — raises its right-side flipper (viewer's right) high and cheerful to wave at the user, happy wide open smile, tiny excited upward tilt.
+- Cell 3 (bottom-left): Joyful peak wave — flipper waved gently outward at full height, cute closed-arc happy smiling eyes, playful buoyant bounce and tail tip lifted.
+- Cell 4 (bottom-right): Smoothly lowering flipper and opening eyes back to the warm smile toward the neutral rest pose.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 4 whales.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every whale.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO sparkles, NO hearts, NO particles, NO motion lines, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the whale and its spout in every frame.

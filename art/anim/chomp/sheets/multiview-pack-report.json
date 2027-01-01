@@ -1,0 +1,28 @@
+{
+  "pet": "chomp",
+  "webp": "art/anim/chomp/sheets/chomp-hd-multiview-q85.webp",
+  "zip": "art/anim/chomp/sheets/chomp-hd-multiview.zip",
+  "bytes": 296026,
+  "kb": 289.1,
+  "zip_kb": 287.9,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 478,
+  "empty_above": 0.1923,
+  "side_scale": 1.0827,
+  "front_scale": 1.1613,
+  "matched_height_px": 144.0,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}

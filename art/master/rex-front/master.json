@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:52.735Z",
+  "name": "rex-front",
+  "subject": "a cute chubby green baby dinosaur pet facing straight forward, full body",
+  "identity_recap": "cute chubby green baby dinosaur pet facing straight forward, full body (the exact same cute compact emerald-green baby dinosaur mascot from the reference, turned straight forward to look happily at the viewer: lively emerald-green skin with clean dark forest-green outline and smooth cel shading, rounded blocky-cute head with two small pointed bright-green head spikes symmetrically on top, two big sparkling dark eyes looking straight ahead, a pale mint-green wide lower snout with two tiny light cheek marks and a sweet smile showing two tiny cute white fangs, a pale mint-green round belly, tiny stubby green arms resting at its sides, two chunky green feet, and a short green dino tail peeking subtly behind one side)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      220,
+      138,
+      803,
+      926
+    ],
+    "anchor": [
+      511.5,
+      926.0
+    ],
+    "opaque_area_px": 358057,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "33b4b2f87db8feb999dca289f1fe69d03dd38e615e4ee05c7b953a8e64522908",
+      "bytes": 375699,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "f3acf5d486ac4a60a6d663ba4eca869c42df4b2b8ae4a3d85346f6b6e5a1fd53",
+      "bytes": 426507,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "2cea74fc6acceb2fd725610fe290d064ddf938f47df56e821b445de72dfa7375",
+      "bytes": 1212078,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "23817d1893383613001505e28fbfcdf0a2ffbd1275774ad98c5f91c601711eeb",
+      "bytes": 3153
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "6eadede15006507257b6a51bb92de545221ca9c60c024116151f52011504a6d1",
+      "bytes": 3138
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../rex/master.png",
+      "sha256": "93d77150d2f48767cbcc28bf6a220f712ff869982a07ed211c8fc87d9730e6ed",
+      "bytes": 397246,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      268,
+      164,
+      985,
+      1134
+    ],
+    "crop_box": [
+      262,
+      158,
+      991,
+      1140
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8123711340206186,
+    "offset": [
+      3.0494845360824456,
+      4.771134020618547
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2107,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../rex-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "2cea74fc6acceb2fd725610fe290d064ddf938f47df56e821b445de72dfa7375",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "2cea74fc6acceb2fd725610fe290d064ddf938f47df56e821b445de72dfa7375",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        3.0,
+        250.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6538235541005624,
+      "distance_from_declared": 6.56
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.00791592137023018,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 543967
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}
