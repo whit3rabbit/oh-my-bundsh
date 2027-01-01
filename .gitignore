@@ -17,6 +17,7 @@ packages/ghostty/client.js
 packages/inbox/client.js
 packages/kanban/client.js
 packages/mcp/client.js
+packages/memory/client.js
 packages/model-switch/client.js
 packages/network/client.js
 packages/notify/client.js

@@ -28,6 +28,7 @@ import {
 } from '@deepseek-ai/dsh-llm'
 import type { EpochHeader, Session, SessionEvent, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { TokenMeasurement } from '@deepseek-ai/dsh-token-meter'
+import type {} from '@deepseek-ai/dsh-tools'
 import { runPostCompactHooks, runPreCompactHooks, type HookTrigger } from './hooks.ts'
 import { computeBudgets, SessionGuard, TRIM_TARGET_RATIO, userMessageBudget, type BudgetInput, type CompactBudgets } from './policy.ts'
 import { buildCompactPrompt, frameCheckpoint } from './prompt.ts'
@@ -35,6 +36,7 @@ import {
   assertNoActiveCompaction,
   buildReplayInput,
   collectUserMessages,
+  collectWorkState,
   DEFAULT_TOOL_RESULT_LIMITS,
   estimateToolsTokens,
   inspectCompactionEntryState,
@@ -56,6 +58,8 @@ import {
   isSummarySizeFailure,
   OMISSION_NOTE,
   summarizeConversation,
+  SummaryCutError,
+  SummarySpend,
   SummaryTooLargeError,
   type SummarizationInput,
   type SummaryConfig,
@@ -152,16 +156,23 @@ function reservedCompletionTokens(header: EpochHeader, defaultMaxTokens: number 
 
 function inputLimit(error: unknown, prepared: PreparedCompaction): number | undefined {
   if (error instanceof SummaryTooLargeError) return error.inputBudgetTokens
+  if (error instanceof SummaryCutError && error.roomHelps) {
+    // Half of the messages. The prompt and the tools stay, and in a small window they can be most of the input.
+    const fixed = prepared.inputScale * prepared.fixedTokens
+    return Math.floor(fixed + (prepared.input.inputTokens - fixed) / 2)
+  }
   if (error instanceof LlmError && error.code === CONTEXT_WINDOW_EXCEEDED_CODE) {
     return Math.floor(prepared.input.inputTokens / 2)
   }
   return undefined
 }
 
-/** The engine's tools for reading earlier events, which `@bundsh/session-search` turns on and the user can turn off. */
-function canReadEvents(session: Session): boolean {
-  const names = new Set(session.requestHeader()?.tools?.map(tool => tool.name))
-  return names.has('session_event_search') && names.has('session_event_read')
+/**
+ * Whether the agent has the engine's tools for reading earlier events, which `@bundsh/session-search` turns on and the user
+ * can turn off. The tools of a request do not tell: in Agent Mode they are only `run_code`, whose programs call the others.
+ */
+function canReadEvents(agent: Agent): boolean {
+  return ['session_event_search', 'session_event_read'].every(name => agent.ctx.tools.getRegistration(name, agent) !== undefined)
 }
 
 function throwManualFailure(failure: TransactionFailure): never {
@@ -371,7 +382,7 @@ export class SmartCompactionEngine {
         range.shadowedSeqs,
         pruner.config,
         message => meter.estimateMessage(message),
-        canReadEvents(agent.session),
+        canReadEvents(agent),
       )
       const target = leftAfter(range) > roomy || (paused !== null && !requireBelowThreshold) ? budgets.threshold - 1 : roomy
       if (trims.length > 0 && measurement.totalTokens - freedTokens <= target) {
@@ -762,6 +773,7 @@ export class SmartCompactionEngine {
       let toolResultLimits: ToolResultLimits | undefined = options.toolResultLimits
       let omissionsLeft = options.maxSummaryOmissions
       let summaryResult: SummaryResult
+      const spend = new SummarySpend()
 
       for (;;) {
         signal.throwIfAborted()
@@ -773,6 +785,7 @@ export class SmartCompactionEngine {
             compactPrompt,
             agent,
             conversationTarget(agent),
+            spend,
             signal,
           )
           break
@@ -821,10 +834,11 @@ export class SmartCompactionEngine {
 
       const source = compactCheckpointSource(compactionId, options.sourceCommandId)
       const fileText = (ref: Parameters<typeof this.ctx.llm.fileRequestText>[0]): string => this.ctx.llm.fileRequestText(ref)
-      const recoverable = canReadEvents(session)
+      const recoverable = canReadEvents(agent)
+      const workState = collectWorkState(session, prepared.shadowedSeqs, session.surface.nodes.slice(prepared.endIdx + 1))
       const written = collectUserMessages(session, prepared.shadowedSeqs, fileText)
       const replaced = buildReplayInput(session, prepared.shadowedSeqs).messages
-      const frame = (quoteTokens: number, userTokens: number): { message: UserMessage; tokens: number } => {
+      const frame = (quoteTokens: number, userTokens: number, withState: boolean = keepsState): { message: UserMessage; tokens: number } => {
         const recent = quoteRecentDialogue(
           replaced,
           quoteTokens,
@@ -837,14 +851,17 @@ export class SmartCompactionEngine {
         const message = createUserMessage({
           content: frameCheckpoint(summaryResult.summaryText, recent?.text, {
             ...(userMessages === undefined ? {} : { userMessages }),
+            ...(withState ? workState : {}),
             recoverable,
           }),
           source,
         })
         return { message, tokens: this.ctx.tokenMeter.estimateMessage(message) }
       }
-      const bare = frame(0, 0)
       const wanted = options.checkpointLimitTokens ?? Number.POSITIVE_INFINITY
+      // The tasks and skills are a help. They must never be why a compaction fails.
+      const keepsState: boolean = frame(0, 0, true).tokens < Math.min(prepared.shadowedRouteTokenCount, wanted)
+      const bare = frame(0, 0)
       // If even the summary alone is over the trigger, giving up the user's messages would not help either.
       const reachable = bare.tokens < wanted
       const limitTokens = reachable ? Math.min(prepared.shadowedRouteTokenCount, wanted) : prepared.shadowedRouteTokenCount
@@ -877,7 +894,7 @@ export class SmartCompactionEngine {
       this.assertStable(session, prepared, wholeSurface)
       stage = 'commit'
 
-      const singleCacheCall = summaryResult.mode === 'cache-prefix' && summaryResult.structured
+      const singleCacheCall = summaryResult.mode === 'cache-prefix' && spend.requests === 1
       const summaryEvent = session.append('compaction/summary', {
         compactionId,
         ...(options.sourceCommandId === undefined ? {} : { sourceCommandId: options.sourceCommandId }),

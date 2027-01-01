@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .s { font-size: 13px; fill: #66718c }
+    .b { font-weight: 600 }
+    .card { fill: #fff; stroke: #dfe5f3 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="72" class="h">It remembers what you told it</text>
+  <text x="32" y="100" class="s">Short notes between sessions, which you can always see and delete</text>
+  <rect x="330.5" y="124.5" width="277" height="40" rx="12" class="card"/>
+  <text x="348" y="149">Always run the tests before a commit</text>
+  <text x="32" y="196">Understood. I will run them first.</text>
+  <text x="32" y="226" class="s">Saved to memory: Run the tests before each commit · This project</text>
+  <rect x="32.5" y="240.5" width="575" height="88" rx="9" class="card"/>
+  <text x="52" y="268" class="b">Run the tests before each commit</text>
+  <text x="52" y="290" class="s">How to work · Saved by the agent</text>
+  <text x="52" y="314">Edit</text>
+  <text x="96" y="314">Delete</text>
+</svg>

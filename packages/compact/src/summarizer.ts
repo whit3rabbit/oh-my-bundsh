@@ -6,7 +6,9 @@
  *   3. Single retry if the reply omits <summary>...</summary> tags (still accepting
  *      non-empty plain text after retry so small/local models never fail needlessly).
  *   4. Fallback to the currently selected model on non-input, non-abort errors.
+ * A short provider error is retried first, and a reply that the output limit cut off is asked for once more, shorter.
  */
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import {
@@ -20,13 +22,17 @@ import {
   type FinishReason,
   type GenerateOptions,
   type RequestMessage,
+  type ResolvedRetryPolicy,
   type TokenUsage,
   type ToolSchema,
 } from '@deepseek-ai/dsh-llm'
 import {
+  disarmLabels,
   extractSummary,
   hasToolCalls,
+  holdsWholeSummary,
   RETRY_SUMMARY_PROMPT,
+  shorterPrompt,
   STRIPPED_SYSTEM_PROMPT,
 } from './prompt.ts'
 import { estimateTextTokens, OMISSION_NOTE_TEXT } from './range.ts'
@@ -35,6 +41,8 @@ const MARGIN_TOKENS = 32_768
 const MARGIN_ROOM_SHARE = 4
 const DEFAULT_MAX_TOKENS = 65_536
 const DEFAULT_MIN_SUMMARY_TOKENS = 16_384
+/** Fewer than the engine makes for a reply: a summary can hold up a turn, and another model may be there to write it. */
+const MAX_RETRIES = 2
 
 export const OMISSION_NOTE: RequestMessage = Object.freeze({
   role: 'user' as const,
@@ -46,6 +54,42 @@ export class SummaryTooLargeError extends HarnessError {
     super(message, 'COMPACTION_SUMMARY_TOO_LARGE')
     this.name = 'SummaryTooLargeError'
   }
+}
+
+/** The reply was cut off twice. `roomHelps` says whether the window set the limit, so that less input leaves more room. */
+export class SummaryCutError extends HarnessError {
+  constructor(readonly roomHelps: boolean) {
+    super('summarization truncated at the token cap (incomplete checkpoint)', 'MAX_TOKENS')
+    this.name = 'SummaryCutError'
+  }
+}
+
+/** The requests that one summary took, with their tokens. */
+export class SummarySpend {
+  requests = 0
+  private readonly routes = new Map<string, TokenUsage>()
+
+  add({ provider, model }: SummaryRoute, usage: TokenUsage | undefined): void {
+    this.requests += 1
+    if (usage === undefined) return
+    const key = JSON.stringify([provider, model])
+    const before = this.routes.get(key)
+    this.routes.set(key, before === undefined ? usage : addUsage(before, usage))
+  }
+
+  /** What `route` used, or nothing if another model used some too: the event names one model, whose price would count for all. */
+  usageOn({ provider, model }: SummaryRoute): TokenUsage | undefined {
+    return this.routes.size > 1 ? undefined : this.routes.get(JSON.stringify([provider, model]))
+  }
+}
+
+function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
+  const sum: TokenUsage = { inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens }
+  if (a.totalTokens !== undefined && b.totalTokens !== undefined) sum.totalTokens = a.totalTokens + b.totalTokens
+  for (const key of ['cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'] as const) {
+    if (a[key] !== undefined || b[key] !== undefined) sum[key] = (a[key] ?? 0) + (b[key] ?? 0)
+  }
+  return sum
 }
 
 export function isSummarySizeFailure(error: unknown): boolean {
@@ -105,22 +149,22 @@ export function serializeForStrippedFallback(messages: readonly RequestMessage[]
   for (const message of messages) {
     if (message.role === 'system') continue
     if (message.role === 'developer') {
-      const text = blocksToText(message.content)
+      const text = disarmLabels(blocksToText(message.content))
       if (text) sections.push(`[Context]\n${text}`)
       continue
     }
     if (message.role === 'user') {
-      const text = blocksToText(message.content)
+      const text = disarmLabels(blocksToText(message.content))
       if (text) sections.push(`[User]\n${text}`)
       continue
     }
     if (message.role === 'assistant') {
       const parts: string[] = []
-      const text = blocksToText(message.content)
+      const text = disarmLabels(blocksToText(message.content))
       if (text) parts.push(`[Assistant]\n${text}`)
       for (const block of message.content) {
         if (block.type === 'tool-call') {
-          parts.push(`[Tool call: ${block.name}(${block.arguments})]`)
+          parts.push(`[Tool call: ${block.name}(${disarmLabels(block.arguments)})]`)
         }
       }
       if (parts.length > 0) sections.push(parts.join('\n'))
@@ -128,7 +172,7 @@ export function serializeForStrippedFallback(messages: readonly RequestMessage[]
     }
     if (message.role === 'tool') {
       const label = message.isError ? '[Tool error]' : '[Tool result]'
-      const text = blocksToText(message.content)
+      const text = disarmLabels(blocksToText(message.content))
       sections.push(`${label}\n${text}`)
     }
   }
@@ -150,11 +194,6 @@ function finishError(finish: FinishReason): Error | undefined {
     case 'error':
     case 'aborted':
       return LlmError.fromFailure(finish.failure)
-    case 'max-tokens': {
-      const error = new Error('summarization truncated at the token cap (incomplete checkpoint)') as Error & { code?: string }
-      error.code = 'MAX_TOKENS'
-      return error
-    }
     default:
       return undefined
   }
@@ -174,18 +213,32 @@ function completeRoute(route: { provider?: string; model?: string } | undefined)
   return { provider: route.provider, model: route.model }
 }
 
-async function runSingleCall(
-  ctx: Context,
-  options: GenerateOptions,
-): Promise<{ blocks: ContentBlock[]; usage?: TokenUsage }> {
+interface Reply {
+  readonly blocks: ContentBlock[]
+  /** Whether the output limit cut it off. */
+  readonly cut: boolean
+}
+
+async function runSingleCall(ctx: Context, options: GenerateOptions, spend: SummarySpend): Promise<Reply> {
   const assembler = new BlockAssembler()
-  for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
+  try {
+    for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
+  } finally {
+    spend.add(options, assembler.usage)
+  }
   const error = finishError(assembler.finish)
   if (error !== undefined) throw error
-  return {
-    blocks: assembler.blocks(),
-    ...(assembler.usage === undefined ? {} : { usage: assembler.usage }),
-  }
+  return { blocks: assembler.blocks(), cut: assembler.finish.kind === 'max-tokens' }
+}
+
+/** How long to wait before the same request again, by the rules the provider has for replies. Nothing if that would not help. */
+function retryDelay(error: unknown, policy: ResolvedRetryPolicy, retry: number): number | undefined {
+  if (!(error instanceof LlmError) || isSummaryInputFailure(error)) return undefined
+  if (policy.mode === 'normal' && !policy.retryableCodes.includes(error.failure.code)) return undefined
+  const asked = error.failure.providerRetryAfterMs
+  if (asked !== undefined) return asked > policy.maxDelayMs ? undefined : asked
+  const jitter = 1 - policy.jitterRatio + 2 * policy.jitterRatio * Math.random()
+  return Math.min(policy.initialDelayMs * 2 ** (retry - 1) * jitter, policy.maxDelayMs)
 }
 
 async function summarizeOnRoute(
@@ -195,6 +248,7 @@ async function summarizeOnRoute(
   compactPrompt: string,
   agent: Agent,
   route: SummaryRoute,
+  spend: SummarySpend,
   signal?: AbortSignal,
 ): Promise<SummaryResult> {
   const instructionTokens = estimateTextTokens(compactPrompt)
@@ -230,43 +284,60 @@ async function summarizeOnRoute(
     ? headerConfig.reasoningEffort
     : undefined
 
+  const policy = ctx.llm.providerRetryPolicy(route.provider)
+  // For all requests on this route together, so that a provider with trouble does not hold up the turn at each step.
+  const maxRetries = policy.mode === 'normal' ? Math.min(MAX_RETRIES, policy.maxRetries) : MAX_RETRIES
+  let retries = 0
+  const call = async (options: GenerateOptions): Promise<Reply> => {
+    for (;;) {
+      try {
+        return await runSingleCall(ctx, options, spend)
+      } catch (error) {
+        const delay = retries < maxRetries && !signal?.aborted ? retryDelay(error, policy, retries + 1) : undefined
+        if (delay === undefined) throw error
+        retries += 1
+        ctx.logger.warn(`compact: summary request on ${route.provider}/${route.model} failed (${String(error)}); retry ${retries} of ${maxRetries} in ${Math.round(delay)} ms`)
+        await sleep(delay, undefined, signal === undefined ? {} : { signal })
+      }
+    }
+  }
+  /** Ask for the summary. If the output limit cuts it off, ask once more for a shorter one, after the same messages. */
+  const ask = async (request: (prompt: string) => GenerateOptions): Promise<ContentBlock[]> => {
+    const reply = await call(request(compactPrompt))
+    if (!reply.cut || hasToolCalls(reply.blocks) || holdsWholeSummary(reply.blocks)) return reply.blocks
+    const shorter = await call(request(`${compactPrompt}\n\n${shorterPrompt(maxTokens)}`))
+    if (shorter.cut && !holdsWholeSummary(shorter.blocks)) {
+      throw new SummaryCutError(maxTokens < budgets.maxTokens)
+    }
+    return shorter.blocks
+  }
+
   // Attempt 1: cache-reusing call sharing the conversation's system prompt, tools, and prefix.
-  const cacheMessages: RequestMessage[] = [
-    ...input.messages,
-    { role: 'user', content: [{ type: 'text', text: compactPrompt }] },
-  ]
-  const first = await runSingleCall(ctx, {
+  const first = await ask(prompt => ({
     ...baseOptions,
-    messages: cacheMessages,
+    messages: [...input.messages, { role: 'user', content: [{ type: 'text', text: prompt }] }],
     toolHistory: agent.session.toolHistory(),
     ...(input.tools === undefined ? {} : { tools: [...input.tools] }),
     ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-  })
+  }))
 
-  const firstToolCalls = hasToolCalls(first.blocks)
-  const firstExtracted = firstToolCalls ? null : extractSummary(first.blocks)
-
-  let chosen = firstExtracted
-  let chosenRaw = first.blocks
-  let chosenUsage = first.usage
+  let chosen = hasToolCalls(first) ? null : extractSummary(first)
+  let chosenRaw = first
   let chosenMode: 'cache-prefix' | 'stripped' = 'cache-prefix'
 
   // Attempt 2: stripped fallback if attempt 1 emitted tool calls or returned no text.
   if (chosen === null) {
     const transcript = serializeForStrippedFallback(input.messages)
-    const strippedContent = transcript ? `${transcript}\n\n${compactPrompt}` : compactPrompt
-    const strippedMessages: RequestMessage[] = [
-      createSystemMessage(STRIPPED_SYSTEM_PROMPT),
-      { role: 'user', content: [{ type: 'text', text: strippedContent }] },
-    ]
-    const stripped = await runSingleCall(ctx, {
+    const stripped = await ask(prompt => ({
       ...baseOptions,
-      messages: strippedMessages,
-    })
+      messages: [
+        createSystemMessage(STRIPPED_SYSTEM_PROMPT),
+        { role: 'user', content: [{ type: 'text', text: transcript ? `${transcript}\n\n${prompt}` : prompt }] },
+      ],
+    }))
     chosenMode = 'stripped'
-    chosenRaw = stripped.blocks
-    chosenUsage = stripped.usage ?? first.usage
-    chosen = hasToolCalls(stripped.blocks) ? null : extractSummary(stripped.blocks)
+    chosenRaw = stripped
+    chosen = hasToolCalls(stripped) ? null : extractSummary(stripped)
   }
 
   if (chosen === null) {
@@ -276,19 +347,18 @@ async function summarizeOnRoute(
   // If the model replied with plain text (missing <summary> tags), ask once more to format it.
   if (!chosen.structured) {
     try {
-      const retry = await runSingleCall(ctx, {
+      const retry = await call({
         ...baseOptions,
         messages: [
           createSystemMessage(STRIPPED_SYSTEM_PROMPT),
           { role: 'user', content: [{ type: 'text', text: `Draft summary:\n\n${chosen.summary}\n\n${RETRY_SUMMARY_PROMPT}` }] },
         ],
       })
-      const retryExtracted = hasToolCalls(retry.blocks) ? null : extractSummary(retry.blocks)
+      const retryExtracted = hasToolCalls(retry.blocks) || (retry.cut && !holdsWholeSummary(retry.blocks)) ? null : extractSummary(retry.blocks)
       // Without the tags, the reply may be a question or an apology. The draft is worth more.
       if (retryExtracted?.structured) {
         chosen = retryExtracted
         chosenRaw = retry.blocks
-        chosenUsage = retry.usage ?? chosenUsage
         chosenMode = 'stripped'
       }
     } catch (error) {
@@ -297,6 +367,7 @@ async function summarizeOnRoute(
     }
   }
 
+  const usage = spend.usageOn(route)
   return {
     summaryText: chosen.summary,
     summaryBlocks: [{ type: 'text', text: chosen.summary }],
@@ -304,7 +375,7 @@ async function summarizeOnRoute(
     provider: route.provider,
     model: route.model,
     maxTokens,
-    ...(chosenUsage === undefined ? {} : { usage: chosenUsage }),
+    ...(usage === undefined ? {} : { usage }),
     structured: chosen.structured,
     mode: chosenMode,
   }
@@ -317,6 +388,7 @@ export async function summarizeConversation(
   compactPrompt: string,
   agent: Agent,
   preferredRoute: SummaryRoute | undefined,
+  spend: SummarySpend,
   signal?: AbortSignal,
 ): Promise<SummaryResult> {
   const configured = config.summarizationProvider && config.summarizationModel
@@ -329,7 +401,7 @@ export async function summarizeConversation(
     )
   }
   try {
-    return await summarizeOnRoute(ctx, config, input, compactPrompt, agent, route, signal)
+    return await summarizeOnRoute(ctx, config, input, compactPrompt, agent, route, spend, signal)
   } catch (error) {
     if (signal?.aborted || configured !== undefined || isSummaryInputFailure(error)) throw error
     const selected = completeRoute(agent.model.current())
@@ -339,6 +411,6 @@ export async function summarizeConversation(
     ctx.logger.warn(
       `compact: summary on ${route.provider}/${route.model} failed (${String(error)}); retrying on ${selected.provider}/${selected.model}`,
     )
-    return summarizeOnRoute(ctx, config, input, compactPrompt, agent, selected, signal)
+    return summarizeOnRoute(ctx, config, input, compactPrompt, agent, selected, spend, signal)
   }
 }

@@ -49,6 +49,8 @@ describe('sorting', () => {
       say(10, 'Instructions removed', { kind: 'agent-instructions', changes: [{ action: 'remove', path: '~/.dsh/AGENTS.md' }] }),
     ], [], false)
     expect(rows).toEqual({ ...none, memory: 1060 })
+    // The list of notes counts as memory too, but is no file.
+    expect(breakDown([say(40, 'notes', { kind: 'bundsh-memory', entries: [] })], [], false)).toMatchObject({ rows: { ...none, memory: 40 }, memoryFiles: [] })
     expect(memoryFiles.map(({ name }) => name)).toEqual(['CLAUDE.md', 'odd.md'])
     expect(memoryFiles[0]!.tokens).toBeGreaterThan(800)
     expect(memoryFiles[1]).toEqual({ name: 'odd.md' })

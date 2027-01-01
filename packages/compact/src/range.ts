@@ -23,6 +23,7 @@ import {
   type SessionEvent,
 } from '@deepseek-ai/dsh-session'
 import type { TokenMeasurement } from '@deepseek-ai/dsh-token-meter'
+import { disarmLabels } from './prompt.ts'
 
 export interface ToolResultLimits {
   readonly thresholdChars: number
@@ -405,12 +406,12 @@ export interface UserText {
 }
 
 /**
- * The user's own messages behind a span, oldest first. An earlier checkpoint leads to the messages that it replaced, so
- * they are copied from the originals each time, and never from a summary. Following references, not the whole log,
- * leaves out messages that are no longer part of the conversation.
+ * The events behind a span, oldest first. An earlier checkpoint leads to what it replaced, so that everything is read from
+ * the originals each time, and never from a summary. Following references, not the whole log, leaves out what is no longer
+ * part of the conversation.
  */
-export function collectUserMessages(session: Session, seqs: readonly SessionSeq[], fileText: FileTextFn): UserText[] {
-  const found: UserText[] = []
+function originalsOf(session: Session, seqs: readonly SessionSeq[]): SessionEvent[] {
+  const found: SessionEvent[] = []
   const visited = new Set<SessionSeq>()
   const waiting = [...seqs].reverse()
   while (waiting.length > 0) {
@@ -418,17 +419,125 @@ export function collectUserMessages(session: Session, seqs: readonly SessionSeq[
     if (visited.has(seq)) continue
     visited.add(seq)
     const event = session.eventAt(seq)
-    if (event?.type !== 'user/message') continue
-    if (isCompactCheckpointSource(event.data.source)) {
+    if (event === undefined) continue
+    if (event.type === 'user/message' && isCompactCheckpointSource(event.data.source)) {
       waiting.push(...[...event.sourceEventSeqs ?? []].reverse())
-      continue
+    } else {
+      found.push(event)
     }
-    if (!USER_SOURCE_KINDS.has(event.data.source.kind)) continue
-    const message = session.deriveEventMessage(event)
-    const text = message === null ? '' : contentText(message.content, fileText)
-    if (text.length > 0) found.push({ seq, text })
   }
   return found
+}
+
+/** The user's own messages behind a span, oldest first. */
+export function collectUserMessages(session: Session, seqs: readonly SessionSeq[], fileText: FileTextFn): UserText[] {
+  const found: UserText[] = []
+  for (const event of originalsOf(session, seqs)) {
+    if (event.type !== 'user/message' || !USER_SOURCE_KINDS.has(event.data.source.kind)) continue
+    const message = session.deriveEventMessage(event)
+    const text = message === null ? '' : contentText(message.content, fileText)
+    if (text.length > 0) found.push({ seq: event.seq, text })
+  }
+  return found
+}
+
+/** The part of events of the engine's todo, skill and program tools that is read here. Their packages are not ours to import. */
+interface ToolEventData {
+  todos?: readonly { content: string; status: string }[]
+  rootCallId?: string
+  name?: string
+  arguments?: unknown
+  isError?: boolean
+}
+
+const MAX_TODOS = 30
+const MAX_TODO_CHARS = 200
+const MAX_SKILLS = 10
+
+/** What is open on the task list, if the call that wrote it is among `originals`. As in the engine, a new turn clears the list. */
+function openTodos(session: Session, originals: ReadonlySet<number>): string | undefined {
+  let todos: ToolEventData['todos']
+  let owned = false
+  for (let seq = session.seq - 1; seq >= 0; seq -= 1) {
+    const event = session.eventAt(SessionSeq(seq))!
+    const type: string = event.type
+    if (todos === undefined) {
+      if (type === 'turn/start') return undefined
+      if (type === 'todo/write') todos = (event.data as ToolEventData).todos ?? []
+      continue
+    }
+    // The reply that made the call. If it stays in the context, so does its list.
+    if (type !== 'assistant/message') continue
+    owned = originals.has(seq)
+    break
+  }
+  if (!owned) return undefined
+  const open = todos?.filter(({ status }) => status !== 'completed') ?? []
+  if (open.length === 0) return undefined
+  const lines = open.slice(0, MAX_TODOS).map(({ content, status }) => {
+    const line = content.replace(/\s+/gu, ' ')
+    return `[${status}] ${line.length > MAX_TODO_CHARS ? `${line.slice(0, MAX_TODO_CHARS)}...` : line}`
+  })
+  return [...lines, ...open.length > MAX_TODOS ? [`[... ${open.length - MAX_TODOS} more ...]`] : []].join('\n')
+}
+
+/** The skills loaded in `events`, the newest last: by a call, by a call inside a program, or by the user with `/name`. */
+function skillsIn(session: Session, events: readonly SessionEvent[]): string[] {
+  const names = new Set<string>()
+  const add = (name: unknown): void => {
+    if (typeof name !== 'string' || name.length === 0) return
+    names.delete(name)
+    names.add(name)
+  }
+  const calls = new Map<string, unknown>()
+  for (const event of events) {
+    if (event.type === 'user/message') {
+      const source = event.data.source as { kind: string; name?: unknown }
+      if (source.kind === 'skill-invocation') add(source.name)
+    } else if (event.type === 'assistant/message') {
+      const ids = new Set<string>()
+      for (const block of session.deriveEventMessage(event)?.content ?? []) {
+        if (block.type !== 'tool-call') continue
+        ids.add(block.id)
+        if (block.name !== 'skill') continue
+        try {
+          calls.set(block.id, (JSON.parse(block.arguments) as { name?: unknown } | null)?.name)
+        } catch {
+          // Arguments that do not parse loaded nothing.
+        }
+      }
+      if (ids.size === 0) continue
+      // The calls of a program stand in the log between the reply that started it and the next one.
+      for (let seq = event.seq + 1; seq < session.seq; seq += 1) {
+        const later = session.eventAt(SessionSeq(seq))!
+        const type: string = later.type
+        if (type === 'assistant/message') break
+        if (type !== 'tool/ptc-dispatch') continue
+        const call = later.data as ToolEventData
+        if (call.name === 'skill' && call.isError !== true && ids.has(call.rootCallId ?? '')) add((call.arguments as { name?: unknown } | null)?.name)
+      }
+    } else if (event.type === 'tool/result') {
+      const message = session.deriveEventMessage(event)
+      if (message?.role === 'tool' && message.isError !== true) add(calls.get(message.toolCallId))
+    }
+  }
+  return [...names]
+}
+
+/** What a model loses with a span and the engine does not bring back: its open tasks, and the instructions of skills. */
+export function collectWorkState(
+  session: Session,
+  seqs: readonly SessionSeq[],
+  keptSeqs: readonly SessionSeq[],
+): { todos?: string; skills?: string } {
+  const originals = originalsOf(session, seqs)
+  const todos = openTodos(session, new Set(originals.map(event => event.seq)))
+  const still = new Set(skillsIn(session, originalsOf(session, keptSeqs)))
+  const skills = skillsIn(session, originals).filter(name => !still.has(name)).slice(-MAX_SKILLS).reverse()
+  return {
+    ...(todos === undefined ? {} : { todos }),
+    ...(skills.length === 0 ? {} : { skills: skills.join('\n') }),
+  }
 }
 
 const MAX_USER_MESSAGE_CHARS = 8_000
@@ -489,7 +598,7 @@ export function quoteRecentDialogue(
     if (message.role === 'user') {
       if (DIALOGUE_SOURCE_KINDS.has(message.source.kind)) {
         const text = contentText(message.content, fileText)
-        if (text.length > 0) entries.push(`[User] ${text}`)
+        if (text.length > 0) entries.push(`[User] ${disarmLabels(text)}`)
         if (USER_SOURCE_KINDS.has(message.source.kind)) userText = text
       }
     } else if (message.role === 'assistant') {
@@ -498,14 +607,14 @@ export function quoteRecentDialogue(
         .map(block => block.text)
         .join('\n')
         .trim()
-      if (text.length > 0) entries.push(`[Assistant] ${text}`)
+      if (text.length > 0) entries.push(`[Assistant] ${disarmLabels(text)}`)
       for (const block of message.content) {
         if (block.type !== 'tool-call') continue
         const result = results.get(block.id)
         if (result?.isError === true) continue
-        entries.push(`[Tool call] ${block.name}(${cutMiddleText(block.arguments, limits)})`)
+        entries.push(`[Tool call] ${block.name}(${disarmLabels(cutMiddleText(block.arguments, limits))})`)
         if (result !== undefined) {
-          entries.push(`[Tool result] ${cutMiddleText(contentText(result.content, fileText), limits)}`.trimEnd())
+          entries.push(`[Tool result] ${disarmLabels(cutMiddleText(contentText(result.content, fileText), limits))}`.trimEnd())
         }
       }
       results.clear()

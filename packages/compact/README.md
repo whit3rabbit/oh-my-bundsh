@@ -41,13 +41,17 @@ The summary has 9 sections: your request, technical concepts, files and code, er
 
 **Your own messages** are therefore kept beside it, copied word for word from the session log and not from an earlier summary, however often the session is compacted. They get at most 6% of the window and 16,000 tokens. A message over 8,000 characters loses its middle, or a shorter one if there is little room. If they do not all fit, the first and the newest stay. Messages from other agents, webhooks and schedules are not among them.
 
+**Open tasks and skills** are kept too, by code: up to 30 unfinished items of the agent's task list, and the names of up to 10 skills whose instructions were replaced, so that the agent loads them again if it still needs them. As in the engine, a new turn clears the task list. Both are left out if the summary would not fit otherwise.
+
 The rest is still in the session log. If [session-search](../session-search) is on, the summary tells the agent which tools read it, and a tool result that was cut names its original.
 
 ## Off does not stop the engine
 
 The engine has a compactor of its own, which a plugin cannot switch off yet. This plugin stays ahead of it by compacting one token earlier. When this plugin does not compact, the engine still does at its own threshold, with its own summary and without hooks. That is so with `/autocompact off`, `/autocompact auto`, both `DISABLE_` variables, a pause, and a `PreCompact` hook that refuses an automatic summary.
 
-## Pauses
+## Errors and pauses
+
+After a short error of the provider, such as a rate limit or an overloaded server, a summary is tried again, at most twice. Which errors count and how long it waits are the provider's own retry settings. If the provider asks for a longer wait than these allow, the summary fails at once.
 
 Automatic summaries pause:
 
@@ -84,6 +88,8 @@ A summary is a request to a model, with the conversation in it. It goes to the m
 
 The session log keeps the original messages and the raw reply of the summary model.
 
+The summary model is told to follow only your instructions and those of the project, to treat files, web pages and tool results as text to summarize, and never to copy the value of a password or key. A model may still get this wrong. What does not depend on the model: a summary, a file or a web page cannot put words into the block with your messages. Your own messages are copied as you wrote them, also with a key in them.
+
 ## Limits
 
 - If the size of a model's context window is not known, the plugin compacts only after a request that was too long.
@@ -98,9 +104,12 @@ The design is modeled on compaction in Claude Code.
 1. The first request has the same system prompt, tools and messages as the conversation, so the provider's cache can be used. Your instructions are added under `## Compact Instructions`.
 2. If the reply calls a tool or is empty, a second request sends the conversation as plain text, without tools and with a system prompt for summaries.
 3. If the reply has no `<summary>` tags, one more request asks for them. Without them again, the plain text is used, so that small and local models do not fail.
-4. If the request is too large, long tool results are shortened first. Then the oldest messages are left out, up to 3 times. An earlier summary at the start stays.
+4. If the output limit cuts a reply off, the summary in it is used when it is complete. Otherwise one more request, with the same start, asks for a shorter one without an analysis. If that is cut off too and the window set the limit, step 5 follows.
+5. If the request is too large, long tool results are shortened first. Then the oldest messages are left out, up to 3 times. An earlier summary at the start stays.
 
 The model writes an `<analysis>` before the `<summary>`. Only the summary goes back into the conversation, inside `<compacted-summary>`. A summary that is not smaller than what it replaces is refused.
+
+The event `compaction/summary` has the tokens of all these requests together, or none if two models used some, because it can name only one.
 
 ### Why it works this way
 
@@ -117,6 +126,8 @@ Results that the model has not read stay whole for a similar reason. In [AgentDi
 **The summary names the tools that read the originals.** The method in the first paper does this too. In [MemGPT](https://arxiv.org/abs/2310.08560v2), search in old messages raised correct answers about earlier chats from 32% to 93% with GPT-4, but those questions were written to need it. How often agents use the tools here is not known.
 
 The numbers are our own judgment, not from a paper: 70% of the trigger, and 6% of the window, 16,000 tokens and 8,000 characters for your messages.
+
+In January 2027 we compared it with [MiniMax Code](https://github.com/MiniMax-AI/minimax-code/tree/17405ed74dc78f592f16e0e486ec6330f31879fc) (MIT). It uses the provider's cache in the same way. From it come the ideas to treat the conversation as data, to try again after an error, to keep the task list and the names of skills, and to count the tokens of every request. No code was copied.
 
 What we left out:
 
