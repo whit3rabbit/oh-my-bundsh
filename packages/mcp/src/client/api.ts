@@ -77,8 +77,8 @@ export function useServers(): Live {
 
 export interface Found { apps: readonly AppServers[] | undefined; error: string | undefined; look(): Promise<void> }
 
-/** The servers of other apps. Read once, and again when the person asks, because the files belong to those apps. */
-export function useFound(): Found {
+/** The servers of other apps. Read once, and again when the person asks or bundsh is back, because the files belong to those apps. */
+export function useFound(offline: boolean): Found {
   const [apps, setApps] = useState<readonly AppServers[]>()
   const [error, setError] = useState<string>()
   const look = useCallback(async (): Promise<void> => {
@@ -87,6 +87,6 @@ export function useFound(): Found {
       setError(undefined)
     } catch (failure) { setError(messageOf(failure)) }
   }, [])
-  useEffect(() => { void look() }, [look])
+  useEffect(() => { if (!offline) void look() }, [look, offline])
   return { apps, error, look }
 }
