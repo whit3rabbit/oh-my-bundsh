@@ -1,7 +1,7 @@
 /** What stands behind the page and the sidebar: as a theme says it, as the user chose it, and what comes out of both. Used in the engine and in the browser. */
 export const EFFECTS = ['aurora', 'waves', 'dots'] as const
 export const ANIMATIONS = ['tide', 'orbit', 'rain', 'pulse'] as const
-export const OVERLAYS = ['rain', 'snow', 'flares', 'lightning', 'fireflies', 'sunbeams'] as const
+export const OVERLAYS = ['rain', 'snow', 'flares', 'lightning', 'fireflies', 'sunbeams', 'lake'] as const
 export const FITS = ['cover', 'contain', 'tile'] as const
 export const MOTIONS = ['once', 'loop', 'still'] as const
 export type Effect = typeof EFFECTS[number]

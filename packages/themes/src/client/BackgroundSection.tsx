@@ -7,7 +7,7 @@ import type { DshPrimitives } from './dsh-types.ts'
 
 const EFFECT_NAMES: Record<Effect, string> = { aurora: 'Aurora', waves: 'Waves', dots: 'Dots' }
 const ANIMATION_NAMES: Record<BuiltinAnimation, string> = { tide: 'Tide', orbit: 'Orbit', rain: 'Rain', pulse: 'Pulse' }
-const OVERLAY_NAMES: Record<Overlay, string> = { rain: 'Rain', snow: 'Snow', flares: 'Lens flares', lightning: 'Lightning', fireflies: 'Fireflies', sunbeams: 'Light rays' }
+const OVERLAY_NAMES: Record<Overlay, string> = { rain: 'Rain', snow: 'Snow', flares: 'Lens flares', lightning: 'Lightning', fireflies: 'Fireflies', sunbeams: 'Light rays', lake: 'Lake mist' }
 const FIT_NAMES: Record<Fit, string> = { cover: 'Fill', contain: 'Whole picture', tile: 'Tile' }
 const PICTURES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
 

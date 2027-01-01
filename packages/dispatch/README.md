@@ -52,7 +52,7 @@ A code task has the permissions of your session, but cannot ask you for more.
 With Git worktrees turned on in [git](../git) (on by default; toggle in **Settings > Git > Worktrees**), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
 
 - **Uncommitted changes are not in the worktree**, because it starts from a commit. The agent and the task are both told so.
-- Some directories cannot have a worktree: outside Git, without a commit, read-only, or a subdirectory of the checkout. The task then works in your files, and the result says why. If a worktree or a branch was asked for, it fails instead.
+- Some directories cannot have a worktree: outside Git, without a commit, read-only, or a subdirectory of the checkout. Making one also needs Node.js on your `PATH`. Otherwise the task works in your files, and the result says why. If a worktree or a branch was asked for, it fails instead.
 - `/fork` works in your files unless you pass `--worktree`, `--branch` or `--from`.
 
 ## Forks
@@ -123,7 +123,7 @@ The wait ends early when a message for the waiting agent arrives. It does not st
 
 ### How the boundaries are kept
 
-- **Read-only tasks** get `sandbox/mode: read-only`, an explicit list of allowed tools, and a guard that checks each call. All three follow from the task's label, so they return each time the session is opened. A wider sandbox mode is refused before it is saved. In a session with the `ptc` preset the task gets `run_code`, whose programs have the same limits.
+- **Read-only tasks** get `sandbox/mode: read-only`, an explicit list of allowed tools, and a guard that checks each call. All three follow from the task's label, so they return each time the session is opened. A wider sandbox mode is refused before it is saved. A fork of a session with the `ptc` preset (Agent Mode) gets `run_code`, whose programs have the same limits. Other tasks get their tools directly.
 - **Messages** go only through `ctx.subagents` (the same tree) or `ctx.sessionController` (other sessions).
 - **`interrupt_agent`** works only for an ancestor of the target, which `ctx.subagents.interrupt` enforces. An agent cannot stop itself, a sibling, its parent or an agent of another tree.
 - **Worktrees** are created on the task's own agent before its first step, so the session that started it never moves. The plugin does not mount the `Worktrees` service. It uses `ctx.get('worktrees')` when `@bundsh/project-picker` is on, and looks for `enter_worktree` (toggled in **Settings > Git > Worktrees** of `@bundsh/git`) to decide whether a task gets one unasked.

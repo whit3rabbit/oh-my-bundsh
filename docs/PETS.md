@@ -44,7 +44,7 @@ Leave the cells after the last frame of a row empty. A sheet of version 2 has 11
 What makes a good pet here:
 
 - **Prefer high-resolution HD art in WebP.** Draw at the full `192 x 208` cell size (`1536 x 1872` sheet), which is native 2x Retina for the `96 x 104` CSS display size. Export as lossy WebP (`quality 85`, lossless alpha): it stays visually identical to lossless WebP at display size while cutting file size by about 3x (~300 to 400 KB per pet). `bundsh` automatically detects HD sheets and uses smooth scaling (`image-rendering: auto`), while keeping pixel-art sheets crisp (`image-rendering: pixelated`).
-- **Keep pixel art crisp if you make it.** In pixel art, make each dot an even number of pixels wide. The bundled whale uses 6.
+- **Keep pixel art crisp if you make it.** In pixel art, make each dot an even number of pixels wide, such as 6.
 - **The first frame of each row must make sense alone.** It is all that people see whose system is set to reduce motion. The first frame of `idle` is also the picture in the settings.
 - **Keep the feet at the same height** in all rows, or the pet jumps when the state changes.
 - **Let the last frame lead back to the first** in `idle`, `waiting`, `running` and `review`, which repeat.
@@ -71,7 +71,7 @@ ffmpeg -i frames/%02d.png -vf format=rgba,tile=8x9 -frames:v 1 spritesheet.png
 
 Keep `format=rgba`, or the background can lose its transparency.
 
-You can also draw with a program. [`scripts/draw-whale.ts`](../scripts/draw-whale.ts) makes the whale from letters in its source, without other tools.
+You can also draw with a program. [`scripts/draw-whale.ts`](../scripts/draw-whale.ts) makes the pixel whale that bundsh had until 0.0.7 from letters in its source, without other tools.
 
 ### 3. Write pet.json
 
@@ -193,8 +193,8 @@ Measured in headless **Chrome 159.0.8154.113** (macOS, `1280 x 800` at 2x DPR) u
 
 | Variant | Sheet size | File size | Decoded RGBA | Cold / cached decode | Active task CPU | `rAF` p95 | JS heap Δ (post-GC) | Hidden 4s script |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No pet *(control)* | — | 0 KB | 0.00 MB | 0.0 / 0.0 ms | 1.08% (162.3 ms) | 16.8 ms | +20.0 KB | 0.0 ms |
-| Shipped pixel PNG (`pixelated`) | 1536 x 1872 | 13.4 KB | 10.97 MB | 4.5 / 3.4 ms | 1.21% (181.5 ms) | 16.8 ms | +183.2 KB | 0.0 ms |
+| No pet *(control)* | None | 0 KB | 0.00 MB | 0.0 / 0.0 ms | 1.08% (162.3 ms) | 16.8 ms | +20.0 KB | 0.0 ms |
+| The whale as pixel art, until 0.0.7 (PNG, `pixelated`) | 1536 x 1872 | 13.4 KB | 10.97 MB | 4.5 / 3.4 ms | 1.21% (181.5 ms) | 16.8 ms | +183.2 KB | 0.0 ms |
 | HD lossless WebP (`auto`) | 1536 x 1872 | 1,140.0 KB | 10.97 MB | 23.0 / 20.1 ms | 1.06% (159.1 ms) | 16.8 ms | +179.7 KB | 0.0 ms |
 | HD q85 WebP (`auto`) | 1536 x 1872 | 342.9 KB | 10.97 MB | 22.9 / 19.8 ms | 0.99% (149.4 ms) | 16.7 ms | +183.2 KB | 0.0 ms |
 | HD q85 WebP (`pixelated`) | 1536 x 1872 | 342.9 KB | 10.97 MB | 22.9 / 19.0 ms | 1.40% (210.3 ms) | 16.7 ms | +181.8 KB | 0.0 ms |

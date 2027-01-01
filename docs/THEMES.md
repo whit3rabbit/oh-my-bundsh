@@ -63,7 +63,7 @@ A theme can bring a background for each mode. The user can choose another one, o
 | `effect` | `aurora`, `waves` or `dots`, drawn in the accent color |
 | `picture` | A still PNG, JPEG or WebP picture of at most 4 MB and 3840 x 2400 pixels. See [Name a picture](#name-a-picture) |
 | `animation` | Frames in one picture, see [Animations](#animations). If there are several of `picture`, `animation` and `effect`, the first in this order counts |
-| `overlay` | An animated layer over one of these three: `rain`, `snow`, `flares`, `lightning`, `fireflies` or `sunbeams`. Alone it does nothing |
+| `overlay` | An animated layer over one of these three: `rain`, `snow`, `flares`, `lightning`, `fireflies`, `sunbeams` or `lake` (fog and ripples aligned with Ink Lake). Alone it does nothing |
 | `sidebar` | `plain` (default), `page` to continue the page's, or a picture of its own, such as `{ "picture": "backgrounds/side.webp" }`, which is always still |
 | `strength` | From 0 to 1. At 1 it is as strong as it can be while text stays easy to read. Default: 0.8 |
 | `blur` | From 0 to 40 pixels, for still pictures |
@@ -145,7 +145,7 @@ The saved theme is one JSON file with the pictures in it, in `~/.bundsh/themes`.
 
 ## Share a theme
 
-- State a `license`, and name yourself as `author`. The import shows both.
+- State a `license`, and name yourself as `author`. The import shows the license, and the card of the theme shows the author.
 - Use only pictures and palettes that you may pass on. The import does not check that.
 - Look at both modes, at an approval prompt and at code before you share it. Read the notes in the import dialog: they name everything that was left out or changed.
 - **Export** gives any theme back as one JSON file, with its pictures, for bundsh or for the DSH Theme plugin. The second one has no background.
@@ -155,7 +155,7 @@ The saved theme is one JSON file with the pictures in it, in `~/.bundsh/themes`.
 
 | Message | What to do |
 | --- | --- |
-| The text cannot be read | Set `text`, or change `bg`, until the contrast is at least 3 to 1 |
+| `The dark colors cannot be read: …`, or `light` | Set `text`, or change `bg`, until the contrast is at least 3 to 1 |
 | `"colors.dark" needs a color for: …` | Add `bg`, `surface` and `accent`, or remove the mode |
 | There is no theme in this ZIP file | Put `theme.json` into it |
 | There are several themes in this ZIP file | Make one ZIP file for each |
@@ -201,7 +201,7 @@ export function apply(ctx) {
 | Method | |
 | --- | --- |
 | `register(theme)` | Adds a theme and returns a function that removes it |
-| `list()` | Every theme: `id`, `name`, `origin`, `modes`, `swatches`, `author`, `license` |
+| `list()` | Every theme: `id`, `name`, `origin`, `modes`, `swatches`, `author`, `license`, `background` |
 
 ## If the app cannot be read
 

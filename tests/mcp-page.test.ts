@@ -22,16 +22,24 @@ let state: { available: boolean; revision: string; servers: Record<string, unkno
 let asked: [route: string, body: Record<string, any>][]
 /** What the next change gets instead of success. */
 let refusal: { status: number; error: string } | undefined
+/** What bundsh finds in other apps. */
+let apps: Record<string, unknown>[]
+/** Whether bundsh ended while its page is still open. */
+let gone: boolean
+/** Whether bundsh has just started, and does not know any sign-in yet. */
+let starting: boolean
 
 const local = { id: 'mcp-server-notes', name: 'notes', state: 'on', inherited: false, connection: { state: 'connected', toolCount: 2 }, raw: { serverName: 'notes', transport: 'stdio', command: 'npx', args: ['-y', 'a b'], env: { KEY: '${credential:MCP_NOTES_ENV_KEY}' }, cwd: '/home/ada' } }
 const remote = { id: 'mcp-server-web', name: 'web', state: 'on', inherited: false, connection: { state: 'waiting-authorization', reason: 'missing', lastError: 'no grant' }, raw: { serverName: 'web', transport: 'streamable-http', url: 'https://web.example/mcp', headers: {}, oauth: {} } }
 
 async function engine(url: string, init?: RequestInit): Promise<Response> {
+  if (gone) throw new TypeError('Failed to fetch')
   const route = url.replace('/api/bundsh-mcp/', '')
-  if (route === 'state') return Response.json(state)
+  if (route === 'state') return starting ? Response.json({}, { status: 401 }) : Response.json(state)
   expect(new Headers(init?.headers).get('x-bundsh-mcp')).toBe('1')
   const body = JSON.parse(String(init?.body)) as Record<string, any>
   asked.push([route, body])
+  if (route === 'found') return Response.json({ apps })
   if (route === 'program') return Response.json({ path: `/usr/bin/${body.command}`, folder: body.cwd || '/home/ada' })
   if (route === 'test') return Response.json({ ok: true, tools: ['read', 'write'], truncated: false })
   if (refusal !== undefined) {
@@ -52,6 +60,7 @@ beforeAll(() => {
     Input: ({ icon: _icon, ...props }: Record<string, unknown>) => React.createElement('input', props),
     Modal: ({ open, title, children, footer }: Record<string, unknown>) => open ? React.createElement('div', { role: 'dialog', 'aria-label': title }, children, footer) : null,
     SegmentedControl: ({ options, onChange }: Record<string, any>) => React.createElement('div', {}, options.map(({ value, label }: Record<string, string>) => React.createElement('button', { key: value, onClick: () => onChange(value) }, label))),
+    SegmentedTabs: ({ items, onChange }: Record<string, any>) => React.createElement('div', { role: 'tablist' }, items.map(({ value, label }: Record<string, string>) => React.createElement('button', { key: value, onClick: () => onChange(value) }, label))),
     StateDot: () => null,
     Switch: ({ checked, onChange, disabled, label }: Record<string, any>) => React.createElement('button', { role: 'switch', 'aria-label': label, 'aria-checked': checked, disabled, onClick: () => onChange(!checked) }),
     IconPlusOutlineRegular: () => null, IconLinkOutlineRegular: () => null,
@@ -75,6 +84,8 @@ afterAll(() => {
 beforeEach(() => {
   state = { available: true, revision: 'r1', servers: [], others: [] }
   asked = []
+  apps = []
+  gone = starting = false
   refusal = undefined
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
 })
@@ -85,8 +96,8 @@ afterEach(() => {
 
 const show = (): void => { root.render(requireReact('react').createElement(page, { renderFactorySlot: (name: string, { account }: Record<string, string>) => `${name} ${account}` })) }
 const text = (): string => window.document.body.textContent ?? ''
-async function until<T>(find: () => T | undefined | null | false): Promise<T> {
-  for (let tries = 0; tries < 200; tries++) {
+async function until<T>(find: () => T | undefined | null | false, wait = 2_000): Promise<T> {
+  for (let tries = 0; tries < wait / 10; tries++) {
     const found = find()
     if (found) return found
     await Bun.sleep(10)
@@ -212,7 +223,86 @@ test('a server that the form cannot show can be switched, but not edited', async
   state.servers = [{ id: 'x', name: 'computed', state: 'off', inherited: true }]
   show()
   await until(() => text().includes('computed'))
-  expect(all('button').map(button => button.textContent)).toEqual(['Add a server', ''])
+  expect(all('button').map(button => button.textContent)).toEqual(['Your servers', 'From other apps', 'Add a server', ''])
   await click('Use computed')
   await until(() => text().includes('The page cannot show what it runs.'))
+}, 10_000)
+
+test('says that bundsh is not running, keeps the page, and goes on when it is back', async () => {
+  gone = true
+  show()
+  await until(() => text().includes('bundsh is not running'))
+  expect(text()).not.toContain('Failed to fetch')
+  expect(text()).toContain('From other apps')
+
+  gone = false
+  starting = true
+  await until(() => text().includes('If it has just started, wait a moment.'), 5_000)
+  starting = false
+  state.servers = [local]
+  await until(() => text().includes('2 tools'), 5_000)
+  expect(text()).not.toMatch(/bundsh is not running|the sign-in/u)
+  // It ends again: what was there stays readable, and nothing can be changed.
+  gone = true
+  await until(() => text().includes('bundsh is not running'), 5_000)
+  expect(text()).toContain('2 tools')
+  expect(all<HTMLButtonElement>('button').filter(button => !button.disabled).map(button => button.textContent)).toEqual(['Your servers', 'From other apps'])
+  // The other tab, opened meanwhile, fills itself once bundsh is back.
+  apps = [{ key: 'cursor', label: 'Cursor', files: ['/c'], problems: [], servers: [{ id: 'j', digest: 'e', name: 'old', disabled: false, blocked: 'It uses SSE.' }] }]
+  await click('From other apps')
+  gone = false
+  await until(() => text().includes('It uses SSE.'), 5_000)
+  expect(text()).not.toContain('bundsh is not running')
+}, 20_000)
+
+test('copies a server of another app without ever having its secrets', async () => {
+  const draft = { name: 'cur-sor', transport: 'streamable-http', url: 'https://cursor.example/mcp?key=abc', headers: [{ key: 'X-Key', value: '', secret: true, ref: 'from-app:header:X-Key' }], command: '', args: [], env: [], cwd: '', auth: 'token', token: '', tokenRef: 'from-app:token', clientId: '', scope: '' }
+  apps = [
+    { key: 'cursor', label: 'Cursor', files: ['/c'], problems: [], servers: [{ id: 'i', digest: 'd', name: 'cur sor', disabled: true, draft }, { id: 'j', digest: 'e', name: 'old', disabled: false, blocked: 'It uses SSE.' }] },
+    { key: 'claude', label: 'Claude Code', files: ['/d'], problems: ['/d has a mistake in it.'], servers: [{ id: 'k', digest: 'f', name: 'web', disabled: false, draft: { ...draft, name: 'web' }, added: 'mine', project: '/work/demo' }] },
+    { key: 'gemini', label: 'Gemini', files: ['/e'], problems: [], servers: [] },
+  ]
+  show()
+  await until(() => text().includes('No servers yet.'))
+  // Other apps' files are read only once the person opens the tab.
+  expect(sent('found')).toEqual([])
+  await click('From other apps')
+  await until(() => text().includes('It uses SSE.'))
+  for (const part of ['Off there', 'Added as mine', 'Only for /work/demo', '/d has a mistake in it.', 'https://cursor.example/mcp']) expect(text()).toContain(part)
+  for (const part of ['key=abc', 'Gemini']) expect(text()).not.toContain(part)
+  expect(all('button').filter(button => button.textContent === 'Add')).toHaveLength(1)
+
+  await click('Add cur sor from Cursor')
+  await until(() => all('[role=dialog]').length > 0)
+  expect(all('[role=dialog]')[0]!.getAttribute('aria-label')).toBe('Add a server from Cursor')
+  expect(all<HTMLInputElement>('input').filter(input => input.placeholder === 'Copied when you save')).toHaveLength(2)
+  await click('Save')
+  await until(() => all('[role=dialog]').length === 0)
+  expect(sent('save')).toEqual([{ revision: 'r1', server: draft, origin: { app: 'cursor', id: 'i', digest: 'd' } }])
+  expect(sent('found')).toHaveLength(2)
+}, 10_000)
+
+test('fills the form from pasted JSON, and asks for what is only an example', async () => {
+  show()
+  await click('Add a server')
+  await click('Paste JSON')
+  await type('JSON from the documentation of the server', 'npx notes')
+  await click('Fill in the form')
+  await until(() => text().includes('This is not JSON.'))
+  await type('JSON from the documentation of the server', '{"mcpServers":{"web":{"type":"sse","url":"https://web.example"},"notes":{"command":"npx","args":["-y","notes"],"env":{"KEY":"YOUR_KEY"}}}}')
+  await click('Fill in the form')
+  await click('Use web')
+  await until(() => text().includes('web cannot be added. It uses SSE'))
+  await click('Use notes')
+  await until(() => all<HTMLInputElement>('input').some(input => input.value === 'npx'))
+  await click('Save')
+  await until(() => text().includes('Enter a value for each new secret.'))
+  await type('Value of variable 1', 'real')
+  await click('Save')
+  await until(() => text().includes('npx -y notes'))
+  expect(sent('save')).toEqual([])
+  await click('Save and start')
+  await until(() => sent('save').length === 1)
+  expect(sent('save')[0]!.server).toMatchObject({ name: 'notes', transport: 'stdio', command: 'npx', args: ['-y', 'notes'], env: [{ key: 'KEY', value: 'real', secret: true }] })
+  expect(sent('save')[0]!.origin).toBeUndefined()
 }, 10_000)

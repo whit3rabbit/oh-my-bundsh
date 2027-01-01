@@ -18,10 +18,12 @@ interface Envelope<T> {
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch(resolveUrl(path), {
-    credentials: 'same-origin',
-    ...init,
+  // The browser says only "Failed to fetch" or "Load failed", which tells nobody that bundsh ended.
+  const response = await fetch(resolveUrl(path), { credentials: 'same-origin', ...init }).catch(() => {
+    throw new Error('bundsh is not running, or this page cannot reach it. Start it again, then choose Refresh. If that does not help, open the address that bundsh prints.')
   })
+  // Also the answer while bundsh starts, before its sign-in is ready.
+  if (response.status === 401) throw new Error('bundsh does not accept the sign-in of this page. If it has just started, wait a moment, then choose Refresh. Otherwise open the address that it prints.')
   const payload = (await response.json().catch(() => undefined)) as Envelope<T> | undefined
   if (!response.ok || !payload?.ok) {
     throw new Error(payload?.error ?? `Request failed (${response.status}).`)

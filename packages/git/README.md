@@ -12,7 +12,7 @@ It is **on by default**. Inside it:
 
 GitHub, GitLab & Gitea starts switched off so launching `bundsh` makes no outbound network requests (upstream `dsh-forge-gitlab` checks `glab auth status` when mounted). To turn the entire plugin off, run `bundsh plugin disable git` and restart `bundsh`.
 
-It needs [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea), and Node.js on your `PATH` for worktrees. To sign in and browse GitHub, GitLab and Gitea pages, install `gh`, `glab` or `gt`:
+It needs [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea), and Node.js on your `PATH` for worktrees. To sign in and browse GitHub, GitLab and Gitea pages, install `gh`, `glab` or `gt`. For Gitea, a [token](#accounts--tokens) without `gt` works too:
 
 | Host | Program | Sign in |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ You choose who keeps a token. The page never displays a saved token back.
 | --- | --- |
 | `gh`, `glab` or `gt` | System keychain (plain file without encryption inside Docker) |
 | bundsh | `~/.bundsh/.credentials.yaml` (mode `0600`). Used by [Inbox](../inbox) reads and Gitea API calls in [GitHub, GitLab & Gitea](#github-gitlab--gitea). GitHub and GitLab UI pages still require `gh` and `glab` |
-| Your environment | Read only after you click **Allow env token**, and sent only to the host named by its CLI variable |
+| Your environment | Read only after you click **Allow env token** or **Import for** its host, and sent only to the host named by its CLI variable |
 | Git, for other hosts | Git's configured credential helper (e.g. `osxkeychain`). Refused if no helper exists |
 
 Environment variables are matched strictly by the rules of `gh`, `glab` and `gt`:
@@ -69,7 +69,7 @@ Environment variables are matched strictly by the rules of `gh`, `glab` and `gt`
 If no variable clearly names the host, the token is not used. **Import** hands the token to the host's CLI (or saves it in bundsh if the CLI is missing) without modifying Git's config.
 
 - With **Git may use it too**, Git asks `gh`, `glab` or `gt` for that host (`credential.https://<host>.helper`), shown before saving.
-- **Sign out** logs out the CLI, forgets the saved PAT if present, and removes only bundsh's helper entry.
+- **Sign out** logs out the CLI, forgets the saved PAT if present, and removes the entry that has Git ask that program, also if the program made it. Other helpers stay.
 - Over plain HTTP from another computer, the page accepts no token.
 - The agent has a shell and can use every sign-in on this computer. Prefer fine-grained tokens with an expiration date.
 
@@ -134,7 +134,7 @@ git worktree remove .agents/worktrees/<name>
 - **Settings > Git** contacts a host only when you click **Test**, **Sign in**, **Import**, or **Check status**.
 - While **GitHub, GitLab & Gitea** is **On**:
   - `glab auth status` runs on mount so the engine discovers signed-in GitLab hosts.
-  - Review lists poll every 5 minutes while open; active session panels poll every 15 seconds while checks run or 60 seconds otherwise (stopping 30 seconds after the page is hidden).
+  - The lists of the **Code review** page poll every 2 minutes while it is open, and the number beside **Code review** every 5 minutes. Active session panels poll every 15 seconds while checks run or 60 seconds otherwise. This stops 30 seconds after the page of bundsh is hidden.
   - [Inbox](../inbox) polls every 2 minutes while its page is visible.
   - Agent tools and `/review #12` contact the host when invoked (and send read content to your model provider).
 

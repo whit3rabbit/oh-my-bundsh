@@ -7,7 +7,7 @@ import { trustedPath } from './download.ts'
 import { insidePlugin, type Plugin, type ServerPart } from './plugin.ts'
 
 /** A command answers after this long, even when a server is still downloading itself. */
-const CONNECT_WAIT = 10_000
+export const CONNECT_WAIT = 10_000
 
 export class Servers {
   private readonly running = new Map<string, { id: string; settings: string; stop(): void }>()
@@ -89,7 +89,7 @@ export class Servers {
           this.fail(key, 'another plugin has a server with this name')
           continue
         }
-        try { wanted.set(key, { id: plugin.id, entry: await this.settings(plugin, server) }) } catch (error) { this.fail(key, error) }
+        try { wanted.set(key, { id: plugin.id, entry: await settingsOf(this.ctx, plugin, server) }) } catch (error) { this.fail(key, error) }
       }
     }
     for (const [key, { settings, stop }] of this.running) {
@@ -117,31 +117,34 @@ export class Servers {
     this.problems.set(key, problem)
     this.ctx.logger.warn(`marketplace: MCP server ${key}: ${problem}`)
   }
+}
 
-  private async settings(plugin: Plugin, { command, args, env, url, headers }: ServerPart): Promise<McpServerRegistration> {
-    const PATH = trustedPath(process.env.PATH ?? '', process.cwd())
-    const credentials = this.ctx.get('credentials') as { describe?: (ref: string) => Promise<{ configured: boolean }> } | undefined
-    const hasCredential = async (name: string): Promise<boolean> => {
-      if (process.env[name]) return true
-      if (credentials?.describe === undefined) return false
-      try {
-        return (await credentials.describe(name)).configured
-      } catch {
-        return false
-      }
-    }
-    const fill = (value: string): Promise<string> => expand(value, plugin, PATH, hasCredential)
-    const table = async (values: Record<string, string>): Promise<Record<string, string>> =>
-      Object.fromEntries(await Promise.all(Object.entries(values).map(async ([key, value]) => [key, await fill(value)] as const)))
-    if (command === undefined) return { transport: 'streamable-http', url: await fill(url ?? ''), headers: await table(headers) }
-    const program = await fill(command)
-    // Never looked up in the working directory: neither the program, nor what it starts itself.
-    const path = isAbsolute(program) ? program : /[\\/]/u.test(program) ? insidePlugin(program, plugin.root)
-      : await this.ctx.subprocess.resolveExecutable(program, { PATH }).catch(() => { throw new Error(`${program} is not installed`) })
-    return {
-      transport: 'stdio', command: path, args: await Promise.all(args.map(fill)), cwd: plugin.root,
-      env: { PATH, CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data, ...await table(env) },
-    }
+/** Whether the user has this key, stored in bundsh or in the environment. */
+export async function hasKey(ctx: Context, name: string): Promise<boolean> {
+  if (process.env[name]) return true
+  const credentials = ctx.get('credentials') as { describe?: (ref: string) => Promise<{ configured: boolean }> } | undefined
+  if (credentials?.describe === undefined) return false
+  try { return (await credentials.describe(name)).configured } catch { return false }
+}
+
+/** What the engine needs to start a server of a plugin, or of a project. */
+export async function settingsOf(ctx: Context, plugin: Plugin, { command, args, env, url, headers }: ServerPart): Promise<McpServerRegistration> {
+  // The engine fills in `${...}` in the folder and the variables too.
+  if (plugin.root.includes('${')) throw new Error('its folder has "${" in its name, which is not supported')
+  const started = trustedPath(process.env.PATH ?? '', process.cwd())
+  const PATH = plugin.project ? trustedPath(started, plugin.root) : started
+  const hasCredential = (name: string): Promise<boolean> => hasKey(ctx, name)
+  const fill = (value: string): Promise<string> => expand(value, plugin, PATH, hasCredential)
+  const table = async (values: Record<string, string>): Promise<Record<string, string>> =>
+    Object.fromEntries(await Promise.all(Object.entries(values).map(async ([key, value]) => [key, await fill(value)] as const)))
+  if (command === undefined) return { transport: 'streamable-http', url: await fill(url ?? ''), headers: await table(headers) }
+  const program = await fill(command)
+  // Never looked up in the working directory: neither the program, nor what it starts itself.
+  const path = isAbsolute(program) ? program : /[\\/]/u.test(program) ? insidePlugin(program, plugin.root)
+    : await ctx.subprocess.resolveExecutable(program, { PATH }).catch(() => { throw new Error(`${program} is not installed`) })
+  return {
+    transport: 'stdio', command: path, args: await Promise.all(args.map(fill)), cwd: plugin.root,
+    env: { PATH, ...plugin.project ? { CLAUDE_PROJECT_DIR: plugin.root } : { CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data }, ...await table(env) },
   }
 }
 
@@ -157,23 +160,33 @@ async function expand(value: string, plugin: Plugin, PATH: string, hasCredential
   const matches = [...value.matchAll(/\$\{([^}]*)\}/gu)]
   if (matches.length === 0) return value
   let out = ''
+  /** The same without our references, to find one that the parts around them make up, as in `${A:-$}{credential:B}`. */
+  let rest = ''
   let last = 0
+  const add = (text: string): void => { out += text; rest += text }
   for (const match of matches) {
     const [whole, inner = ''] = match
     const index = match.index ?? 0
-    out += value.slice(last, index)
+    add(value.slice(last, index))
     last = index + whole.length
     if (inner.includes('${')) throw new Error(`it uses ${whole}, which is not supported`)
-    if (inner === 'CLAUDE_PLUGIN_ROOT') out += plugin.root
-    else if (inner === 'CLAUDE_PLUGIN_DATA') out += plugin.data
-    else if (inner === 'PATH') out += PATH
+    if (plugin.project && inner === 'CLAUDE_PROJECT_DIR') add(plugin.root)
+    else if (plugin.project && inner.startsWith('CLAUDE_')) throw new Error(`it uses ${whole}, which is not supported`)
+    else if (inner === 'CLAUDE_PLUGIN_ROOT') add(plugin.root)
+    else if (inner === 'CLAUDE_PLUGIN_DATA') add(plugin.data)
+    else if (inner === 'PATH') add(PATH)
     else {
       const [, name, fallback] = /^([a-z_]\w*)(?::-(.*))?$/isu.exec(inner) ?? []
       // One server serves every session, so it has no project.
       if (name === undefined || name.startsWith('CLAUDE_')) throw new Error(`it uses ${whole}, which is not supported`)
-      out += fallback !== undefined && !(await hasCredential(name)) ? fallback : `\${credential:${name}}`
+      if (fallback !== undefined && !(await hasCredential(name))) add(fallback)
+      else {
+        out += `\${credential:${name}}`
+        rest += ' '
+      }
     }
   }
-  out += value.slice(last)
+  add(value.slice(last))
+  if (rest.includes('${')) throw new Error('it puts together the name of a key, which is not supported')
   return out
 }

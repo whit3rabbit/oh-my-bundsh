@@ -87,6 +87,7 @@ Example `~/.bundsh/lsp.yaml` (flat form):
 
 ```yaml
 zls:
+  disabled: false # off by default, see Safety
   args: ["--enable-debug-log"]
 rust-analyzer:
   initOptions:

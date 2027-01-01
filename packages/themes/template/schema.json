@@ -316,7 +316,8 @@
             "flares",
             "lightning",
             "fireflies",
-            "sunbeams"
+            "sunbeams",
+            "lake"
           ],
           "description": "An animated effect laid over the page background."
         },

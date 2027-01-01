@@ -14,6 +14,8 @@ A tour of the plugins in 34 seconds, with music:
 
 https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
 
+![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+
 ## Install
 
 Runs on macOS (Apple silicon and Intel), Windows x64, and Linux with glibc (x64 and ARM64). Windows on ARM and Alpine are not supported.
@@ -57,7 +59,7 @@ Keep the URL that it prints private. Anyone who has it can run commands in the c
 
 ### Git, GitHub, GitLab, and Gitea
 
-bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The unified [Git](packages/git/README.md) plugin puts Git identity, folder profiles, SSH keys, tokens, agent worktree tools, and GitHub, GitLab, and Gitea pull/merge requests under **Settings > Git**. GitHub, GitLab, and Gitea need the program of your host; the Docker images have all of them.
+bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. Worktrees also need [Node.js](https://nodejs.org), which the Homebrew app and the Docker images do not bring. bundsh uses the Git that you installed, with your settings, and does not bring its own. The unified [Git](packages/git/README.md) plugin puts Git identity, folder profiles, SSH keys, tokens, agent worktree tools, and GitHub, GitLab, and Gitea pull/merge requests under **Settings > Git**. GitHub and GitLab need the program of your host. For Gitea, a token under **Settings > Git** is enough. The Docker images have all three programs.
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -77,8 +79,6 @@ Load a local model with a context of at least 32K tokens. Ollama often starts wi
 Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Providers** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
 
 ## Features
-
-![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -117,7 +117,6 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | --- | --- |
 | [project-picker](packages/project-picker/README.md) | Choose a project, branch or worktree for a new session, or work without a project. |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
-| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
 | [session-search](packages/session-search/README.md) | Let the agent look up earlier sessions in the same directory. |
 | [session-info](packages/session-info/README.md) | See what a session did, sent and cost, on one timeline, with tokens and time per turn or step. |
@@ -129,9 +128,9 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
+| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run, also the MCP servers and hooks that a project brings. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
-| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
+| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers, and copy those of your other coding apps. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
 | [git](packages/git/README.md) | Unified **Settings > Git**: identity, folder profiles, SSH keys, tokens and signed commits, toggleable agent worktree tools, and GitHub, GitLab and Gitea pull and merge requests. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
@@ -141,6 +140,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
+| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
@@ -150,7 +150,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 ### Pets
 
-Twelve animated pets come with the optional [pet](packages/pet/README.md) plugin (off by default — turn it on with `bundsh plugin enable pet`, or [make your own](docs/PETS.md)).
+Twelve animated pets come with the optional [pet](packages/pet/README.md) plugin. It is off by default: turn it on with `bundsh plugin enable pet`. You can also [make your own pet](docs/PETS.md).
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
@@ -222,7 +222,9 @@ These go online when you use them:
 - Your model provider, and refreshing its model list. **Refresh** on a hosted provider also gets prices from models.dev, at most once a day
 - Web search, web fetch, and the agent's browser. Once you allow one public site, its pages can load from, and send to, any public address
 - Git network operations, sign-ins that you start or check under **Settings > Git**, and web content in file previews
+- GitHub, GitLab & Gitea, once you turn it on under **Settings > Git**, also at the start to check your sign-ins of `glab`. The Inbox, once you turn it on, while its page is visible
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
+- The MCP servers and hooks of a project, once you allow them, when you open a session in it
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
 - The proxy of SSL inspection, once you turn it on, for the programs that you send through it

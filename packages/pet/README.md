@@ -80,4 +80,4 @@ The code is ours. The idea of a mascot that answers approvals and lists sessions
 
 ## Change the whale
 
-Edit the pixel maps in [`scripts/draw-whale.ts`](../../scripts/draw-whale.ts), then run `bun scripts/draw-whale.ts` from the root of the repository.
+Replace `pets/whale/spritesheet.webp`. [How a sheet is made](../../docs/PETS.md#1-draw-the-sheet). [`scripts/draw-whale.ts`](../../scripts/draw-whale.ts) draws the pixel whale that came with bundsh until 0.0.7. That picture is not used any more.

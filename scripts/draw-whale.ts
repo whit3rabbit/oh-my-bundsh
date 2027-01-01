@@ -1,6 +1,7 @@
 /**
- * Draws `packages/pet/pets/whale/spritesheet.png` from the pixel maps below, so that our own pet can be changed without
- * a drawing program. Run it after a change here; tests/pet.test.ts fails when the picture is out of date.
+ * Draws the pixel whale that bundsh had until 0.0.7, from the pixel maps below, as `spritesheet.png` in
+ * `packages/pet/pets/whale`. The plugin uses the `spritesheet.webp` there, so do not commit this one.
+ * tests/pet.test.ts uses the picture as a pet of the user.
  */
 import { join, resolve } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'

@@ -203,8 +203,15 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
       overlayCanvas.className = 'bth-overlay'
       oRange = overlayRange(name, background, accent)
       openOverlay = async () => overlay(overlayCanvas, name, background, accent)
-      overlayNode = overlayCanvas
-      nodes.push(overlayCanvas)
+      if (name === 'lake' && still) {
+        // Keep the water aligned with the bridge and cap the composite as one picture.
+        Object.assign(overlayCanvas.style, { width: '100%', height: '100%', objectFit: scene.fit === 'contain' ? 'contain' : 'cover' })
+        nodes[0]!.append(overlayCanvas)
+        range = rangeOf(...range, ...oRange)
+      } else {
+        overlayNode = overlayCanvas
+        nodes.push(overlayCanvas)
+      }
     }
     const openAll = openBase && openOverlay
       ? async (): Promise<Film> => {

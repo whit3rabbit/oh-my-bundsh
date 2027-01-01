@@ -1,6 +1,6 @@
 /** What the page and its routes share. */
 import type { McpManagedServerStatus } from '@deepseek-ai/dsh-mcp-manager/types'
-import type { CustomServerView, DraftProblem } from './engine/types.ts'
+import type { CustomServerView, DraftProblem, ServerDraft } from './engine/types.ts'
 
 export type { AuthKind, DraftProblem, DraftRow, ServerDraft, Transport } from './engine/types.ts'
 
@@ -11,6 +11,7 @@ export const REMOVE_ROUTE = '/api/bundsh-mcp/remove'
 export const SWITCH_ROUTE = '/api/bundsh-mcp/switch'
 export const TEST_ROUTE = '/api/bundsh-mcp/test'
 export const RECONNECT_ROUTE = '/api/bundsh-mcp/reconnect'
+export const FOUND_ROUTE = '/api/bundsh-mcp/found'
 /** A page of another site cannot send it without asking the browser, which then asks the engine. */
 export const MARKER_HEADER = 'x-bundsh-mcp'
 
@@ -28,6 +29,38 @@ export type State =
 
 /** What a local command would start, for the question before it does. */
 export interface Program { readonly path: string; readonly folder: string }
+
+/** Starts the `ref` of a value that stays in the engine, because it comes from the settings of another app. */
+export const HELD = 'from-app:'
+
+/** One server of another app. */
+export interface FoundServer {
+  readonly id: string
+  /** Of everything that the app's settings say about it. A save repeats it, so that nothing else than what was shown is added. */
+  readonly digest: string
+  readonly name: string
+  /** Claude Code uses it only in this folder. */
+  readonly project?: string | undefined
+  /** Whether it is off in the other app. */
+  readonly disabled: boolean
+  /** Without the values of headers, variables and tokens. */
+  readonly draft?: ServerDraft | undefined
+  /** Why it cannot be added. */
+  readonly blocked?: string | undefined
+  /** The server of the profile that does the same. */
+  readonly added?: string | undefined
+}
+
+export interface AppServers {
+  readonly key: string
+  readonly label: string
+  readonly files: readonly string[]
+  readonly problems: readonly string[]
+  readonly servers: readonly FoundServer[]
+}
+
+/** Which server of another app a new one is a copy of. */
+export interface Origin { readonly app: string; readonly id: string; readonly digest: string }
 
 export type TestResult =
   | { readonly ok: true; readonly tools: readonly string[]; readonly truncated: boolean }
