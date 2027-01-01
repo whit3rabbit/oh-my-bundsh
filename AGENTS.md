@@ -19,6 +19,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `docs/THEMES.md`, `docs/PETS.md` | For users who make, share and import themes and pets. Tests compare them with the code |
 | `docs/ACCESSIBILITY.md` | For users: keys, screen readers, zoom, and what does not work yet. Update it with every change to one of these |
+| `docs/SPEECH.md` | Why `speech` works as it does, with measurements. `scripts/bench-speech.ts` repeats them. Update both after a new tinyasr |
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
@@ -64,6 +65,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run. The exception is its hook files, after the user allowed exactly these: the model must never get a way to allow them, and the dialog must show everything that Git would start |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash, and add and remove as `npx skills` does. It must never run `npx`, and never delete a skill that is not in the lock file. It reaches `marketplace` only through an optional service |
+| `speech` | The microphone beside Send, **Transcribe a file**, the tool `transcribe` and **Settings > Speech**, with tinyasr in WebAssembly. On by default. No speech service is ever contacted, and a recording never leaves the page: not to disk, and not to the engine. It starts only on a click, and the microphone is let go on stop, cancel, error and a change of session. A download starts only on a click that names host and size, and the tool can never start one: it says which language is missing. The tool reads only inside the workspace, after links, and needs an open page, because only a browser decodes media. `inbox` and `code-review` must not get it. The module may import nothing but its clock. The models never go into Git: `@bundsh/speech-models` brings two |
 | `ssl-inspection` | A local HTTPS proxy for other programs, with a page to see, pause and change their requests. Off by default. It listens only on 127.0.0.1, only after the user turned it on, and serves only programs with its password, which goes into a file only beside a saved key. It must check the server's certificate, never add its own to a trust store, and keep the key in memory unless the user saves it. Nothing leaves it unmasked, and no request gets by while pausing is on. An error in it would stop bundsh, so whatever a program sent must be caught. The model must never get a tool for it, and `network` must still see its connections |
 | `system-prompt` | **Settings > System prompt**: the start of the system prompt, which the user can change and reset. Without a saved text it must change nothing. It replaces only the engine's opener and the stock model line, never the persona of a mode or a child agent, and no text may make a message fail |
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/THEMES.md). Never keep or send the text of a theme's value, only what `hex()`, `parseRadius()` or `written()` wrote. It must refuse main text that cannot be read, which could hide an approval. **Background**: a picture, animation or effect behind the page and the left sidebar. Pictures come only from files of the user, never from an address. A ZIP file is read in memory by `bundle.ts`: a path in a theme may only name a picture in that same file. Make the page's surfaces see-through, never the color tokens: approvals, menus and code must stay solid. Keep the limits of `background.ts` and the cap of `strongest()`, and leave no timer when it is hidden, idle or done |
@@ -111,12 +113,13 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **`dispatch`, `code-review` and `inbox` name the preset `standard` on purpose.** The limits of `code-review` and `inbox` do not know `run_code`. If an engine drops `standard`, change those limits first, not only the name. `dispatch` handles `run_code`, because a fork takes the mode of its parent.
 - **The type check does not find everything that an engine update breaks.** Error codes and presets are plain strings: `INACTIVE_EFFECT` became `NOT_LIVE` and `DISPOSED` without an error. Read the engine's [upgrade guides](docs/maintaining.md#update-the-engine), and search for the old names.
 - **`helpers.ts` works only under `bun test`.** To keep a real app open for a look, write a test in `dist/` that starts it and sleeps.
+- **`tests/speech-browser.test.ts` is skipped without the speech models.** Run `bun scripts/speech-models.ts` once, which downloads 71 MB. Chrome's own fake microphone never answers without a window on a Mac, so the test replaces `getUserMedia`.
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Auto mode, Git, Inbox, Kanban, MCP, Pet, Providers, Session info, Skills, Smart routes, SSL inspection, System prompt and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Auto mode, Git, Inbox, Kanban, MCP, Pet, Providers, Session info, Skills, Smart routes, Speech, SSL inspection, System prompt and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
-- **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
+- **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*`, `@bundsh/desktop-*` or other package must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
@@ -155,7 +158,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `git`, `inbox`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `project-picker`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `git`, `inbox`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `project-picker`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `speech`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
@@ -165,6 +168,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/capture.ts` in `ssl-inspection` | Copy the one of `network` |
 | `terminal-access.ts` and `locales.ts` in `src/client/terminal` of `sidebar` | Copy the ones of `ghostty` |
 | `src/zip.ts` in `themes` and `pet` | Copy the one of `skills-manager` |
+| `assets` and `src/models.generated.ts` in `speech` | `bun scripts/sync-speech.ts` (goes online) |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `src/omniroute.generated.ts` and `assets/icons` in `providers` | `bun --no-install scripts/sync-omniroute-providers.ts` (runs OmniRoute's code) |

@@ -7,6 +7,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - The panel beside the chat shows Git under **Environment**: the branch, the changed files, and what is not pushed or pulled yet. **Worktrees** lists all worktrees of the repository with their changes and the session that works in each. Click one to open its session. [What it shows](packages/sidebar/README.md)
+- **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
 
 ## [0.0.8] - 2027-01-01
 

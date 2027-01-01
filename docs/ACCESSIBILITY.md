@@ -11,6 +11,8 @@ How to use bundsh with the keyboard, a screen reader, a larger size or stronger 
 
 Tab goes to the next control, and each one shows an outline while it has the keyboard. These keys do what otherwise needs a mouse. On some Mac keyboards, hold `fn` for the F keys.
 
+You can also speak instead of typing a message: [dictation](../packages/speech/README.md).
+
 ### Panels, tabs and windows
 
 | Where | Keys | What they do |
@@ -70,10 +72,14 @@ Change them under **Settings > General > Keyboard shortcuts**.
 - **A card**: open it, then choose its column, or press **Move up** or **Move down**.
 - **The pet**: go to it with Tab, then move it with the arrow keys. Or choose a corner under **Settings > Pet > Place**.
 
+### Dictation
+
+Go to the microphone beside **Send** with Tab and press Enter. The keyboard is then on the button that stops and inserts the text, so Enter again ends the recording. Escape cancels it from anywhere on the page.
+
 ## Screen readers
 
 - **Terminals** are a picture for a screen reader until you turn on the screen reader mode. It is off at first, because a screen reader may then read all that a program writes. [More](../packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader)
-- **What happens by itself is announced**: a saved file, an error, a card that moved, a request that waits in **SSL inspection**, and, with the pet on, a session that needs you.
+- **What happens by itself is announced**: a saved file, an error, a card that moved, a request that waits in **SSL inspection**, a recording that starts or fails, and, with the pet on, a session that needs you.
 - **Charts have their numbers as a table**: press **Show data** below a chart in the chat. The chart of the context in **Session info** has one too.
 - **Tasks as a graph** cannot be read. Use its tree, which shows the same tasks.
 

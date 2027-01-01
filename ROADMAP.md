@@ -166,7 +166,8 @@ The engine's `headless` bundle runs one task, prints the answer and exits. It ta
 | Live sharing and public streaming (`/collab`, `omp stream`) | omp's production relay cannot be self-hosted. Sessions would pass through a third party |
 | Autoresearch | Runs `git reset --hard` and `git clean` without a person watching |
 | In-process shell and search in Rust | Replaces parts of the engine for speed, and bypasses its sandbox design |
-| Disassemblers, benchmarks, voice mode | Outside the purpose of bundsh |
+| Disassemblers, benchmarks | Outside the purpose of bundsh |
+| Spoken conversation | `speech` turns what you say into text. Answers that are read aloud would need a speech service, or a much larger model |
 | Posing as the OpenCode app to use its free models | OpenCode limits them to its own app. Plugins that do this send its name, session ids and a shared key |
 | Credential broker | Meant for teams that share accounts |
 | Vibe mode, magic keywords, precise mode | Extra modes on top of subagents, thinking levels and goals |
@@ -222,7 +223,8 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | One-shot, ACP | Partly | P1 |
 | RPC, SDK | The engine has its own | Not exposed by our launcher |
 | `/vibe`, magic keywords, `/precise`, `/ratchet`, `/dose`, `/sampling`, `/force` | No | Not planned |
-| `/collab`, `/share`, autoresearch, `/live` voice | No | Not planned |
+| `/collab`, `/share`, autoresearch | No | Not planned |
+| `/live` voice | Dictation only | `speech`. A spoken conversation is not planned |
 | Themes | Yes | `themes` |
 | Terminal UI, hotkeys, `/git` screen, typing predictions | No | Not planned |
 
