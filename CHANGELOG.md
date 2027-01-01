@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- **Memory**: the agent saves short notes by itself, and later sessions start with a list of them, for one project or for all. Each one shows below the answer that saved it, where you can change or delete it. After a session has been quiet for two minutes, a model looks once more for what was missed, which costs tokens. Notes are files in `~/.bundsh/memory`, never in your repository. See them under **Settings > Memory** or with `/memory`. It is on by default, and `/memory off` turns it off for a project. [How it works](packages/memory/README.md)
+
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. Everything speaks seven more languages, the plugins can be used with the keyboard alone, apart from drawing on a picture, and the pets have new pictures. The engine is new, and sessions start in its Agent Mode.

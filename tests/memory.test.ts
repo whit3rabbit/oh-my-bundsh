@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync
 import { join } from 'node:path'
 import { read } from '../packages/memory/src/format.ts'
 import { parse } from '../packages/memory/src/learn.ts'
-import { GLOBAL, LIMITS, type Note } from '../packages/memory/src/shared.ts'
+import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, GLOBAL, LIMITS, NOTES_ROUTE, SESSION_ROUTE, type Note, type Overview, type SessionNotes } from '../packages/memory/src/shared.ts'
 import { keyOf, MemoryError, MemoryStore, type Actor } from '../packages/memory/src/store.ts'
-import { runAgents, temp, type Outcome, type Scenario, type Step } from './helpers.ts'
+import { buildClient } from '../scripts/build-memory.ts'
+import { freshEnv, open, runAgents, temp, type Outcome, type Scenario, type Step } from './helpers.ts'
 
 const USER: Actor = { kind: 'user' }
 const agent = (said: string[] = [], quote?: string): Actor => ({ kind: 'agent', session: 's1', turn: 1, said, quote })
@@ -352,3 +353,45 @@ describe('the background pass', () => {
     expect(parse(learns(note('a'), note('b'), note('c'), note('d')))).toHaveLength(3)
   })
 })
+
+describe('the routes', () => {
+  test('let the owner read and change, and only from the page', async () => {
+    const home = temp()
+    await open(freshEnv({ HOME: home }), async (_, get) => {
+      const good = { 'content-type': 'application/json', [CLIENT_MARKER_HEADER]: '1' }
+      const post = (body: unknown, headers: Record<string, string> = good): Promise<Response> => get(CHANGE_ROUTE, { method: 'POST', headers, body: JSON.stringify(body) })
+      const look = async (key: string): Promise<Overview> => (await get(`${NOTES_ROUTE}?key=${key}`)).json() as Promise<Overview>
+      const add = { action: 'add', key: GLOBAL, description: 'Use tabs', type: 'feedback', text: '' }
+      expect((await post(add, { 'content-type': 'application/json' })).status).toBe(403)
+      expect((await post(add, { ...good, origin: 'https://evil.example' })).status).toBe(403)
+      expect((await post(add, { ...good, 'content-type': 'text/plain' })).status).toBe(415)
+      for (const body of [null, {}, { action: 'x' }, { ...add, text: 1 }, { ...add, type: 'x' }, { ...add, description: ' ' }, { action: 'background', on: 1 }]) expect((await post(body)).status).toBe(400)
+      for (const key of ['../x', 'gone-123', '']) expect([key, (await post({ ...add, key })).status]).toEqual([key, 404])
+      expect((await look(GLOBAL)).notes).toEqual([])
+
+      const note = await (await post(add)).json() as Note
+      expect(note).toMatchObject({ name: 'use-tabs', by: 'user' })
+      const edit = { action: 'edit', key: GLOBAL, name: 'use-tabs', version: note.version, description: 'Use spaces', type: 'feedback', text: 'x' }
+      expect((await post(edit)).status).toBe(200)
+      expect((await post(edit)).status).toBe(409)
+      expect((await post({ action: 'delete', key: GLOBAL, name: 'use-tabs', version: note.version })).status).toBe(409)
+      const [now] = (await look(GLOBAL)).notes as [Note]
+      expect(now).toMatchObject({ description: 'Use spaces', text: 'x' })
+      expect((await post({ action: 'delete', key: GLOBAL, name: 'use-tabs', version: now.version })).status).toBe(200)
+      await post(add)
+      await post({ action: 'clear', key: GLOBAL })
+      await post({ action: 'background', on: false })
+      expect(await look(GLOBAL)).toMatchObject({ notes: [], background: false, global: 0 })
+      expect(await (await get(`${SESSION_ROUTE}?session=none`)).json() as SessionNotes).toEqual({ notes: [] })
+      expect((await get(SESSION_ROUTE)).status).toBe(400)
+    })
+  }, 60_000)
+})
+
+test('lib is up to date', async () => {
+  const [out, lib] = [temp(), join(import.meta.dir, '../packages/memory/lib')]
+  await buildClient(out)
+  expect(readdirSync(out).sort()).toEqual(readdirSync(lib).sort())
+  // Not toEqual: its message would hold both files.
+  for (const name of readdirSync(lib)) expect([name, readFileSync(join(out, name), 'utf8') === readFileSync(join(lib, name), 'utf8')]).toEqual([name, true])
+}, 60_000)

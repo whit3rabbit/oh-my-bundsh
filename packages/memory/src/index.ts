@@ -7,6 +7,7 @@ import { registerCommands } from './commands.ts'
 import { NoteList } from './context.ts'
 import { Learner, type Times } from './learn.ts'
 import type { Engine } from './project.ts'
+import { registerRoutes, type RouteHost } from './routes.ts'
 import { MemoryStore } from './store.ts'
 import { registerTool } from './tool.ts'
 
@@ -24,5 +25,5 @@ export function apply(ctx: Context, times: Times = {}): void {
   list.register(ctx, offers)
   registerCommands(ctx, engine, store)
   const learner = new Learner(ctx, engine, store, list, offers, times)
-  void learner
+  ctx.inject(['connection'] as never[], (scope) => { registerRoutes(scope as unknown as Context & { connection: RouteHost }, engine, store, learner) })
 }

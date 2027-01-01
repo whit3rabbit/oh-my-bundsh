@@ -103,6 +103,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [model-switch](packages/model-switch/README.md) | 为制定计划、编写代码、subagent 和后台任务使用不同的模型。 |
 | [router](packages/router/README.md) | 让智能路由按难度选择模型，并在模型失败时换用另一个。 |
 | [system-prompt](packages/system-prompt/README.md) | 查看、修改和重置系统提示词的开头。 |
+| [memory](packages/memory/README.md) | 让智能体在会话之间为一个或所有项目保留笔记，并可在对话中查看和删除每一条。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 设置推理强度。 |
 | [context](packages/context/README.md) | 查看上下文窗口被什么占用、何时生成摘要，以及模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |

@@ -53,10 +53,10 @@ export interface Overview {
 }
 
 /** The notes that one session saved, and in how many milliseconds the background pass may add more. */
-export interface SessionNotes { readonly notes: readonly Note[]; readonly projects: Readonly<Record<string, string>>; readonly due?: number }
+export interface SessionNotes { readonly notes: readonly Note[]; readonly due?: number }
 
 export type Change =
-  | { readonly action: 'add'; readonly key: string; readonly name?: string; readonly description: string; readonly type: NoteType; readonly text: string }
+  | { readonly action: 'add'; readonly key: string; readonly description: string; readonly type: NoteType; readonly text: string }
   | { readonly action: 'edit'; readonly key: string; readonly name: string; readonly version: string; readonly description: string; readonly type: NoteType; readonly text: string }
   | { readonly action: 'delete'; readonly key: string; readonly name: string; readonly version: string }
   | { readonly action: 'clear'; readonly key: string }

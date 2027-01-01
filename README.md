@@ -95,6 +95,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [model-switch](packages/model-switch/README.md) | Use different models for planning, coding, subagents and background tasks. |
 | [router](packages/router/README.md) | Let a smart route pick a model by difficulty, and another when one fails. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
+| [memory](packages/memory/README.md) | Let the agent keep notes between sessions, for a project or for all, and see and delete each one in the chat. |
 | [thinking](packages/thinking/README.md) | Set the reasoning effort with a slider, a shortcut or `/effort`. |
 | [context](packages/context/README.md) | See what fills the context window, when it is summarized, and how many tokens per second the model writes. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |

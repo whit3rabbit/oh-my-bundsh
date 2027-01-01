@@ -27,11 +27,19 @@ export function projectOf({ workspaceRegistry: registry, workingDirectory }: Eng
   const main = ({ defaultEnvironmentId }: Workspace): string => registry.environments.mainDirectory(defaultEnvironmentId)
   const workspace = registry.resolveBySession(session.id) ?? registry.list().find(candidate => main(candidate) === session.header.cwd)
   const path = workspace ? main(workspace) : session.header.cwd
-  if (path === undefined) return undefined
-  try { return named(realpathSync.native(path)) } catch { return named(path) }
+  return path === undefined ? undefined : real(path)
+}
+
+/** The workspaces on this computer. */
+export function projectsOf({ workspaceRegistry: registry }: Engine): ProjectOf[] {
+  const found = registry.list().map(({ defaultEnvironmentId }) => real(registry.environments.mainDirectory(defaultEnvironmentId)))
+  return [...new Map(found.map(project => [project.key, project])).values()]
 }
 
 const named = (path: string): ProjectOf => ({ key: keyOf(path), path })
+function real(path: string): ProjectOf {
+  try { return named(realpathSync.native(path)) } catch { return named(path) }
+}
 
 /** What others wrote stands in such a block when a card of `kanban` or `inbox` sends it as the user's message. */
 const UNTRUSTED = /<(untrusted-[\da-f]{8})>[\s\S]*?<\/\1>/gu
