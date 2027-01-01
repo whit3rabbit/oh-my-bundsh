@@ -233,7 +233,8 @@
   align-self: safe end;
   justify-self: safe end;
   position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
-  z-index: 1101;
+  /* As high as the engine's tooltips, which come later in the page and so lie above it. */
+  z-index: 1100;
   display: flex;
   flex-direction: column;
   gap: 2px;

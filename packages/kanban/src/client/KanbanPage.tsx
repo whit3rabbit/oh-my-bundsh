@@ -226,12 +226,15 @@ function CardDialog({ card, order, waiting, nameOf, titleOf, openSession, onClos
   }
   const editConflict = !!draft && errorStatus === 409
   const place = order.indexOf(card.id)
-  const last = place < 0 || place === order.length - 1
+  /** The board arrives a moment after the answer. Until then, `revision` and `order` are those from before the move. */
+  const [moved, setMoved] = useState(0)
+  const first = place < 1 || revision < moved
+  const last = place < 0 || place === order.length - 1 || revision < moved
   /** Without `before`, it goes to the end. */
   const moveTo = (before: number | undefined): void => {
     setDeleting(false)
     clear()
-    void act({ action: 'move', id: card.id, revision, status: card.status, ...before !== undefined && { before } })
+    void act({ action: 'move', id: card.id, revision, status: card.status, ...before !== undefined && { before } }).then((done) => { if (done?.revision !== undefined) setMoved(done.revision) })
   }
   return (
     <Modal
@@ -270,7 +273,7 @@ function CardDialog({ card, order, waiting, nameOf, titleOf, openSession, onClos
                     {STATUSES.map(status => <option key={status} value={status} disabled={status === 'running'}>{tr(COLUMN_KEYS[status])}</option>)}
                   </select>
                   {/* What dragging the card does */}
-                  <Button size="sm" variant="outline" className={css.step} disabled={busy} aria-disabled={place < 1} onClick={() => { if (place > 0) moveTo(order[place - 1]) }}>{tr('moveUp')}</Button>
+                  <Button size="sm" variant="outline" className={css.step} disabled={busy} aria-disabled={first} onClick={() => { if (!first) moveTo(order[place - 1]) }}>{tr('moveUp')}</Button>
                   <Button size="sm" variant="outline" className={css.step} disabled={busy} aria-disabled={last} onClick={() => { if (!last) moveTo(order[place + 2]) }}>{tr('moveDown')}</Button>
                   <span className={css.note} role="status">{place >= 0 && tr('placeInColumn', { place: place + 1, count: order.length })}</span>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => { setDeleting(false); clear(); setDraft({ title: detail.card.title, body: detail.card.body, revision: detail.card.revision }) }}>{tr('edit')}</Button>

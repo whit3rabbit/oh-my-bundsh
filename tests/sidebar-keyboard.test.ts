@@ -479,6 +479,12 @@ describe('windows and menus', () => {
     expect(active().id).toBe('first')
     await press('Escape')
     expect([active().id, all('#first').length]).toEqual(['text', 0])
+    // The button that had the focus can be gone before the menu closes.
+    await press('Enter')
+    await press('F10', { altKey: true })
+    all('#first')[0].blur()
+    await press('Escape')
+    expect(active().id).toBe('text')
   })
 
   test('a window does not take the keyboard out of a field, and a card on hover takes it from nowhere', async () => {

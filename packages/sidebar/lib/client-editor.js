@@ -19811,7 +19811,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	["K66Joa_sash"].join(" "), ["K66Joa_stack"].join(" "), ["K66Joa_stackPane"].join(" ");
 	//#endregion
 	//#region \0bundsh-css:src/client/selection/selection-actions.module.css.mjs
-	collectStyle("@bundsh/sidebar/selection-actions.module.css", ".T1eBRa_surface{display:contents}.T1eBRa_floating{z-index:1100;flex-direction:column;align-items:center;gap:6px;max-width:calc(100vw - 16px);display:flex;position:fixed}.T1eBRa_above{transform:translate(-50%,calc(-100% - 8px))}.T1eBRa_below{transform:translate(-50%,8px)}.T1eBRa_pillBar{corner-shape:round;background:var(--dsw-alias-button-floating-fill);max-width:calc(100vw - 16px);box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);border:0;border-radius:999px;align-items:center;display:inline-flex;overflow:hidden}.T1eBRa_pillAction{box-sizing:border-box;min-height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);white-space:nowrap;cursor:pointer;background:0 0;border:0;border-radius:0;justify-content:center;align-items:center;gap:4px;padding:5px 10px;display:inline-flex}.T1eBRa_pillAction:disabled{opacity:.55;cursor:default}@media (hover:hover){.T1eBRa_pillAction:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}}.T1eBRa_pillAction:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}@media (pointer:coarse){.T1eBRa_pillAction{min-height:36px;padding:8px 12px}}.T1eBRa_panel{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));min-width:0;color:var(--dsw-alias-label-primary);box-shadow:var(--ds-sidebar-shadow-floating);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex;overflow:hidden}.T1eBRa_panel [data-menu-material]{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1))}.T1eBRa_editPanel{gap:8px;padding:10px}.T1eBRa_editRow{align-items:center;gap:6px;min-width:0;display:flex}.T1eBRa_editInput{flex:1;min-width:0}.T1eBRa_chips{scrollbar-width:thin;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;display:flex;overflow-x:auto}.T1eBRa_resultView{overflow:hidden}.T1eBRa_translation{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;min-height:0;font:var(--dsw-font-xxs-12);flex:1;padding:10px 12px;line-height:18px;overflow-y:auto}.T1eBRa_diff{min-height:0;font-family:var(--ds-font-family-code,monospace);user-select:text;flex:1;padding:0;font-size:11px;line-height:17px;overflow-y:auto}.T1eBRa_diffRow{align-items:flex-start;gap:6px;padding:0 10px;display:flex}.T1eBRa_diffSign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.T1eBRa_diffText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.T1eBRa_diffContext{color:var(--dsw-alias-label-secondary)}.T1eBRa_diffDel{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.T1eBRa_diffAdd{color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.T1eBRa_resultFooter{border-top:1px solid var(--dsw-alias-border-l1);flex:none;justify-content:flex-end;align-items:center;gap:6px;padding:6px 8px;display:flex}.T1eBRa_pillLoading{flex:none}.T1eBRa_editPanel .T1eBRa_error{margin:0}.T1eBRa_resultFooter+.T1eBRa_error{margin:0 8px 6px}.T1eBRa_error{color:var(--dsw-alias-state-error-primary);font:var(--dsw-font-xxs-12);white-space:normal;align-items:center;gap:8px;display:flex}.T1eBRa_errorText{overflow-wrap:anywhere;flex:1;min-width:0}.T1eBRa_errorCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);max-width:min(320px,100vw - 16px);box-shadow:var(--dsw-shadow-lv2);border-radius:8px;padding:6px 10px}");
+	collectStyle("@bundsh/sidebar/selection-actions.module.css", ".T1eBRa_surface{display:contents}.T1eBRa_floating{z-index:1100;flex-direction:column;align-items:center;gap:6px;max-width:calc(100vw - 16px);display:flex;position:fixed}.T1eBRa_above{transform:translate(-50%,calc(-100% - 8px))}.T1eBRa_below{transform:translate(-50%,8px)}.T1eBRa_pillBar{corner-shape:round;background:var(--dsw-alias-button-floating-fill);max-width:calc(100vw - 16px);box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);border:0;border-radius:999px;align-items:center;display:inline-flex;overflow:hidden}.T1eBRa_pillAction{box-sizing:border-box;min-height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);white-space:nowrap;cursor:pointer;background:0 0;border:0;border-radius:0;justify-content:center;align-items:center;gap:4px;padding:5px 10px;display:inline-flex}.T1eBRa_pillAction:disabled{opacity:.55;cursor:default}@media (hover:hover){.T1eBRa_pillAction:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}}.T1eBRa_pillAction:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}@media (pointer:coarse){.T1eBRa_pillAction{min-height:36px;padding:8px 12px}}.T1eBRa_panel{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));min-width:0;color:var(--dsw-alias-label-primary);box-shadow:var(--ds-sidebar-shadow-floating);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex;overflow:hidden}.T1eBRa_panel [data-menu-material]{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1))}.T1eBRa_editPanel{gap:8px;padding:10px}.T1eBRa_editRow{align-items:center;gap:6px;min-width:0;display:flex}.T1eBRa_editInput{flex:1;min-width:0}.T1eBRa_chips{scrollbar-width:thin;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;display:flex;overflow-x:auto}.T1eBRa_resultView{overflow:hidden}.T1eBRa_translation{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;min-height:0;font:var(--dsw-font-xxs-12);flex:1;padding:10px 12px;line-height:18px;overflow-y:auto}.T1eBRa_diff{min-height:0;font-family:var(--ds-font-family-code,monospace);user-select:text;flex:1;padding:0;font-size:11px;line-height:17px;overflow-y:auto}.T1eBRa_diffRow{align-items:flex-start;gap:6px;padding:0 10px;display:flex}.T1eBRa_diffSign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.T1eBRa_diffText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.T1eBRa_diffContext{color:var(--dsw-alias-label-secondary)}.T1eBRa_diffDel{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.T1eBRa_diffAdd{color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.T1eBRa_resultFooter{border-top:1px solid var(--dsw-alias-border-l1);flex:none;justify-content:flex-end;align-items:center;gap:6px;padding:6px 8px;display:flex}.T1eBRa_editPanel .T1eBRa_error{margin:0}.T1eBRa_resultFooter+.T1eBRa_error{margin:0 8px 6px}.T1eBRa_error{color:var(--dsw-alias-state-error-primary);font:var(--dsw-font-xxs-12);white-space:normal;align-items:center;gap:8px;display:flex}.T1eBRa_errorText{overflow-wrap:anywhere;flex:1;min-width:0}.T1eBRa_errorCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);max-width:min(320px,100vw - 16px);box-shadow:var(--dsw-shadow-lv2);border-radius:8px;padding:6px 10px}");
 	var selection_actions_module_css_default = {
 		"above": ["T1eBRa_above"].join(" "),
 		"below": ["T1eBRa_below"].join(" "),
@@ -19833,7 +19833,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"panel": ["T1eBRa_panel"].join(" "),
 		"pillAction": ["T1eBRa_pillAction"].join(" "),
 		"pillBar": ["T1eBRa_pillBar"].join(" "),
-		"pillLoading": ["T1eBRa_pillLoading"].join(" "),
 		"resultFooter": ["T1eBRa_resultFooter"].join(" "),
 		"resultView": ["T1eBRa_resultView"].join(" "),
 		"surface": ["T1eBRa_surface"].join(" "),
@@ -20107,31 +20106,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				children: t("retry")
 			})]
 		});
-		const pillButton = (id, label, onClick) => {
-			if (busy === id) return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
-				variant: "ghost",
-				size: "sm",
-				className: selection_actions_module_css_default.pillLoading,
-				"data-selection-action": id,
-				"aria-busy": true,
-				"aria-disabled": true,
-				onClick,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(LoadingIndicator, {
-					inline: true,
-					size: 12,
-					label: "",
-					role: "presentation"
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: label })]
-			}, id);
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-				type: "button",
-				className: selection_actions_module_css_default.pillAction,
-				"data-selection-action": id,
-				disabled: busy !== null,
-				onClick,
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: label })
-			}, id);
-		};
+		const pillButton = (id, label, onClick) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+			type: "button",
+			className: selection_actions_module_css_default.pillAction,
+			"data-selection-action": id,
+			disabled: busy !== null && busy !== id,
+			"aria-busy": busy === id || void 0,
+			"aria-disabled": busy === id || void 0,
+			onClick,
+			children: [busy === id && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LoadingIndicator, {
+				inline: true,
+				size: 12,
+				label: "",
+				role: "presentation"
+			}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: label })]
+		}, id);
 		const editCanConfirm = (instruction.trim() !== "" || selectedChip !== null) && busy === null;
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 			ref: attachRef,
@@ -20621,7 +20610,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 		const cameFrom = (0, react.useRef)(null);
 		const hide = () => {
-			if (popupSurfaceRef.current?.contains(document.activeElement)) cameFrom.current?.focus();
+			if (popupSurfaceRef.current?.contains(document.activeElement) || document.activeElement === document.body) cameFrom.current?.focus();
 			cameFrom.current = null;
 			popupRef.current = null;
 			setPopup(null);

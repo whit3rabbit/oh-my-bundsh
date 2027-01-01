@@ -198,10 +198,6 @@
   border-top: 1px solid var(--dsw-alias-border-l1);
 }
 
-.pillLoading {
-  flex: none;
-}
-
 .editPanel .error {
   margin: 0;
 }

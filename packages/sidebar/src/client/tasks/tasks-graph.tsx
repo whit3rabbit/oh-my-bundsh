@@ -856,7 +856,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             return renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFoldNode, props.AgentCardBadges)
           })}
         </div>
-        <div className={cardCss.controls} data-graph-controls title={t('tasksCanvasHint')}>
+        <div className={cardCss.controls} data-graph-controls>
           <ViewModeToggle mode={mode} onModeChange={onModeChange} />
           <FoldToggleButton folded={folded} onToggleFold={onToggleFold} />
           <Tip label={t('tasksZoomOut')}>

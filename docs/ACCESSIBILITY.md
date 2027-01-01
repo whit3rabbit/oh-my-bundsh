@@ -38,16 +38,16 @@ Change them under **Settings > General > Keyboard shortcuts**. **Git** and **Tas
 
 ### Files, Git, Tasks and Timeline
 
-Each tree is one stop for the Tab key.
+The trees of **Files**, **Tasks** and **Timeline** are one stop for the Tab key each. In **Git**, Tab goes to each row.
 
 | Where | Keys | What they do |
 | --- | --- | --- |
-| A tree | Up, Down, Home, End | Go to another row |
-| A tree | Left, Right | Close or open what is below the row |
-| A tree | Enter | Open the row |
+| One of these trees | Up, Down, Home, End | Go to another row |
+| One of these trees | Left, Right | Close or open what is below the row |
+| Any row | Enter | Open it |
 | A file, a changed file or a commit | Shift+F10 | Open its menu |
 | A diff | Up, Down | Go to another line, to comment on it |
-| Selected text in the editor or a preview | Alt+F10 | Go into the menu for it. Left and Right go through the buttons, and Escape goes back to the text |
+| Selected text in the editor or a preview | Alt+F10 | Go into the menu for it. Left and Right go through the buttons, and Escape goes back to the text. In a preview, the menu appears only for text selected with a mouse |
 | A Mermaid diagram | **Enlarge** | Opens it large. There, the arrow keys move it, and `+` and `-` change the size |
 | A picture | Arrow keys | Move it, when it is larger than its space |
 

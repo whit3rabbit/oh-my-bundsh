@@ -447,37 +447,22 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
         </div>
       )
 
-  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => {
-    if (busy === id) {
-      return (
-        <Button
-          key={id}
-          variant="ghost"
-          size="sm"
-          className={css.pillLoading}
-          data-selection-action={id}
-          aria-busy={true}
-          aria-disabled={true}
-          onClick={onClick}
-        >
-          <LoadingIndicator inline size={12} label="" role="presentation" />
-          <span>{label}</span>
-        </Button>
-      )
-    }
-    return (
-      <button
-        key={id}
-        type="button"
-        className={css.pillAction}
-        data-selection-action={id}
-        disabled={busy !== null}
-        onClick={onClick}
-      >
-        <span>{label}</span>
-      </button>
-    )
-  }
+  // One element in all states: another one would lose the focus.
+  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => (
+    <button
+      key={id}
+      type="button"
+      className={css.pillAction}
+      data-selection-action={id}
+      disabled={busy !== null && busy !== id}
+      aria-busy={busy === id || undefined}
+      aria-disabled={busy === id || undefined}
+      onClick={onClick}
+    >
+      {busy === id && <LoadingIndicator inline size={12} label="" role="presentation" />}
+      <span>{label}</span>
+    </button>
+  )
 
   const editCanConfirm = (instruction.trim() !== '' || selectedChip !== null) && busy === null
 

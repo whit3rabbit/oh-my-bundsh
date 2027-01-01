@@ -117,7 +117,8 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
   const cameFrom = useRef<HTMLElement | null>(null)
 
   const hide = (): void => {
-    if (popupSurfaceRef.current?.contains(document.activeElement))
+    // On the page itself when the button that had the focus is gone.
+    if (popupSurfaceRef.current?.contains(document.activeElement) || document.activeElement === document.body)
       cameFrom.current?.focus()
     cameFrom.current = null
     popupRef.current = null
