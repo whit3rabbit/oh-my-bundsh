@@ -510,6 +510,22 @@ test('every tab that needs the settings of Git says why they could not be read',
   }
 })
 
+test('a tab names its panel only while that is there, also before the settings of Git are read', async () => {
+  const named = () => [...window.document.querySelectorAll('[role="tab"][aria-controls]')].map(tab => window.document.getElementById(tab.getAttribute('aria-controls')!)?.getAttribute('aria-labelledby') === tab.id)
+  const reading = Promise.withResolvers<Response>()
+  hook = route => route === 'state' ? reading.promise : undefined
+  root.render(requireReact('react').createElement(Page, pageInject()))
+  await openTab('General')
+  expect(named()).toEqual([])
+  reading.resolve(Response.json(state))
+  await until(() => field('Name'))
+  for (const [tab, panels] of [['General', 3], ['Worktrees', 4]] as const) {
+    await openTab(tab)
+    await until(() => named().length === panels)
+    expect(named()).not.toContain(false)
+  }
+})
+
 test('the arrow keys go through the tabs, which are one Tab stop', async () => {
   await show()
   await openTab('General')
