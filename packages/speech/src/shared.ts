@@ -33,6 +33,9 @@ export interface SpeechState {
   readonly models: Readonly<Record<string, ModelState>>
 }
 
+/** What a page says about a file of the agent. An error is a kind of client/errors.ts, one of broker.ts, or a sentence. */
+export type Answer = { readonly text: string } | { readonly error: string }
+
 /** The model for a language tag, or undefined if there is none. */
 export function modelOf(language: string): string | undefined {
   return Object.keys(MODELS).find(id => Object.hasOwn(MODELS[id]!.languages, language))

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
 import { MODELS } from '../packages/speech/src/models.generated.ts'
 import { INCLUDED, MODELS_DIR } from '../scripts/speech-models.ts'
-import { freshEnv, launch, temp } from './helpers.ts'
+import { freshEnv, launch, scripted, temp, type Outcome, type Scenario, type Step } from './helpers.ts'
 
 const clips = join(import.meta.dir, 'fixtures/speech')
 const ready = INCLUDED.every(id => existsSync(join(MODELS_DIR, `${id}.tzf.gz`)))
@@ -19,6 +19,8 @@ interface Setup {
   locale?: string
   /** What the microphone hears. Without it, the user refuses. */
   microphone?: string
+  /** An agent that works meanwhile. */
+  agent?: Scenario
 }
 
 /**
@@ -28,21 +30,24 @@ interface Setup {
 function fakeMicrophone(recording: string | undefined): void {
   const tracks: MediaStreamTrack[] = []
   Object.assign(window, { tracks })
+  // An empty page has none.
+  if ((navigator as Partial<Navigator>).mediaDevices === undefined) return
   navigator.mediaDevices.getUserMedia = async () => {
     if (recording === undefined) throw new DOMException('Permission denied', 'NotAllowedError')
     const context = new AudioContext()
     const source = context.createBufferSource()
     source.buffer = await context.decodeAudioData(Uint8Array.fromBase64(recording).buffer)
     source.loop = true
-    const { stream } = source.connect(context.createMediaStreamDestination())
+    const destination = context.createMediaStreamDestination()
+    source.connect(destination)
     source.start()
-    tracks.push(...stream.getTracks())
-    return stream
+    tracks.push(...destination.stream.getTracks())
+    return destination.stream
   }
 }
 
 /** Opens the app in the host's Chrome with a new session in a project. */
-async function inChrome({ installed, source, locale = 'en-US', microphone }: Setup, work: (page: Page) => Promise<void>): Promise<void> {
+async function inChrome({ installed, source, locale = 'en-US', microphone, agent }: Setup, work: (page: Page, output: string) => Promise<void>): Promise<void> {
   const executablePath = process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : Bun.which('google-chrome') ?? Bun.which('chromium') ?? Bun.which('chromium-browser') ?? undefined
   const browser = await chromium.launch({ executablePath })
@@ -50,20 +55,20 @@ async function inChrome({ installed, source, locale = 'en-US', microphone }: Set
   const models = join(env.BUNDSH_HOME!, 'speech')
   mkdirSync(models, { recursive: true })
   for (const id of installed) copyFileSync(join(MODELS_DIR, `${id}.tzf.gz`), join(models, `${id}.${MODELS[id]!.sha256.slice(0, 12)}.tzf.gz`))
-  const patch = join(temp(), 'patch.yml')
-  writeFileSync(patch, JSON.stringify(source === undefined ? [] : [{ id: 'bundsh-speech', config: { source } }]))
-  const app = launch({ env, args: ['--patch', patch] })
+  const { args, output } = scripted(env, agent === undefined ? {} : { agent }, source === undefined ? [] : [{ id: 'bundsh-speech', config: { source } }])
+  const app = launch({ env, args })
   try {
     await app.until('dsh web: http')
     const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale })
-    await page.addInitScript(fakeMicrophone, microphone === undefined ? undefined : readFileSync(microphone).toString('base64'))
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale })
+    await context.addInitScript(fakeMicrophone, microphone === undefined ? undefined : readFileSync(microphone).toString('base64'))
+    const page = await context.newPage()
     page.setDefaultTimeout(10_000)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(url)
     await page.getByRole('button', { name: locale === 'en-US' ? 'Later' : '稍后', exact: true }).click()
-    await work(page).catch(async (error: unknown) => { throw new Error(`The page shows: ${await page.locator('[data-speech]').allInnerTexts()}. It reported: ${errors}`, { cause: error }) })
+    await work(page, output).catch(async (error: unknown) => { throw new Error(`The page shows: ${await page.locator('[data-speech]').allInnerTexts()}. It reported: ${errors}`, { cause: error }) })
     expect(errors).toEqual([])
   } finally {
     await Promise.all([browser.close(), app.stop()])
@@ -208,3 +213,48 @@ test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites 
     await page.waitForFunction(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.every(track => track.readyState === 'ended'))
   })
 }, 60_000)
+
+test.concurrent.skipIf(!ready)('gives the agent the text of a file, and the next tab takes over when one is closed', async () => {
+  const cwd = temp()
+  for (const name of ['en.mp4', 'zh.webm']) copyFileSync(join(clips, name), join(cwd, name))
+  const wait = (file: string): Step => ({ call: ['bash', { command: `until [ -e ${file} ]; do sleep 0.1; done`, description: 'Wait' }] })
+  const agent: Scenario = { cwd, preset: 'standard', steps: [
+    wait('one'), { call: ['transcribe', { file_path: 'en.mp4' }] },
+    { call: ['transcribe', { file_path: 'zh.webm', language: 'zh-Hans' }] },
+    wait('two'), { call: ['transcribe', { file_path: 'en.mp4', language: 'en' }] },
+  ] }
+  await inChrome({ installed: INCLUDED, agent }, async (page, output) => {
+    const locks = (): Promise<[number, number]> => page.evaluate(async () => {
+      const { held, pending } = await navigator.locks.query()
+      const count = (all?: LockInfo[]): number => all!.filter(({ name }) => name === 'bundsh-speech').length
+      return [count(held), count(pending)] as [number, number]
+    })
+    const until = async (done: () => boolean | Promise<boolean>): Promise<void> => {
+      for (let tries = 0; !await done(); tries++) {
+        if (tries > 300) throw new Error('It never happened.')
+        await Bun.sleep(100)
+      }
+    }
+    const answered: string[] = []
+    const other = await page.context().newPage()
+    for (const [name, tab] of [['first', page], ['other', other]] as const) tab.on('response', (response) => { if (response.url().includes('/bundsh-speech/answer/')) answered.push(`${name} ${response.status()}`) })
+    await page.bringToFront()
+    await until(async () => (await locks())[0] === 1)
+    await other.goto(page.url())
+    await until(async () => (await locks())[1] === 1)
+    writeFileSync(join(cwd, 'one'), '')
+    await until(() => answered.length === 2)
+    expect(answered).toEqual(['first 204', 'first 204'])
+    // The first tab leaves bundsh, and the engine hears of the other one.
+    const taken = other.waitForResponse(response => response.url().endsWith('/bundsh-speech/jobs'))
+    await page.goto('about:blank')
+    await taken
+    writeFileSync(join(cwd, 'two'), '')
+    await until(() => existsSync(output))
+    expect(answered.slice(2)).toEqual(['other 204'])
+    const { results } = (JSON.parse(readFileSync(output, 'utf8')) as Record<string, Outcome>).agent!
+    expect(results[1]).toMatch(/your country can do for you/u)
+    expect(results[2]).toMatch(/大多数单词的发音与拼写完全相同/u)
+    expect(results[4]).toBe(results[1]!)
+  })
+}, 90_000)

@@ -1,12 +1,12 @@
 /** The engine half of `@bundsh/speech`: models, downloads and who may use the routes. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Models } from '../packages/speech/src/models.ts'
 import type { ModelFile } from '../packages/speech/src/models.generated.ts'
 import { languageOf, modelOf, MODELS, type SpeechState } from '../packages/speech/src/shared.ts'
-import { freshEnv, open, packages, temp } from './helpers.ts'
+import { freshEnv, open, packages, scripted, temp, type Outcome, type Step } from './helpers.ts'
 
 const assets = join(packages, 'speech/assets')
 const content = new Uint8Array(200_000).map((_, at) => at % 251)
@@ -161,4 +161,70 @@ test('only the signed-in user reaches the routes, and nothing is fetched before 
     expect((await state()).models.ja).toEqual({ state: 'missing', error: 'The server answered HTTP 404.' })
     expect(requests).toEqual(['/models/ja.tzf.gz'])
   }, ['--patch', patch])
+}, 60_000)
+
+// The stand-in for a user who opens the page waits in a shell that Windows does not have.
+test.skipIf(process.platform === 'win32')('the agent gets the text of a file in its workspace from the page that has the job, and of no other file', async () => {
+  const cwd = temp()
+  const outside = join(temp(), 'secret.mp3')
+  writeFileSync(outside, 'secret')
+  symlinkSync(outside, join(cwd, 'link.mp3'))
+  writeFileSync(join(cwd, 'talk.mp3'), 'talk')
+  writeFileSync(join(cwd, 'huge.mp4'), '')
+  truncateSync(join(cwd, 'huge.mp4'), 200 * 1024 * 1024 + 1)
+  const use = (file_path: string, language?: string): Step => ({ call: ['transcribe', { file_path, ...language !== undefined && { language } }] })
+  const env = freshEnv()
+  const { args, output } = scripted(env, { speech: { cwd, preset: 'standard', steps: [
+    { call: ['bash', { command: 'until [ -e ready ]; do sleep 0.1; done', description: 'Wait' }] },
+    use(outside), use('link.mp3'), use('../secret.mp3'), use('huge.mp4'), use('missing.mp3'), use('talk.mp3', 'xx'), use('talk.mp3', 'ja'),
+    use('talk.mp3'), use('talk.mp3'), use('talk.mp3'),
+  ] } })
+  await open(env, async (_page, get) => {
+    const sent = { 'x-bundsh-speech': '1' }
+    const answer = async (id: string, body: string): Promise<number> => (await get(`/bundsh-speech/answer/${id}`, { method: 'POST', headers: sent, body })).status
+    /** A page: its jobs, one after another. */
+    const connect = async () => {
+      const reader = (await get('/bundsh-speech/jobs')).body!.pipeThrough(new TextDecoderStream()).getReader()
+      let text = ''
+      const next = async (): Promise<{ id: string; language?: string }> => {
+        for (;;) {
+          const found = /event: job\ndata: (.*)\n\n/u.exec(text)
+          if (found) {
+            text = text.slice(found.index + found[0].length)
+            return JSON.parse(found[1]!) as { id: string }
+          }
+          const { value, done } = await reader.read()
+          if (done) throw new Error('The engine closed the connection.')
+          text += value
+        }
+      }
+      return { next, close: () => reader.cancel() }
+    }
+    const page = await connect()
+    writeFileSync(join(cwd, 'ready'), '')
+
+    // The first job is for the first file that may be read.
+    const first = await page.next()
+    expect(Object.keys(first)).toEqual(['id'])
+    expect(await (await get(`/bundsh-speech/job/${first.id}`)).text()).toBe('talk')
+    expect((await get('/bundsh-speech/job/other')).status).toBe(404)
+    expect(await answer('other', '{"text":"wrong"}')).toBe(409)
+    expect(await answer(first.id, 'not JSON')).toBe(409)
+    expect((await get(`/bundsh-speech/answer/${first.id}`, { method: 'POST', body: '{"text":"wrong"}' })).status).toBe(403)
+    expect(await answer(first.id, '{"text":"What was said"}')).toBe(204)
+    // It is over, so nobody can read the file or answer again.
+    expect((await get(`/bundsh-speech/job/${first.id}`)).status).toBe(404)
+    expect(await answer(first.id, '{"text":"wrong"}')).toBe(409)
+    expect(await answer((await page.next()).id, '{"error":"unreadable"}')).toBe(204)
+    await page.next()
+    await page.close()
+    for (let tries = 0; !existsSync(output); tries++) {
+      if (tries > 300) throw new Error('The agent never finished.')
+      await Bun.sleep(50)
+    }
+  }, args)
+  const { results } = (JSON.parse(readFileSync(output, 'utf8')) as Record<string, Outcome>).speech!
+  for (const [at, text] of ['outside the workspace', 'outside the workspace', 'outside the workspace', 'exceeds the 209715200-byte limit', 'not found', 'no speech recognition for "xx"', '"ja" is not installed. Only the user can download it',
+    'What was said', 'cannot read the sound of this file', 'was closed'].entries()) expect(results[at + 1]).toContain(text)
+  expect(results[8]).toBe('What was said')
 }, 60_000)

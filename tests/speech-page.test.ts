@@ -13,7 +13,7 @@ type Component = (props: Record<string, unknown>) => unknown
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 // The sidebar has a React with a matching React DOM.
 const requireReact = createRequire(join(packages, 'sidebar/package.json'))
-const names = ['window', 'document', 'fetch', 'HTMLElement', 'Node']
+const names = ['window', 'document', 'fetch', 'EventSource', 'HTMLElement', 'Node']
 const globals = globalThis as Record<string, unknown>
 const before = Object.fromEntries(names.map(name => [name, globals[name]]))
 const lib = join(packages, 'speech/lib')
@@ -44,6 +44,8 @@ beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
   Object.assign(globals, {
     window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
+    // For files of the agent, which speech-browser.test.ts covers.
+    EventSource: class { addEventListener(): void {} close(): void {} },
     fetch: async (url: string, init: RequestInit) => {
       const path = url.replace('/bundsh-speech/', '')
       if (init.method === 'POST') {

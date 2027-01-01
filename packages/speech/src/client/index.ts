@@ -14,6 +14,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import workerCode from 'bundsh:worker'
 import { ROUTE, SPEECH_NS } from '../shared.ts'
 import { SpeechError } from './errors.ts'
+import { serveJobs } from './jobs.ts'
 import { localeOf, NS, type Key } from './locales.ts'
 import { SpeechInput, type SpeechInputInjected } from './SpeechInput.tsx'
 import { SpeechPage, type SpeechPageInjected } from './SpeechPage.tsx'
@@ -59,9 +60,13 @@ export function apply(ctx: Context): void {
   const locale = ctx.locale as unknown as LocaleState
   const store = new SpeechStore(remote, locale)
   const transcriber = new Transcriber(load, createWorker)
+  // Apart from the one above, so that the user does not wait for a long file of the agent.
+  const ofAgent = new Transcriber(load, createWorker)
+  ctx.effect(() => serveJobs(load, store, ofAgent), 'bundsh-speech: files of the agent')
   ctx.effect(() => () => {
     store.close()
     transcriber.stop()
+    ofAgent.stop()
   }, 'bundsh-speech: models')
   // The language may be changed in another window.
   const refresh = (): void => { if (store.getSnapshot().state !== undefined) void store.refresh() }
