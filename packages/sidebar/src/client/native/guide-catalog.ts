@@ -28,6 +28,8 @@ export interface NativeGuideEntry {
   readonly description?: () => string | undefined
   /** Optional card glyph component. */
   readonly icon?: ComponentType<{ size?: number }>
+  /** The command of the engine that opens the same page. Its key is shown beside the link. */
+  readonly commandId?: string
   /** The Better Sidebar descriptor that owns this card, when it is ours. */
   readonly descriptorId?: string
 }
@@ -46,6 +48,7 @@ interface GuideRegistry {
     readonly id: string
     readonly kind: string
     readonly providerId: string
+    readonly commandId?: string
     readonly title: () => string
     readonly description?: unknown
     readonly icon?: ComponentType<{ size?: number }>
@@ -54,6 +57,9 @@ interface GuideRegistry {
 }
 
 const EMPTY: readonly NativeGuideEntry[] = []
+
+/** The engine has a key for a new terminal, but does not name it in the entry of its terminals. */
+const COMMANDS: Readonly<Record<string, string>> = { terminal: 'terminal.new' }
 
 /** A descriptor glyph as a component the guide card can render. */
 function descriptorIcon(icon: TabDescriptor['icon']): ComponentType<{ size?: number }> | undefined {
@@ -147,6 +153,7 @@ function entriesOf(registry: GuideRegistry | undefined): readonly NativeGuideEnt
     return EMPTY
   return registry.guide().map((entry) => {
     const descriptorId = descriptorIdOfGuideEntry(entry.providerId, entry.id)
+    const commandId = entry.commandId ?? COMMANDS[entry.kind]
     return {
       key: guideKeyOf(entry.providerId, entry.id),
       providerId: entry.providerId,
@@ -157,6 +164,9 @@ function entriesOf(registry: GuideRegistry | undefined): readonly NativeGuideEnt
       ...(entry.icon === undefined
         ? {}
         : { icon: entry.icon }),
+      ...(commandId === undefined
+        ? {}
+        : { commandId }),
       ...(descriptorId === undefined
         ? {}
         : { descriptorId }),

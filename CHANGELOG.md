@@ -10,6 +10,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
 - Charts in cards: **Show data** opens the numbers as a table. Lines also differ in their dashes and points, not only in color
 - Everything that needed dragging has a way with the keyboard: the arrow keys move the lines between the sidebar's panes, a floating window and the pet, the menu of a tab moves and splits it, and a **Kanban** card has **Move up** and **Move down**. **Settings > Pet** has a choice of corner
+- The start page of the right sidebar is a list with every link and the key that opens it, as the engine's own page shows it. New keys: **Cmd+Shift+D** for **Git**, **Cmd+Shift+M** for **Tasks** and **Cmd+Shift+S** for **Session info** (Ctrl on Windows and Linux, but not in a browser on Linux). The setting **Maximum rows** is gone, because no link goes under **More** any more
 - Alt+F10 goes into the menu for selected text, and a Mermaid diagram has a button **Enlarge**
 - [A guide](docs/ACCESSIBILITY.md) to the keys, screen readers, colors and what does not work yet
 - **Session info**: a failed call says so and has a cross, the chart of the context has a table, and the prices used are on the page

@@ -247,6 +247,7 @@ export const zh = {
   stateIdle: '空闲',
   imagesOne: ' · 1 张图片',
   asTable: '以表格显示',
+  shortcutNoSession: '请先选择会话',
 }
 
 export type Key = keyof typeof zh
@@ -489,6 +490,7 @@ export const en: Record<Key, string> = {
   stateIdle: 'idle',
   imagesOne: ' · 1 image',
   asTable: 'Show as a table',
+  shortcutNoSession: 'Select a session first',
 }
 
 export const ja: Record<Key, string> = {
@@ -729,6 +731,7 @@ export const ja: Record<Key, string> = {
   stateIdle: 'アイドル',
   imagesOne: ' · 画像 1 枚',
   asTable: '表で表示',
+  shortcutNoSession: '先にセッションを選択してください',
 }
 
 export const es: Record<Key, string> = {
@@ -969,6 +972,7 @@ export const es: Record<Key, string> = {
   stateIdle: 'inactiva',
   imagesOne: ' · 1 imagen',
   asTable: 'Mostrar como tabla',
+  shortcutNoSession: 'Selecciona primero una sesión',
 }
 
 export const fr: Record<Key, string> = {
@@ -1209,6 +1213,7 @@ export const fr: Record<Key, string> = {
   stateIdle: 'inactive',
   imagesOne: ' · 1 image',
   asTable: 'Afficher sous forme de tableau',
+  shortcutNoSession: 'Sélectionnez d’abord une session',
 }
 
 export const de: Record<Key, string> = {
@@ -1449,6 +1454,7 @@ export const de: Record<Key, string> = {
   stateIdle: 'inaktiv',
   imagesOne: ' · 1 Bild',
   asTable: 'Als Tabelle anzeigen',
+  shortcutNoSession: 'Wählen Sie zuerst eine Sitzung aus',
 }
 
 export const ru: Record<Key, string> = {
@@ -1689,6 +1695,7 @@ export const ru: Record<Key, string> = {
   stateIdle: 'бездействует',
   imagesOne: ' · 1 изображение',
   asTable: 'Показать таблицей',
+  shortcutNoSession: 'Сначала выберите сессию',
 }
 
 export const pt: Record<Key, string> = {
@@ -1929,6 +1936,7 @@ export const pt: Record<Key, string> = {
   stateIdle: 'inativa',
   imagesOne: ' · 1 imagem',
   asTable: 'Mostrar como tabela',
+  shortcutNoSession: 'Selecione uma sessão primeiro',
 }
 
 /** A component's translate function: a dictionary key, with `{name}` values. */

@@ -25,6 +25,8 @@ With the keyboard, the file tree is one stop for the Tab key:
 
 Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. Alt+F10 goes into the menu for it. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
 
+The start page lists all tabs, each with the key that opens it: Cmd+Shift+D for Git and Cmd+Shift+M for Tasks (Ctrl instead of Cmd on Windows and Linux, but not in a browser on Linux). Change the keys under **Settings > General > Keyboard shortcuts**. **More > Reorder** changes the order and hides links.
+
 Above the changes in the Git tab you choose what they show:
 
 - **Working tree**: what is not committed yet. Only here can you stage, discard and commit.

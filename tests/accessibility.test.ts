@@ -4,10 +4,10 @@
  * that is no longer needed, and for a new problem. Fix a new problem instead of adding it.
  */
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright-core'
-import { bundsh, freshEnv, launch, packages, temp } from './helpers.ts'
+import { bundsh, freshEnv, launch, packages, scripted, temp } from './helpers.ts'
 
 /** What shows the focus in another way, on purpose. */
 const OTHER_SIGN = [
@@ -329,6 +329,61 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
       await edge.press('ArrowUp')
       expect(Number(await edge.getAttribute('aria-valuenow'))).toBe(before + 24)
       expect(await panel.getByRole('tab').count()).toBe(2)
+    } finally {
+      await browser.close()
+      await app.stop()
+    }
+  }, 120_000)
+
+  test('the start page of the right sidebar hides no link, and the key beside each one opens it', async () => {
+    const home = temp()
+    const env = freshEnv({ HOME: home, ZDOTDIR: home })
+    const folder = join(home, 'mine')
+    const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/workspace')
+    for (const path of [folder, plugin]) mkdirSync(path, { recursive: true })
+    writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/workspace", "version": "0.0.0", "type": "module", "main": "./index.js" }')
+    writeFileSync(join(plugin, 'index.js'), `export const name = 'workspace'\nexport const inject = ['workspaceRegistry']\nexport async function apply(ctx) { await ctx.workspaceRegistry.create(${JSON.stringify(folder)}) }`)
+    // A setting of older versions, which put all but the first links under "More". It is still in the profiles of users.
+    const { args } = scripted(env, {}, [
+      { id: 'bundsh-sidebar', config: { guideRows: 1 } },
+      { insert: [{ id: 'fixture-workspace', name: '@fixture/workspace' }] },
+    ])
+    const app = launch({ env, args, cwd: home })
+    const browser = await chrome()
+    try {
+      await app.until('dsh web: http')
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: 'en-US' })
+      // The engine allows almost no key in a browser on Linux, where the tests run.
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }))
+      await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!)
+      await page.getByText('Later', { exact: true }).click()
+      await page.getByText('mine', { exact: true }).first().hover()
+      await page.getByRole('button', { name: /new session.*mine|mine.*new session/iu }).first().click()
+      await page.getByRole('button', { name: 'Open right sidebar' }).first().click()
+      await page.setViewportSize({ width: 900, height: 700 })
+      const links = page.locator('[data-sidebar-right-guide-entry] > :first-child')
+      await links.first().waitFor()
+      const shown = (): Promise<(string | null)[][]> => links.evaluateAll(all => all.map(link => [link.firstElementChild!.nextElementSibling!.textContent, link.getAttribute('aria-keyshortcuts')]))
+      const all = [['Files', 'Alt+Meta+P'], ['Git', 'Shift+Meta+D'], ['Tasks', 'Shift+Meta+M'], ['New terminal', 'Control+`'], ['Agent browser', null], ['Session info', 'Shift+Meta+S']]
+      expect(await shown()).toEqual(all)
+      // A tab that is switched off has neither a link nor a key.
+      await page.locator('[data-guide-more]').click()
+      await page.getByRole('menuitem', { name: 'Reorder' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Reorder' })
+      const tasks = dialog.getByRole('switch', { name: /Tasks/u })
+      await tasks.click()
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'detached' })
+      expect(await shown()).toEqual(all.filter(([name]) => name !== 'Tasks'))
+      const tab = (name: string) => page.locator('[role=tab][aria-selected=true] [data-sidebar-right-tab]').getByText(name, { exact: true })
+      await page.keyboard.press('Shift+Meta+KeyS')
+      await tab('Session info').first().waitFor({ timeout: 10_000 })
+      await page.keyboard.press('Shift+Meta+KeyM')
+      await page.keyboard.press('Shift+Meta+KeyD')
+      await tab('Git').first().waitFor()
+      await page.keyboard.press('Alt+Meta+KeyP')
+      await tab('Files').first().waitFor()
+      expect((await page.locator('[role=tab] [data-sidebar-right-tab]').allInnerTexts()).map(name => name.trim())).toEqual(['Session info', 'Git', 'Files'])
     } finally {
       await browser.close()
       await app.stop()

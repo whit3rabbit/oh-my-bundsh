@@ -239,6 +239,8 @@ export interface TabDescriptor {
    */
   description?: string | (() => string)
   icon?: ReactNode | ((size: number) => ReactNode)
+  /** A key such as `KeyD`, which opens this tab together with Cmd or Ctrl and Shift. The user can change it. */
+  shortcut?: string
   /** + menu sort order (ascending); default 100. */
   order?: number
   /** Hide from the + menu (the editor tab is opened by file-open, not by the menu). */

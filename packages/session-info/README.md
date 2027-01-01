@@ -8,7 +8,7 @@ Both are on by default. To turn them off, run `bundsh plugin disable session-inf
 
 ## Where to find it
 
-Open a session and choose **Session info** above the chat, next to **Trajectory**. In a narrow window it is under **...** there. To keep the chat in view, open it in the sidebar on the right instead: press **+** and pick **Session info**, or look under **More**. Both show the same six sections and a **Refresh** button.
+Open a session and choose **Session info** above the chat, next to **Trajectory**. In a narrow window it is under **...** there. To keep the chat in view, open it in the sidebar on the right instead: press **+** and pick **Session info**, or press Cmd+Shift+S (Ctrl+Shift+S on Windows and Linux, but not in a browser on Linux). Both show the same six sections and a **Refresh** button.
 
 | Section | What it shows |
 | --- | --- |

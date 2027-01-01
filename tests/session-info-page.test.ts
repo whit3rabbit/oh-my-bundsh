@@ -17,6 +17,10 @@ const slots = new Map<string, Component>()
 /** Every request for earlier entries, which the test answers itself. */
 const earlier: ((page: object) => void)[] = []
 let window: Window & typeof globalThis
+/** The command behind the key for the tab, and the tabs that it opened. */
+let command: { resolve(context: { target: null }): { status: string; reason?: string; run?(): void } } | undefined
+let pane: object | undefined
+const opened: string[] = []
 
 const entry = (seq: number) => ({ kind: 'turn-start', seq, time: seq, type: 'turn/start', turn: seq })
 
@@ -43,6 +47,13 @@ beforeAll(() => {
   new Function('window', readFileSync(join(packages, 'session-info/lib/client.js'), 'utf8'))(window)
   load!.factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
     effect: () => {},
+    inject: (_names: string[], use: (scope: object) => void) => {
+      use({
+        effect: (add: () => void) => { add() },
+        shortcuts: { register: (added: typeof command) => { command = added } },
+        sidebarRight: { commandTarget: () => pane, openTabFromTarget: (kind: string) => { opened.push(kind) } },
+      })
+    },
     slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: Component) => { slots.set(name, component) } },
   })
 })
@@ -51,6 +62,13 @@ afterAll(() => {
     if (old === undefined) delete globals[name]
     else globals[name] = old
   }
+})
+
+test('the key opens the tab, and says why when no session is open', () => {
+  expect(command!.resolve({ target: null })).toEqual({ status: 'blocked', reason: 'Select a session first' })
+  pane = {}
+  command!.resolve({ target: null }).run!()
+  expect(opened).toEqual(['bundsh-session-info'])
 })
 
 test('a second click does not load the same earlier entries again while the session goes on', async () => {

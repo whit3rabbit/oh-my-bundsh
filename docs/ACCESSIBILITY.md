@@ -22,6 +22,20 @@ Tab goes to the next control, and each one shows an outline while it has the key
 | The title of a floating window | Shift with the arrow keys | Make it larger or smaller |
 | A window or menu | Escape | Close it. The keyboard goes back to where it was |
 
+### The start page of the right sidebar
+
+It lists everything that the sidebar can show, each with the key that opens it from anywhere. Use Ctrl instead of Cmd, and Alt instead of Option, on Windows and Linux.
+
+| Link | In the browser | In the desktop window |
+| --- | --- | --- |
+| Files | Option+Cmd+P | Cmd+P |
+| Git | Shift+Cmd+D | Shift+Cmd+D |
+| Tasks | Shift+Cmd+M | Shift+Cmd+M |
+| New terminal | Ctrl+Backquote | Ctrl+Backquote |
+| Session info | Shift+Cmd+S | Shift+Cmd+S |
+
+Change them under **Settings > General > Keyboard shortcuts**. A tab that is switched off has no key. In a browser on Linux, none of these have a key, because almost all of them belong to the browser there.
+
 ### Files, Git, Tasks and Timeline
 
 Each tree is one stop for the Tab key.

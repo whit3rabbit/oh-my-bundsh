@@ -71,7 +71,6 @@ import { mergeGuideEntries } from '../native/guide-catalog.ts'
 import { EDITOR_KIND } from '../native/guide-ids.ts'
 import { orderGuideEntries } from '../native/guide-layout.ts'
 import { GuideOrderList } from '../native/guide-order.tsx'
-import { GuideRowsInput } from '../native/guide-rows.tsx'
 import { SelectionSettingsPanel } from '../sidechat/selection-settings.tsx'
 import { OFFICIAL_TIMELINE_PLUGIN_ID } from '../timeline/projection.ts'
 import design from '../ui/design.module.css'
@@ -1691,14 +1690,6 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
                   onChange={(next) => { applyPref({ guideTakeover: next }, 'pref:guideTakeover') }}
                 />
                 {renderWriteError('pref:guideTakeover')}
-              </SettingRow>
-              <SettingRow label={t('settingsGuideRowsTitle')} description={t('settingsGuideRowsDesc')} className={css.row}>
-                <GuideRowsInput
-                  value={prefs.guideRows}
-                  label={t('settingsGuideRowsTitle')}
-                  onCommit={(next) => { applyPref({ guideRows: next }, 'pref:guideRows') }}
-                />
-                {renderWriteError('pref:guideRows')}
               </SettingRow>
               <SettingRow label={t('settingsGuideAlignTitle')} description={t('settingsGuideAlignDesc')} className={css.row}>
                 <span className={css.segmented} role="radiogroup" aria-label={t('settingsGuideAlignTitle')}>

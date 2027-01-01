@@ -721,13 +721,12 @@ window.__ModuleLoader__.load({
 			settingsHostTabsDesc: "这些页面由 DSH 或第三方插件提供，本插件无法在这里关闭",
 			settingsEditorFilesNote: "关闭后，文件页由 DSH 自带实现接管",
 			settingsStartPageTitle: "开始页",
-			settingsStartPageDesc: "设置开始页的卡片行数、显示内容与顺序；这里的开关只影响开始页入口",
-			settingsGuideRowsTitle: "最大行数",
-			settingsGuideRowsDesc: "宽屏每行两张、窄屏一张；超出行数的卡片收进「更多」。默认 6 行，最小 1 行",
+			settingsStartPageDesc: "选择开始页显示哪些链接以及它们的顺序；这里的开关只影响开始页入口",
 			settingsGuideTakeoverTitle: "接管开始页",
 			settingsGuideTakeoverDesc: "关闭后恢复 DSH 自带的开始页；其他插件功能不受影响",
 			settingsGuideAlignTitle: "垂直对齐",
-			settingsGuideAlignDesc: "卡片少于可视高度时的摆放位置；超出时始终从顶部滚动",
+			settingsGuideAlignDesc: "链接少于可视高度时的摆放位置；超出时始终从顶部滚动",
+			shortcutNoSession: "请先选择会话",
 			settingsGuideAlignCenter: "居中",
 			settingsGuideAlignTop: "靠上",
 			settingsGuideShow: "在开始页显示",
@@ -1634,13 +1633,12 @@ window.__ModuleLoader__.load({
 			settingsHostTabsDesc: "These pages come from DSH or another plugin; this plugin cannot turn them off here",
 			settingsEditorFilesNote: "When off, DSH's built-in Files page takes over",
 			settingsStartPageTitle: "Start page",
-			settingsStartPageDesc: "Choose the start page card rows, visibility, and order; these switches only affect start page entries",
-			settingsGuideRowsTitle: "Maximum rows",
-			settingsGuideRowsDesc: "Two cards per row on a wide pane, one on a narrow one; cards beyond the row budget go under More. 6 rows by default, at least 1",
+			settingsStartPageDesc: "Choose which links the start page shows, and in which order; these switches only affect start page entries",
 			settingsGuideTakeoverTitle: "Take over the start page",
 			settingsGuideTakeoverDesc: "When off, the DSH start page returns; other plugin features are unaffected",
 			settingsGuideAlignTitle: "Vertical alignment",
-			settingsGuideAlignDesc: "Where the cards sit when they are shorter than the pane; taller content always scrolls from the top",
+			settingsGuideAlignDesc: "Where the links sit when they are shorter than the pane; taller content always scrolls from the top",
+			shortcutNoSession: "Select a session first",
 			settingsGuideAlignCenter: "Center",
 			settingsGuideAlignTop: "Top",
 			settingsGuideShow: "Show on the start page",
@@ -5652,7 +5650,6 @@ window.__ModuleLoader__.load({
 			tabsEnabled: {},
 			viewersEnabled: {},
 			pluginSettings: {},
-			guideRows: 6,
 			guideOrder: [],
 			guideHidden: {},
 			guideAlign: "center",
@@ -11677,13 +11674,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/git-missing.tsx
-		const COMMANDS = {
+		const COMMANDS$1 = {
 			darwin: "xcode-select --install",
 			win32: "winget install --id Git.Git -e --source winget",
 			linux: "sudo apt install git"
 		};
 		function GitMissing({ problem: { platform, version } }) {
-			const command = COMMANDS[platform];
+			const command = COMMANDS$1[platform];
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Notice, {
 				kind: "empty",
 				tone: "page",
@@ -19722,15 +19719,11 @@ window.__ModuleLoader__.load({
 				tabsEnabled: booleanMapOf(record.tabsEnabled),
 				viewersEnabled: booleanMapOf(record.viewersEnabled),
 				pluginSettings: pluginSettingsMapOf(record.pluginSettings),
-				guideRows: positiveIntegerOf(record.guideRows, SIDEBAR_PREFS_DEFAULTS.guideRows),
 				guideOrder: uniqueStringListOf(record.guideOrder),
 				guideHidden: booleanMapOf(record.guideHidden),
 				guideAlign: record.guideAlign === "top" || record.guideAlign === "center" ? record.guideAlign : SIDEBAR_PREFS_DEFAULTS.guideAlign,
 				guideTakeover: typeof record.guideTakeover === "boolean" ? record.guideTakeover : SIDEBAR_PREFS_DEFAULTS.guideTakeover
 			};
-		}
-		function positiveIntegerOf(value, fallback) {
-			return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 ? value : fallback;
 		}
 		function uniqueStringListOf(value) {
 			if (!Array.isArray(value)) return [];
@@ -27693,6 +27686,7 @@ window.__ModuleLoader__.load({
 					description: () => t("guideDescGit"),
 					icon: changesTabIcon,
 					order: 16,
+					shortcut: "KeyD",
 					single: true,
 					settings: { render: CommitModelSettings },
 					badge: (_ctx, scope) => {
@@ -27717,6 +27711,7 @@ window.__ModuleLoader__.load({
 					description: () => t("guideDescSubagent"),
 					icon: tasksTabIcon,
 					order: 18,
+					shortcut: "KeyM",
 					single: true,
 					settings: { toggles: [
 						{
@@ -29518,6 +29513,7 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/native/guide-catalog.ts
 		const EMPTY$1 = [];
+		const COMMANDS = { terminal: "terminal.new" };
 		function descriptorIcon(icon) {
 			if (icon === void 0) return void 0;
 			if (typeof icon === "function") return (props) => icon(props.size ?? 16);
@@ -29566,6 +29562,7 @@ window.__ModuleLoader__.load({
 			if (registry === void 0) return EMPTY$1;
 			return registry.guide().map((entry) => {
 				const descriptorId = descriptorIdOfGuideEntry(entry.providerId, entry.id);
+				const commandId = entry.commandId ?? COMMANDS[entry.kind];
 				return {
 					key: guideKeyOf(entry.providerId, entry.id),
 					providerId: entry.providerId,
@@ -29574,6 +29571,7 @@ window.__ModuleLoader__.load({
 					title: entry.title,
 					...guideDescription(entry.description),
 					...entry.icon === void 0 ? {} : { icon: entry.icon },
+					...commandId === void 0 ? {} : { commandId },
 					...descriptorId === void 0 ? {} : { descriptorId }
 				};
 			});
@@ -30602,12 +30600,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				})]
 			});
 		}
-		function columnsForWidth(width) {
-			return width >= 520 ? 2 : 1;
-		}
-		function normalizeGuideRows(rows) {
-			return Number.isSafeInteger(rows) && rows >= 1 ? rows : 6;
-		}
+		//#endregion
+		//#region src/client/native/guide-layout.ts
 		function orderGuideEntries(entries, order) {
 			const rank = /* @__PURE__ */ new Map();
 			for (const [index, key] of order.entries()) if (!rank.has(key)) rank.set(key, index);
@@ -30632,53 +30626,15 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			next.splice(to, 0, moved);
 			return next;
 		}
-		function computeGuideLayout(entries, options) {
-			const rows = normalizeGuideRows(options.rows);
-			const columns = columnsForWidth(options.width);
-			const shown = orderGuideEntries(entries, options.order).filter((entry) => options.hidden[entry.key] !== true);
-			const capacity = rows * columns;
-			if (options.reserveMore !== true && shown.length <= capacity) return {
-				columns,
-				rows,
-				capacity,
-				visible: shown,
-				overflow: [],
-				showMore: false
-			};
-			const visibleCount = Math.max(0, capacity - 1);
-			return {
-				columns,
-				rows,
-				capacity,
-				visible: shown.slice(0, visibleCount),
-				overflow: shown.slice(visibleCount),
-				showMore: true
-			};
-		}
 		//#endregion
 		//#region \0bundsh-css:src/client/native/guide.module.css.mjs
-		collectStyle("@bundsh/sidebar/guide.module.css", "._1424Aa_root{box-sizing:border-box;flex-direction:column;width:100%;min-height:100%;padding:24px;display:flex;overflow-y:auto}._1424Aa_rootCenter ._1424Aa_guide{margin-block:auto}._1424Aa_rootTop ._1424Aa_guide{margin-block:0}._1424Aa_guide{flex-direction:column;gap:12px;width:100%;max-width:760px;margin:0 auto;display:flex}._1424Aa_grid{align-items:stretch;gap:12px;display:grid}._1424Aa_gridOne{grid-template-columns:minmax(0,1fr)}._1424Aa_gridTwo{grid-template-columns:repeat(2,minmax(0,1fr))}._1424Aa_card{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);min-height:56px;color:var(--dsw-alias-label-primary);border-radius:12px;align-items:center;transition:background .12s,border-color .12s;display:flex;position:relative}._1424Aa_card:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-label-dimmed)}._1424Aa_cardMain{border-radius:inherit;min-width:0;color:inherit;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;flex:1;align-items:center;gap:12px;padding:12px 16px;display:flex}._1424Aa_card:has(._1424Aa_cardMenuButton) ._1424Aa_cardMain{padding-right:44px}._1424Aa_cardMain:focus-visible,._1424Aa_cardMenuButton:focus-visible,._1424Aa_moreCard:focus-visible,._1424Aa_orderButton:focus-visible,._1424Aa_dialogDone:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}._1424Aa_cardIcon{width:22px;height:22px;color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}._1424Aa_cardText{flex-direction:column;flex:1;gap:2px;min-width:0;display:flex}._1424Aa_cardTitle{text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;overflow:hidden}._1424Aa_cardDesc{color:var(--dsw-alias-label-tertiary);text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;overflow:hidden}._1424Aa_cardMenuButton{width:28px;height:28px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border:0;border-radius:6px;justify-content:center;align-items:center;padding:0;display:inline-flex;position:absolute;top:50%;right:8px;transform:translateY(-50%)}._1424Aa_cardMenuButton:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._1424Aa_menuIcon{justify-content:center;align-items:center;width:14px;height:14px;display:inline-flex}._1424Aa_menuIcon>span{justify-content:center;align-items:center;width:14px;height:14px;display:flex}._1424Aa_menuIcon svg{width:14px;height:14px;display:block}._1424Aa_moreSlot{min-width:0;display:flex}._1424Aa_moreSlot>*{flex:1;min-width:0}._1424Aa_moreCard{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border-style:dashed;align-items:center;gap:12px;padding:12px 16px;display:flex}._1424Aa_moreCard:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-label-dimmed)}._1424Aa_empty{color:var(--dsw-alias-label-tertiary);text-align:center;margin:0;padding:48px 16px;font-size:13px;line-height:20px}._1424Aa_orderList{flex-direction:column;display:flex}._1424Aa_orderRow{border-bottom:1px solid var(--dsw-alias-border-l2);align-items:center;gap:10px;padding:10px 2px;display:flex}._1424Aa_orderRow:last-child{border-bottom:none}._1424Aa_orderRowHidden{opacity:.55}._1424Aa_orderIcon{width:20px;height:20px;color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}._1424Aa_orderText{flex-direction:column;flex:1;gap:2px;min-width:0;display:flex}._1424Aa_orderTitle{text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;overflow:hidden}._1424Aa_orderDesc{color:var(--dsw-alias-label-tertiary);text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;overflow:hidden}._1424Aa_orderActions{flex:none;align-items:center;gap:4px;display:inline-flex}._1424Aa_orderButton{border:1px solid var(--dsw-alias-border-l2);width:24px;height:24px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border-radius:6px;justify-content:center;align-items:center;padding:0;display:inline-flex}._1424Aa_orderButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._1424Aa_orderButton:disabled{opacity:.35;cursor:default}._1424Aa_rowsInput{width:76px}._1424Aa_dialogRow{border-bottom:1px solid var(--dsw-alias-border-l2);justify-content:space-between;align-items:center;gap:16px;margin-bottom:4px;padding:0 2px 12px;display:flex}._1424Aa_dialogRowText{flex-direction:column;gap:2px;min-width:0;display:flex}._1424Aa_dialogRowTitle{color:var(--dsw-alias-label-primary);font-size:13px;line-height:18px}._1424Aa_dialogRowDesc{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}._1424Aa_dialogDone{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:72px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;border-radius:8px;padding:6px 14px;font-size:13px}._1424Aa_dialogDone:hover{background:var(--dsw-alias-interactive-bg-hover)}@media (prefers-reduced-motion:reduce){._1424Aa_card,._1424Aa_cardMenuButton,._1424Aa_moreCard,._1424Aa_orderButton,._1424Aa_dialogDone{transition:none}}._1424Aa_forkNotice{border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);text-align:center;border-radius:8px;margin-top:12px;padding:8px 10px;font-size:12px;line-height:18px}");
+		collectStyle("@bundsh/sidebar/guide.module.css", "._1424Aa_root{box-sizing:border-box;flex-direction:column;width:100%;min-height:100%;padding:24px;display:flex;overflow-y:auto}._1424Aa_rootCenter ._1424Aa_guide{margin-block:auto}._1424Aa_rootTop ._1424Aa_guide{margin-block:0}._1424Aa_guide{flex-direction:column;gap:4px;width:100%;max-width:320px;margin:0 auto;display:flex}._1424Aa_row{flex:none;display:flex;position:relative}._1424Aa_rowMain{min-width:0;min-height:36px;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;border-radius:8px;flex:1;align-items:center;gap:10px;padding:6px 38px 6px 10px;display:flex}._1424Aa_rowMain:hover{background:var(--dsw-alias-interactive-bg-hover)}._1424Aa_rowMain:focus-visible,._1424Aa_rowMenu:focus-visible,._1424Aa_orderButton:focus-visible,._1424Aa_dialogDone:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}._1424Aa_rowIcon{width:20px;height:20px;color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}._1424Aa_rowTitle{overflow-wrap:anywhere;flex:1;min-width:0;font-size:14px;line-height:20px}._1424Aa_rowKeys._1424Aa_rowKeys,._1424Aa_rowKeys._1424Aa_rowKeys kbd{color:var(--dsw-alias-label-secondary);flex:none}._1424Aa_rowMenu{width:28px;height:28px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border:0;border-radius:6px;justify-content:center;align-items:center;padding:0;display:inline-flex;position:absolute;top:50%;right:5px;transform:translateY(-50%)}._1424Aa_rowMenu:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._1424Aa_menuIcon{justify-content:center;align-items:center;width:14px;height:14px;display:inline-flex}._1424Aa_menuIcon>span{justify-content:center;align-items:center;width:14px;height:14px;display:flex}._1424Aa_menuIcon svg{width:14px;height:14px;display:block}._1424Aa_moreSlot>*{flex:1;min-width:0;display:flex}._1424Aa_empty{color:var(--dsw-alias-label-tertiary);text-align:center;margin:0;padding:48px 16px;font-size:13px;line-height:20px}._1424Aa_orderList{flex-direction:column;display:flex}._1424Aa_orderRow{border-bottom:1px solid var(--dsw-alias-border-l2);align-items:center;gap:10px;padding:10px 2px;display:flex}._1424Aa_orderRow:last-child{border-bottom:none}._1424Aa_orderRowHidden{opacity:.55}._1424Aa_orderIcon{width:20px;height:20px;color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}._1424Aa_orderText{flex-direction:column;flex:1;gap:2px;min-width:0;display:flex}._1424Aa_orderTitle{text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;overflow:hidden}._1424Aa_orderDesc{color:var(--dsw-alias-label-tertiary);text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;overflow:hidden}._1424Aa_orderActions{flex:none;align-items:center;gap:4px;display:inline-flex}._1424Aa_orderButton{border:1px solid var(--dsw-alias-border-l2);width:24px;height:24px;color:var(--dsw-alias-label-secondary);cursor:pointer;background:0 0;border-radius:6px;justify-content:center;align-items:center;padding:0;display:inline-flex}._1424Aa_orderButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._1424Aa_orderButton:disabled{opacity:.35;cursor:default}._1424Aa_dialogDone{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:72px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;border-radius:8px;padding:6px 14px;font-size:13px}._1424Aa_dialogDone:hover{background:var(--dsw-alias-interactive-bg-hover)}@media (prefers-reduced-motion:reduce){._1424Aa_orderButton,._1424Aa_dialogDone{transition:none}}._1424Aa_forkNotice{border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);text-align:center;border-radius:8px;margin-top:12px;padding:8px 10px;font-size:12px;line-height:18px}");
 		var guide_module_css_default = {
-			"card": ["_1424Aa_card"].join(" "),
-			"cardDesc": ["_1424Aa_cardDesc"].join(" "),
-			"cardIcon": ["_1424Aa_cardIcon"].join(" "),
-			"cardMain": ["_1424Aa_cardMain"].join(" "),
-			"cardMenuButton": ["_1424Aa_cardMenuButton"].join(" "),
-			"cardText": ["_1424Aa_cardText"].join(" "),
-			"cardTitle": ["_1424Aa_cardTitle"].join(" "),
 			"dialogDone": ["_1424Aa_dialogDone"].join(" "),
-			"dialogRow": ["_1424Aa_dialogRow"].join(" "),
-			"dialogRowDesc": ["_1424Aa_dialogRowDesc"].join(" "),
-			"dialogRowText": ["_1424Aa_dialogRowText"].join(" "),
-			"dialogRowTitle": ["_1424Aa_dialogRowTitle"].join(" "),
 			"empty": ["_1424Aa_empty"].join(" "),
 			"forkNotice": ["_1424Aa_forkNotice"].join(" "),
-			"grid": ["_1424Aa_grid"].join(" "),
-			"gridOne": ["_1424Aa_gridOne"].join(" "),
-			"gridTwo": ["_1424Aa_gridTwo"].join(" "),
 			"guide": ["_1424Aa_guide"].join(" "),
 			"menuIcon": ["_1424Aa_menuIcon"].join(" "),
-			"moreCard": ["_1424Aa_moreCard"].join(" "),
 			"moreSlot": ["_1424Aa_moreSlot"].join(" "),
 			"orderActions": ["_1424Aa_orderActions"].join(" "),
 			"orderButton": ["_1424Aa_orderButton"].join(" "),
@@ -30692,32 +30648,13 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			"root": ["_1424Aa_root"].join(" "),
 			"rootCenter": ["_1424Aa_rootCenter"].join(" "),
 			"rootTop": ["_1424Aa_rootTop"].join(" "),
-			"rowsInput": ["_1424Aa_rowsInput"].join(" ")
+			"row": ["_1424Aa_row"].join(" "),
+			"rowIcon": ["_1424Aa_rowIcon"].join(" "),
+			"rowKeys": ["_1424Aa_rowKeys"].join(" "),
+			"rowMain": ["_1424Aa_rowMain"].join(" "),
+			"rowMenu": ["_1424Aa_rowMenu"].join(" "),
+			"rowTitle": ["_1424Aa_rowTitle"].join(" ")
 		};
-		//#endregion
-		//#region src/client/native/guide-rows.tsx
-		function GuideRowsInput({ value, onCommit, label }) {
-			const commit = (raw, input) => {
-				const parsed = Number(raw);
-				const next = Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : value;
-				if (next !== value) onCommit(next);
-				input.value = String(next);
-			};
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Input, {
-				type: "number",
-				min: 1,
-				step: 1,
-				className: guide_module_css_default.rowsInput,
-				defaultValue: String(value),
-				"aria-label": label,
-				onBlur: (event) => {
-					commit(event.currentTarget.value, event.currentTarget);
-				},
-				onKeyDown: (event) => {
-					if (event.key === "Enter") event.currentTarget.blur();
-				}
-			}, value);
-		}
 		//#endregion
 		//#region src/client/native/guide-order.tsx
 		function GuideOrderList({ entries, hidden, onMove, onToggle }) {
@@ -30783,8 +30720,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			});
 		}
 		function GuideOrderDialog(props) {
-			const { open, onClose, entries, hidden, onMove, onToggle, rows, onRows } = props;
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Dialog, {
+			const { open, onClose, entries, hidden, onMove, onToggle } = props;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Dialog, {
 				open,
 				onClose,
 				title: t("guideOrder"),
@@ -30795,28 +30732,57 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					onClick: onClose,
 					children: t("settingsDone")
 				}),
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: guide_module_css_default.dialogRow,
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-						className: guide_module_css_default.dialogRowText,
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: guide_module_css_default.dialogRowTitle,
-							children: t("settingsGuideRowsTitle")
-						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: guide_module_css_default.dialogRowDesc,
-							children: t("settingsGuideRowsDesc")
-						})]
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideRowsInput, {
-						value: rows,
-						label: t("settingsGuideRowsTitle"),
-						onCommit: onRows
-					})]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideOrderList, {
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideOrderList, {
 					entries,
 					hidden,
 					onMove,
 					onToggle
-				})]
+				})
+			});
+		}
+		//#endregion
+		//#region src/client/native/guide-rows.tsx
+		function shortcutOf(entry, shortcuts) {
+			const found = entry.commandId === void 0 ? void 0 : shortcuts.find(({ id }) => id === entry.commandId);
+			return found === void 0 || found.keys.length === 0 || found.conflicts.length > 0 ? void 0 : found;
+		}
+		function GuideRow({ entry, shortcut, menu, onOpen }) {
+			const description = entry.description?.();
+			const row = /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+				type: "button",
+				className: guide_module_css_default.rowMain,
+				"aria-description": description,
+				"aria-keyshortcuts": shortcut?.aria,
+				onClick: () => {
+					onOpen(entry);
+				},
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: guide_module_css_default.rowIcon,
+						"aria-hidden": "true",
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideEntryIcon, { icon: entry.icon })
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: guide_module_css_default.rowTitle,
+						children: entry.title()
+					}),
+					shortcut !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"aria-hidden": "true",
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.ShortcutKeys, {
+							keys: shortcut.keys,
+							className: guide_module_css_default.rowKeys
+						})
+					})
+				]
+			});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: guide_module_css_default.row,
+				"data-sidebar-right-guide-entry": entry.kind,
+				children: [description === void 0 ? row : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tip, {
+					label: description,
+					row: true,
+					children: row
+				}), menu]
 			});
 		}
 		//#endregion
@@ -30844,7 +30810,6 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			return parsePrefs(mergeWirePatch$1(parsePrefs(value), {
 				guideOrder: local.guideOrder,
 				guideHidden: local.guideHidden,
-				guideRows: local.guideRows,
 				tabsEnabled: local.tabsEnabled
 			}));
 		}
@@ -30883,11 +30848,11 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				[descriptorId]: enabled
 			} });
 		}
-		function saveGuideRows(store, rows) {
-			writeGuidePrefs(store, { guideRows: rows });
-		}
 		//#endregion
 		//#region src/client/native/guide.tsx
+		const NO_SHORTCUTS = [];
+		const noSubscription = () => () => {};
+		const noShortcuts = () => NO_SHORTCUTS;
 		function menuIcon(icon) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: guide_module_css_default.menuIcon,
@@ -30969,7 +30934,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				},
 				anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
 					size: "sm",
-					className: guide_module_css_default.cardMenuButton,
+					className: guide_module_css_default.rowMenu,
 					"data-guide-shell-menu": "true",
 					icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 14 }),
 					label: t("terminal"),
@@ -30981,55 +30946,12 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				})
 			});
 		}
-		function GuideCard(props) {
-			const { entry, onOpen, shellMenu } = props;
-			const description = entry.description?.();
-			const terminal = entry.kind === "terminal" && shellMenu !== void 0;
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				className: guide_module_css_default.card,
-				"data-sidebar-right-guide-entry": entry.kind,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-					type: "button",
-					className: guide_module_css_default.cardMain,
-					"aria-label": description === void 0 ? entry.title() : `${entry.title()} ${description}`,
-					onClick: () => {
-						onOpen(entry);
-					},
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: guide_module_css_default.cardIcon,
-						"aria-hidden": "true",
-						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideEntryIcon, { icon: entry.icon })
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-						className: guide_module_css_default.cardText,
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: guide_module_css_default.cardTitle,
-							children: entry.title()
-						}), description === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: guide_module_css_default.cardDesc,
-							children: description
-						})]
-					})]
-				}), terminal ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TerminalMenu, {
-					entry,
-					shellMenu,
-					onOpen
-				}) : null]
-			});
-		}
-		function GuideGrid(props) {
-			const { entries, prefs, width, onOpen, onMove, onToggleHidden, onSaveRows, onBrowsePlugins, onCreatePlugin, shellMenu } = props;
+		function GuideList(props) {
+			const { entries, prefs, shortcuts, onOpen, onMove, onToggleHidden, onBrowsePlugins, onCreatePlugin, shellMenu } = props;
 			const inventory = props.inventory ?? entries;
 			const [orderOpen, setOrderOpen] = (0, react.useState)(false);
 			const [moreOpen, setMoreOpen] = (0, react.useState)(false);
-			const hiddenForLayout = { ...prefs.guideHidden };
-			for (const entry of entries) if (entry.descriptorId !== void 0) delete hiddenForLayout[entry.key];
-			const layout = computeGuideLayout(entries, {
-				order: prefs.guideOrder,
-				hidden: hiddenForLayout,
-				rows: prefs.guideRows,
-				width,
-				reserveMore: true
-			});
+			const links = orderGuideEntries(entries, prefs.guideOrder).filter((entry) => entry.descriptorId !== void 0 || prefs.guideHidden[entry.key] !== true);
 			const orderedAll = orderGuideEntries(inventory, prefs.guideOrder);
 			const switchHidden = {};
 			for (const entry of orderedAll) switchHidden[entry.key] = entry.descriptorId === void 0 ? prefs.guideHidden[entry.key] === true : prefs.tabsEnabled[entry.descriptorId] === false;
@@ -31043,15 +30965,6 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				icon: menuIcon(/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconPlusOutlineRegular, { size: 16 }))
 			}]];
 			const moreItems = [
-				...layout.overflow.map((entry) => ({
-					id: `open:${entry.key}`,
-					label: entry.title(),
-					icon: menuIcon(/* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideEntryIcon, { icon: entry.icon }))
-				})),
-				...layout.overflow.length === 0 ? [] : [{
-					type: "separator",
-					id: "overflow-separator"
-				}],
 				...hostActions,
 				...hostActions.length === 0 ? [] : [{
 					type: "separator",
@@ -31063,8 +30976,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					icon: menuIcon(/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 14 }))
 				}
 			];
-			const moreCard = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-				className: guide_module_css_default.moreSlot,
+			const more = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: clsx(guide_module_css_default.row, guide_module_css_default.moreSlot),
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Menu, {
 					open: moreOpen,
 					onClose: () => {
@@ -31072,7 +30985,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					},
 					portal: true,
 					autoFocus: true,
-					align: "end",
+					align: "start",
 					items: moreItems,
 					onSelect: (id) => {
 						setMoreOpen(false);
@@ -31084,91 +30997,63 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 							onCreatePlugin?.();
 							return;
 						}
-						if (id === "order") {
-							setOrderOpen(true);
-							return;
-						}
-						if (!id.startsWith("open:")) return;
-						const key = id.slice(5);
-						const entry = layout.overflow.find((candidate) => candidate.key === key);
-						if (entry !== void 0) onOpen(entry);
+						if (id === "order") setOrderOpen(true);
 					},
 					anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
 						type: "button",
-						className: clsx(guide_module_css_default.card, guide_module_css_default.moreCard),
+						className: guide_module_css_default.rowMain,
 						"data-guide-more": "true",
-						"aria-label": t("guideMore"),
 						"aria-haspopup": "menu",
 						"aria-expanded": moreOpen,
 						onClick: () => {
 							setMoreOpen((value) => !value);
 						},
 						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: guide_module_css_default.cardIcon,
+							className: guide_module_css_default.rowIcon,
 							"aria-hidden": "true",
-							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 18 })
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 16 })
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: guide_module_css_default.cardText,
-							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-								className: guide_module_css_default.cardTitle,
-								children: t("guideMore")
-							})
+							className: guide_module_css_default.rowTitle,
+							children: t("guideMore")
 						})]
 					})
 				})
 			});
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: guide_module_css_default.guide,
-				"data-guide-columns": layout.columns,
-				"data-guide-rows": layout.rows,
 				"data-guide-align": prefs.guideAlign,
-				children: [layout.visible.length === 0 && !layout.showMore ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-					className: guide_module_css_default.empty,
-					children: t("guideEmpty")
-				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: clsx(guide_module_css_default.grid, layout.columns === 2 ? guide_module_css_default.gridTwo : guide_module_css_default.gridOne),
-					children: [layout.visible.map((entry) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideCard, {
+				children: [
+					links.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: guide_module_css_default.empty,
+						children: t("guideEmpty")
+					}),
+					links.map((entry) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideRow, {
 						entry,
+						shortcut: shortcutOf(entry, shortcuts),
 						onOpen,
-						shellMenu
-					}, entry.key)), layout.showMore ? moreCard : null]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideOrderDialog, {
-					open: orderOpen,
-					onClose: () => {
-						setOrderOpen(false);
-					},
-					entries: orderedAll,
-					hidden: switchHidden,
-					onMove: (key, delta) => {
-						onMove?.(key, delta);
-					},
-					onToggle: (entry, hidden) => {
-						onToggleHidden?.(entry, hidden);
-					},
-					rows: prefs.guideRows,
-					onRows: (next) => {
-						onSaveRows?.(next);
-					}
-				})]
+						menu: entry.kind === "terminal" && shellMenu !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TerminalMenu, {
+							entry,
+							shellMenu,
+							onOpen
+						}) : void 0
+					}, entry.key)),
+					more,
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideOrderDialog, {
+						open: orderOpen,
+						onClose: () => {
+							setOrderOpen(false);
+						},
+						entries: orderedAll,
+						hidden: switchHidden,
+						onMove: (key, delta) => {
+							onMove?.(key, delta);
+						},
+						onToggle: (entry, hidden) => {
+							onToggleHidden?.(entry, hidden);
+						}
+					})
+				]
 			});
-		}
-		function useGuideWidth(ref) {
-			const [width, setWidth] = (0, react.useState)(0);
-			(0, react.useLayoutEffect)(() => {
-				const node = ref.current;
-				if (node === null) return;
-				const measure = () => {
-					setWidth(node.clientWidth);
-				};
-				measure();
-				if (typeof ResizeObserver === "undefined") return;
-				const observer = new ResizeObserver(measure);
-				observer.observe(node);
-				return () => {
-					observer.disconnect();
-				};
-			}, [ref]);
-			return width;
 		}
 		function NativeGuide(props) {
 			const { catalog, store, service, shellMenu, onBrowsePlugins, onCreatePlugin, useTabInfo, ctx, sessionId } = props;
@@ -31179,8 +31064,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			const cardEntries = ctx !== void 0 && officialSidechatInstalled(ctx) ? entries.filter((entry) => entry.kind !== "sidechat") : entries;
 			const liveEntries = cardEntries.filter((entry) => entry.descriptorId === void 0 || prefs.tabsEnabled[entry.descriptorId] !== false);
 			const inventory = mergeGuideEntries(cardEntries, descriptors, prefs.tabsEnabled);
-			const rootRef = (0, react.useRef)(null);
-			const width = useGuideWidth(rootRef);
+			const catalogOfKeys = (ctx?.get("shortcuts"))?.catalog;
+			const shortcuts = (0, react.useSyncExternalStore)(catalogOfKeys?.subscribe ?? noSubscription, catalogOfKeys?.getSnapshot ?? noShortcuts);
 			const actions = useTabInfo?.()?.tab.actions;
 			const [forkNotice, setForkNotice] = (0, react.useState)(null);
 			const moveOrder = (key, delta) => {
@@ -31214,26 +31099,20 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				actions.close();
 			};
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				ref: rootRef,
 				className: clsx(guide_module_css_default.root, prefs.guideAlign === "top" ? guide_module_css_default.rootTop : guide_module_css_default.rootCenter),
 				"data-sidebar-right-guide": "",
 				"data-dsh-guide-grid": "true",
-				"data-guide-columns": columnsForWidth(width),
-				"data-guide-rows": prefs.guideRows,
 				"data-guide-align": prefs.guideAlign,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideGrid, {
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideList, {
 					entries: liveEntries,
 					inventory,
 					prefs,
-					width,
+					shortcuts,
 					onOpen: open,
 					onMove: moveOrder,
 					onToggleHidden: (entry, hidden) => {
 						if (entry.descriptorId === void 0) setGuideEntryHidden(store, entry.key, hidden);
 						else setGuideEntryEnabled(store, entry.descriptorId, !hidden);
-					},
-					onSaveRows: (next) => {
-						saveGuideRows(store, next);
 					},
 					onBrowsePlugins,
 					onCreatePlugin,
@@ -31245,6 +31124,60 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					children: t(forkNotice)
 				})]
 			});
+		}
+		//#endregion
+		//#region src/client/native/tab-shortcut.ts
+		const tabCommandId = (descriptor) => `bundsh.sidebar.${descriptor.id}`;
+		const tabKeys = (code) => Object.fromEntries([
+			"desktop:macos",
+			"desktop:windows",
+			"desktop:linux",
+			"web:macos",
+			"web:windows"
+		].map((profile) => [profile, {
+			code,
+			modifiers: ["primary", "shift"]
+		}]));
+		function registerTabShortcut(ctx, descriptor, kind, failed) {
+			const code = descriptor.shortcut;
+			if (code === void 0) return () => {};
+			const title = () => typeof descriptor.title === "function" ? descriptor.title() : descriptor.title;
+			const seat = ctx.inject(["shortcuts", "sidebarRight"], (scope) => {
+				const shortcuts = scope.get("shortcuts");
+				const sidebar = scope.get("sidebarRight");
+				try {
+					return shortcuts.register({
+						id: tabCommandId(descriptor),
+						label: title,
+						aliases: [descriptor.id],
+						defaults: tabKeys(code),
+						regions: [
+							"page",
+							"editable",
+							"terminal"
+						],
+						modals: [],
+						resolve: ({ target: element }) => {
+							const target = sidebar.commandTarget(element);
+							return target === void 0 ? {
+								status: "blocked",
+								reason: t("shortcutNoSession")
+							} : {
+								status: "handled",
+								run: () => {
+									sidebar.openTabFromTarget(kind, target);
+								}
+							};
+						}
+					});
+				} catch (error) {
+					failed(error);
+					return;
+				}
+			});
+			return () => {
+				seat.dispose();
+			};
 		}
 		//#endregion
 		//#region src/client/shell/orphaned-tab.tsx
@@ -31876,10 +31809,14 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 							order: descriptor.order ?? 100,
 							title: () => titleOf(descriptor),
 							...guideDescriptionOf(descriptor),
-							...guideIconOf(icon)
+							...guideIconOf(icon),
+							...descriptor.shortcut === void 0 ? {} : { commandId: tabCommandId(descriptor) }
 						}] }
 					});
 					if (disposeType === void 0) return () => {};
+					const disposeShortcut = registerTabShortcut(ctx, descriptor, kind, (error) => {
+						reportFailure?.(`register the key of ${descriptor.id}`, error);
+					});
 					let slots;
 					try {
 						slots = registerSlots(id, {
@@ -31893,11 +31830,13 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 							sessionIdOf: fileSessionIdOf
 						} : {});
 					} catch (error) {
+						disposeSafely(disposeShortcut, `key of "${id}"`);
 						disposeSafely(disposeType, `native tab type "${id}"`);
 						throw error;
 					}
 					return () => {
 						for (const dispose of slots.reverse()) disposeSafely(dispose, `native tab slot "${id}"`);
+						disposeSafely(disposeShortcut, `key of "${id}"`);
 						disposeSafely(disposeType, `native tab type "${id}"`);
 					};
 				};
@@ -31914,7 +31853,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 							order: 10,
 							title: () => t("files"),
 							...guideDescriptionOf(editor),
-							...guideIconOf(editor?.icon)
+							...guideIconOf(editor?.icon),
+							commandId: "workspace.files"
 						}]
 					});
 					let slots;
@@ -36183,18 +36123,6 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 													applyPref({ guideTakeover: next }, "pref:guideTakeover");
 												}
 											}), renderWriteError("pref:guideTakeover")]
-										}),
-										/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(SettingRow, {
-											label: t("settingsGuideRowsTitle"),
-											description: t("settingsGuideRowsDesc"),
-											className: side_card_section_module_css_default.row,
-											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideRowsInput, {
-												value: prefs.guideRows,
-												label: t("settingsGuideRowsTitle"),
-												onCommit: (next) => {
-													applyPref({ guideRows: next }, "pref:guideRows");
-												}
-											}), renderWriteError("pref:guideRows")]
 										}),
 										/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(SettingRow, {
 											label: t("settingsGuideAlignTitle"),

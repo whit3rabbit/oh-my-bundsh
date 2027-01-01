@@ -12,7 +12,6 @@ import clsx from 'clsx'
 import { t } from '../locales/index.ts'
 import { ActionButton, Dialog, IconButton, ToggleSwitch } from '../ui/index.ts'
 import { GuideEntryIcon } from './guide-icon.tsx'
-import { GuideRowsInput } from './guide-rows.tsx'
 import css from './guide.module.css'
 
 /** The list's actions; callers own persistence. */
@@ -76,10 +75,8 @@ export function GuideOrderList({ entries, hidden, onMove, onToggle }: GuideOrder
 export function GuideOrderDialog(props: GuideOrderListProps & {
   open: boolean
   onClose: () => void
-  rows: number
-  onRows: (rows: number) => void
 }) {
-  const { open, onClose, entries, hidden, onMove, onToggle, rows, onRows } = props
+  const { open, onClose, entries, hidden, onMove, onToggle } = props
   return (
     <Dialog
       open={open}
@@ -93,17 +90,6 @@ export function GuideOrderDialog(props: GuideOrderListProps & {
         </ActionButton>
       )}
     >
-      <div className={css.dialogRow}>
-        <span className={css.dialogRowText}>
-          <span className={css.dialogRowTitle}>{t('settingsGuideRowsTitle')}</span>
-          <span className={css.dialogRowDesc}>{t('settingsGuideRowsDesc')}</span>
-        </span>
-        <GuideRowsInput
-          value={rows}
-          label={t('settingsGuideRowsTitle')}
-          onCommit={onRows}
-        />
-      </div>
       <GuideOrderList entries={entries} hidden={hidden} onMove={onMove} onToggle={onToggle} />
     </Dialog>
   )
