@@ -1,0 +1,90 @@
+.anchor {
+  display: inline-flex;
+  flex: none;
+}
+
+.trigger {
+  flex: none;
+  width: 28px;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+}
+
+.round {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.waveform {
+  display: block;
+  flex: 1;
+  width: 0;
+  min-width: 24px;
+  height: 24px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.message {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Two lines, because what it says can be why nothing was recorded. */
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  flex: none;
+  width: 96px;
+  height: 6px;
+  accent-color: var(--dsw-alias-state-business-primary);
+}
+
+.language {
+  flex: none;
+  max-width: 130px;
+  padding: 4px 6px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* The list itself is drawn by the system, which does not know the theme. */
+.language option {
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}

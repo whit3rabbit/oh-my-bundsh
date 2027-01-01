@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/940b898a-05f2-4a52-a201-3e295903ca30
 
 ### 在 macOS、Linux 和 Windows 上使用 npm
 
-需要 [Node.js](https://nodejs.org) 18 或更高版本。下载量为 160 到 180 MB，安装后约占 450 MB 磁盘空间。
+需要 [Node.js](https://nodejs.org) 18 或更高版本。下载量为 230 到 250 MB，安装后约占 520 MB 磁盘空间。
 
 ```sh
 npm install -g bundsh
@@ -41,7 +41,7 @@ bundsh
 
 ### 在 Mac 上使用 Homebrew
 
-适用于 macOS 13 或更高版本，不需要 Node.js。下载量约 160 MB，安装后占 480 MB 磁盘空间。它会添加应用 **Oh My BunDSH** 和 `bundsh` 命令。
+适用于 macOS 13 或更高版本，不需要 Node.js。下载量约 250 MB，安装后占 550 MB 磁盘空间。它会添加应用 **Oh My BunDSH** 和 `bundsh` 命令。
 
 ```sh
 brew install --cask whit3rabbit/tap/bundsh
@@ -105,6 +105,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [system-prompt](packages/system-prompt/README.md) | 查看、修改和重置系统提示词的开头。 |
 | [memory](packages/memory/README.md) | 让智能体在会话之间为一个或所有项目保留笔记，并可在对话中查看和删除每一条。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 设置推理强度。 |
+| [speech](packages/speech/README.md) | 用说话代替打字，并把音频和视频文件转成文字，全部在你的电脑上完成。自带英语和中文。[设计原因与实测结果](docs/SPEECH.md) |
 | [context](packages/context/README.md) | 查看上下文窗口被什么占用、何时生成摘要，以及模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |
 | [schema-compat](packages/schema-compat/README.md) | 为 Kimi、Gemini、OpenAI 等调整 MCP 工具的 schema。 |
@@ -246,6 +247,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 - 项目自带的 MCP 服务器和钩子：在你允许之后，每当你在该项目中打开会话时
 - `/auto setup`、使用托管模型的自动模式，以及连接 Petdex 后的**设置 > 宠物**
 - 更新价格时的**设置 > 价格**，以及在那里开启自动更新后的会话信息
+- 在**设置 > 语音输入**中下载其他语言时。语音识别本身在你的电脑上完成
 - SSL 检查的代理：在你开启它之后，为你让其经过代理的程序联网
 
 详情见引擎的[隐私记录](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。

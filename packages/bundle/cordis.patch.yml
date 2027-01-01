@@ -53,6 +53,8 @@
       name: '@bundsh/sidebar'
     - id: bundsh-thinking
       name: '@bundsh/thinking'
+    - id: bundsh-speech
+      name: '@bundsh/speech'
     - id: bundsh-themes
       name: '@bundsh/themes'
     - id: bundsh-network

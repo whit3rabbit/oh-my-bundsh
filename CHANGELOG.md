@@ -7,6 +7,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - **Memory**: the agent saves short notes by itself, and later sessions start with a list of them, for one project or for all. Each one shows below the answer that saved it, where you can change or delete it. After a session has been quiet for two minutes, a model looks once more for what was missed, which costs tokens. Notes are files in `~/.bundsh/memory`, never in your repository. See them under **Settings > Memory** or with `/memory`. It is on by default, and `/memory off` turns it off for a project. [How it works](packages/memory/README.md)
+- **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
 
 ## [0.0.8] - 2027-01-01
 

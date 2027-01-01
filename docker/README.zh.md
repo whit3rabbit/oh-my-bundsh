@@ -6,8 +6,8 @@
 
 | 标签 | 内容 | 下载大小 |
 | --- | --- | --- |
-| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、Git LFS、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 240 MB |
-| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 380 MB |
+| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、Git LFS、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 310 MB |
+| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 450 MB |
 
 bundsh 的每个版本也有自己的标签，例如 `0.0.8` 和 `0.0.8-browser`。
 

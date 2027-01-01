@@ -23,8 +23,8 @@ export function apply(ctx: Context): void {
   const locale = (): string | undefined => (ctx.locale as { getSnapshot?(): { readonly active: string } } | undefined)?.getSnapshot?.().active
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: NS,
-    // Below System prompt, the other text that every session gets.
-    order: 21.5,
+    // Below System prompt, the other text that every session gets, and above Speech.
+    order: 21.25,
     label: () => t('nav'), locale: NS, inject: (): PageInjected => ({ t, locale }),
   }, MemoryPage))
   ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({

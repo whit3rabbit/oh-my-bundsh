@@ -235,7 +235,7 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
     }
   }
   const main = ['Skills', 'MCP', 'Kanban', 'Inbox', 'SSL inspection', 'Network']
-  const settings = ['Themes', 'Providers', 'Smart routes', 'Model switch', 'Auto mode', 'System prompt', 'Memory', 'Prices', 'Git', 'Pet', 'Side card']
+  const settings = ['Themes', 'Providers', 'Smart routes', 'Model switch', 'Auto mode', 'System prompt', 'Memory', 'Speech', 'Prices', 'Git', 'Pet', 'Side card']
 
   /** Every page of ours, with every plugin on. */
   async function visit(scheme: 'light' | 'dark', theme?: string): Promise<Set<string>> {

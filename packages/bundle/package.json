@@ -43,6 +43,7 @@
     "@bundsh/session-search": "workspace:*",
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/skills-manager": "workspace:*",
+    "@bundsh/speech": "workspace:*",
     "@bundsh/ssl-inspection": "workspace:*",
     "@bundsh/system-prompt": "workspace:*",
     "@bundsh/themes": "workspace:*",

@@ -24,7 +24,7 @@ Runs on macOS (Apple silicon and Intel), Windows x64, and Linux with glibc (x64 
 
 ### npm, on macOS, Linux, and Windows
 
-You need [Node.js](https://nodejs.org) 18 or newer. The download is 160 to 180 MB and takes about 450 MB on disk.
+You need [Node.js](https://nodejs.org) 18 or newer. The download is 230 to 250 MB and takes about 520 MB on disk.
 
 ```sh
 npm install -g bundsh
@@ -37,7 +37,7 @@ To try it without installing, run `npx bundsh` in a directory you trust, because
 
 ### Homebrew, on a Mac
 
-For macOS 13 or newer, without Node.js. The download is about 160 MB and takes 480 MB on disk. It adds the app **Oh My BunDSH** and the `bundsh` command.
+For macOS 13 or newer, without Node.js. The download is about 250 MB and takes 550 MB on disk. It adds the app **Oh My BunDSH** and the `bundsh` command.
 
 ```sh
 brew install --cask whit3rabbit/tap/bundsh
@@ -97,6 +97,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
 | [memory](packages/memory/README.md) | Let the agent keep notes between sessions, for a project or for all, and see and delete each one in the chat. |
 | [thinking](packages/thinking/README.md) | Set the reasoning effort with a slider, a shortcut or `/effort`. |
+| [speech](packages/speech/README.md) | Speak instead of typing, and turn audio and video files into text, on your computer. English and Chinese are included. [Why and how well](docs/SPEECH.md) |
 | [context](packages/context/README.md) | See what fills the context window, when it is summarized, and how many tokens per second the model writes. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
 | [schema-compat](packages/schema-compat/README.md) | Adapt MCP tool schemas for Kimi, Gemini, OpenAI and others. |
@@ -234,6 +235,7 @@ These go online when you use them:
 - The MCP servers and hooks of a project, once you allow them, when you open a session in it
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
+- **Settings > Speech**, when you download another language. Speech itself is recognized on your computer
 - The proxy of SSL inspection, once you turn it on, for the programs that you send through it
 
 The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.

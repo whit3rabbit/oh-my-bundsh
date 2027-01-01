@@ -8,8 +8,9 @@ import { pluginHint } from '../packages/launcher/src/plugins.ts'
 import { prepareProfile, profileDir } from '../packages/launcher/src/profile.ts'
 import { purge, purgeable, removeInstallation } from '../packages/launcher/src/uninstall.ts'
 import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
+import { MODELS } from '../packages/speech/src/models.generated.ts'
 import { engineMismatch, newestPin, type Release, submoduleCommit } from '../scripts/engine.ts'
-import { engineReadme, engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
+import { engineReadme, engineVersion, modelsVersion, replaceLinks } from '../scripts/pack-npm.ts'
 import { bundsh, freshEnv, packages, temp } from './helpers.ts'
 
 const exe = process.platform === 'win32' ? '.exe' : ''
@@ -114,6 +115,11 @@ test('the first start says which plugins are off, and only the first', async () 
   expect((await bundsh(env, '--dump-config')).stderr).toContain(pluginHint())
   expect((await bundsh(env, '--dump-config')).stderr).not.toContain(pluginHint())
 }, 30_000)
+
+test('the speech models have a version that npm takes, and that changes with them', () => {
+  expect(modelsVersion).toBe(`1.0.0-m${MODELS['en-ru-uk']!.sha256.slice(0, 8)}${MODELS.zh!.sha256.slice(0, 8)}`)
+  expect(Bun.semver.satisfies(modelsVersion, modelsVersion)).toBe(true)
+})
 
 describe('uninstall', () => {
   const banner = join(packages, 'banner/index.js')

@@ -58,7 +58,9 @@ async function inChrome(app: App, work: (page: Page, visit: () => Promise<void>)
     const visit = async (): Promise<void> => {
       await page.reload()
       await page.getByText('New Session', { exact: true }).waitFor()
-      await later.waitFor({ timeout: 3_000 }).then(() => later.click(), () => {})
+      // The engine shows its question only after up to 4 seconds on a busy computer, and not at all where a model is set.
+      // Going on too early leaves it over the page, and the next click never lands.
+      await later.waitFor({ timeout: 10_000 }).then(() => later.click(), () => {})
     }
     await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string)
     await page.getByText('New Session', { exact: true }).waitFor()
