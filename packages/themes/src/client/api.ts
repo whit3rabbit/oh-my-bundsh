@@ -23,11 +23,19 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return answer.data
 }
 
+/** Saves one choice after the other. The engine does not promise to write two requests in the order they came, and then the older one could stay. */
+let choosing: Promise<unknown> = Promise.resolve()
+function choose(choice: Choice | null): Promise<Choice> {
+  const saved = choosing.then(() => request<Choice>('choose', { choice }))
+  choosing = saved.catch(() => {})
+  return saved
+}
+
 export const api = {
   state: () => request<State>('state'),
   select: (id: string | null) => request<Active>('select', { id }),
   /** `null` is the default. */
-  choose: (choice: Choice | null) => request<Choice>('choose', { choice }),
+  choose,
   addPicture: (bytes: Blob) => request<{ id: string }>('picture', bytes),
   inspect: (files: ThemeFile[]) => request<Preview>('inspect', { files }),
   save: (files: ThemeFile[]) => request<ThemeCard>('import', { files }),
