@@ -924,6 +924,7 @@ export function FileTree(props: {
   const dataRef = useRef(data)
   /** Bumped whenever the cache is wiped: a response from an older generation is dropped. */
   const generationRef = useRef(0)
+  const pathSeqRef = useRef(new Map<string, number>())
   /** The row whose path was just copied ("copied" label replaces its button). */
   const [copiedPath, setCopiedPath] = useState<string | null>(null)
   /**
@@ -1204,6 +1205,13 @@ export function FileTree(props: {
     if (wanted.length === 0)
       return
     const generation = generationRef.current
+    const pathSeq = pathSeqRef.current
+    const seqByPath = new Map<string, number>()
+    for (const path of wanted) {
+      const next = (pathSeq.get(path) ?? 0) + 1
+      pathSeq.set(path, next)
+      seqByPath.set(path, next)
+    }
     // A FORCED re-list (a refresh tick) keeps the listing on screen until the
     // fresh one arrives: no blank frame, and a failed refresh degrades to the
     // previous listing plus a hint instead of an empty tree.
@@ -1256,13 +1264,18 @@ export function FileTree(props: {
         }
         return
       }
-      for (const path of wanted) pendingRef.current.delete(path)
+      for (const path of wanted) {
+        if (pathSeq.get(path) === seqByPath.get(path))
+          pendingRef.current.delete(path)
+      }
       setLoadError(null)
       let failure = ''
       let keptListing = false
       for (const outcome of settled) {
         if (outcome.ok) {
           for (const level of outcome.levels) {
+            if (pathSeq.get(level.path) !== seqByPath.get(level.path))
+              continue
             storeLevel(level.path, {
               entries: level.entries,
               truncated: level.truncated,
@@ -1276,6 +1289,8 @@ export function FileTree(props: {
         if (failure === '')
           failure = outcome.message
         for (const path of outcome.batch) {
+          if (pathSeq.get(path) !== seqByPath.get(path))
+            continue
           const level = dataRef.current[path]
           if (level?.entries !== undefined) {
             keptListing = true
@@ -1636,7 +1651,10 @@ export function FileTree(props: {
    * an inline editor, an armed confirmation aimed at a row that is no longer
    * on screen.
    */
+  const lastScopeRef = useRef({ sessionId, cwd })
   useEffect(() => {
+    const scopeChanged = lastScopeRef.current.sessionId !== sessionId || lastScopeRef.current.cwd !== cwd
+    lastScopeRef.current = { sessionId, cwd }
     // The guarded clear spares a swap with nothing selected a re-render of the
     // whole tree. It returns early when the selection is already empty, so the
     // anchor is dropped here as well: deselecting the last row leaves an empty
@@ -1662,6 +1680,13 @@ export function FileTree(props: {
     // state it would otherwise settle here.
     setDeletingSelected(false)
     scopeGenRef.current += 1
+    if (scopeChanged) {
+      generationRef.current += 1
+      pendingRef.current.clear()
+      pathSeqRef.current.clear()
+      dataRef.current = {}
+      setData({})
+    }
     setActionError(null)
     setLoadError(null)
     pendingUploadDir.current = undefined

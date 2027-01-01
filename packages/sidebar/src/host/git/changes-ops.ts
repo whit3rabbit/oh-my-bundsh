@@ -95,13 +95,26 @@ export function createChangesOpsApi(ctx: Context): (payload: unknown, signal?: A
       wake?.()
     })
     const timer = setTimeout(() => wake?.(), WAIT_MS)
-    const abort = (): void => { wake?.() }
+    timer.unref?.()
+    let aborted = signal?.aborted === true
+    const abort = (): void => { aborted = true; wake?.() }
     signal?.addEventListener('abort', abort, { once: true })
     try {
+      const initialLive = ctx.sessions.get(sessionId)
+      const initialSeq = initialLive?.seq
       const initial = await readWindow()
-      if (initial.events.length > 0 || signal?.aborted === true)
+      if (initial.events.length > 0 || aborted)
         return initial
       await notified
+      if (aborted)
+        return { events: [], lastSeq: afterSeq }
+      if (pending.length === 0) {
+        const currentLive = ctx.sessions.get(sessionId)
+        if ((initialLive === undefined && currentLive === undefined)
+          || (currentLive !== undefined && initialSeq !== undefined && currentLive.seq === initialSeq)) {
+          return { events: [], lastSeq: afterSeq }
+        }
+      }
       const current = await readWindow()
       if (pending.length === 0)
         return current

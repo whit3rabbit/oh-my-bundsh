@@ -12,12 +12,16 @@ import { NoProjectButton, type NoProjectInjected } from './NoProjectButton.tsx'
 export const inject = ['slots', 'sessions', 'workspaces', 'uiWorkspace', 'conversation']
 
 export function apply(ctx: Context): void {
+  let pendingProject: ReturnType<typeof ctx.workspaces.create> | undefined
   const project = async () => {
     const known = noProjectOf(ctx.workspaces.list.getSnapshot().items)
     if (known !== undefined) return known
-    const response = await fetch(NO_PROJECT_ROUTE, { method: 'POST' })
-    if (!response.ok) throw new Error(await response.text())
-    return await ctx.workspaces.create({ path: ((await response.json()) as NoProject).path })
+    pendingProject ??= (async () => {
+      const response = await fetch(NO_PROJECT_ROUTE, { method: 'POST' })
+      if (!response.ok) throw new Error(await response.text())
+      return await ctx.workspaces.create({ path: ((await response.json()) as NoProject).path })
+    })().finally(() => { pendingProject = undefined })
+    return await pendingProject
   }
   ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
     name: 'conversation.hero.options',

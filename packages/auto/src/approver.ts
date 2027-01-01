@@ -30,11 +30,13 @@ export class Hosted {
   #restUntil = 0
   /** The approver that takes only short input. It is not offered more again, because every refusal costs time. */
   #short: string | undefined
+  #generation = 0
 
   constructor(private readonly ctx: Context, private readonly answerWithin?: number) {}
 
   /** Another approver starts with a clean record. */
   reset(): void {
+    this.#generation += 1
     this.last = undefined
     this.#missed = 0
     this.#restUntil = 0
@@ -81,6 +83,7 @@ export class Hosted {
   /** @throws with words for the user. They hold nothing that a server replied, but the engine's own errors pass through. */
   async ask(choice: Choice, built: Built, signal: AbortSignal): Promise<Score & { ms: number }> {
     const started = performance.now()
+    const myGen = this.#generation
     const wait = this.answerWithin ?? (tuningOf(choice).waitSeconds ?? WAIT_SECONDS.standard) * 1_000
     const within = AbortSignal.timeout(wait)
     try {
@@ -88,18 +91,22 @@ export class Hosted {
       // Not every provider stops at once when it is told to.
       const { p, shortened, cut } = await Promise.race([this.#fit(choice, built, both), rejectOn(both)])
       const ms = Math.round(performance.now() - started)
-      this.last = { ms }
-      this.#missed = 0
-      this.#restUntil = 0
+      if (this.#generation === myGen) {
+        this.last = { ms }
+        this.#missed = 0
+        this.#restUntil = 0
+      }
       return { p, complete: !shortened, cut, ms }
     } catch (error) {
       // That the user stopped the agent says nothing about the approver.
       if (signal.aborted) throw error
       const message = within.aborted ? `it gave no answer within ${wait / 1_000} seconds` : error instanceof Error ? error.message : String(error)
-      this.last = { ms: Math.round(performance.now() - started), error: message }
-      if (++this.#missed >= MAX_MISSED) {
-        this.#missed = 0
-        this.#restUntil = Date.now() + REST
+      if (this.#generation === myGen) {
+        this.last = { ms: Math.round(performance.now() - started), error: message }
+        if (++this.#missed >= MAX_MISSED) {
+          this.#missed = 0
+          this.#restUntil = Date.now() + REST
+        }
       }
       throw new Error(message)
     }

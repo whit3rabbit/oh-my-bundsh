@@ -19,29 +19,52 @@ const count = (number: number): string => number.toLocaleString('en-US')
 export function useRuns(visible: boolean): { view: RunsView | undefined; error: string | undefined; show: (view: RunsView) => void; change: (change: RunChange) => Promise<boolean> } {
   const [view, setView] = useState<RunsView>()
   const [error, setError] = useState<string>()
-  /** Only the last answer counts: an earlier one may not know a change. */
+  /** Only the last answer counts; mutations beat concurrent background polls. */
   const latest = useRef(0)
+  const mutation = useRef(0)
   const change = useCallback(async (wanted: RunChange): Promise<boolean> => {
+    const isView = wanted.action === 'view'
     const turn = ++latest.current
+    const mutBefore = isView ? mutation.current : ++mutation.current
     try {
       const next = await post<RunsView>(RUNS_ROUTE, wanted)
-      if (turn === latest.current) {
+      if (isView ? (turn === latest.current && mutBefore === mutation.current) : turn === latest.current) {
         setView(next)
         setError(undefined)
       }
       return true
     } catch (failure) {
-      if (turn === latest.current) setError(messageOf(failure))
+      if (isView ? (turn === latest.current && mutBefore === mutation.current) : turn === latest.current) setError(messageOf(failure))
       return false
     }
   }, [])
-  const show = useCallback((next: RunsView): void => { latest.current++; setView(next) }, [])
+  const show = useCallback((next: RunsView): void => { mutation.current++; latest.current++; setView(next) }, [])
   const works = view?.runs.some(({ endedAt }) => endedAt === null) ?? false
   useEffect(() => {
     if (!visible) return
-    void change({ action: 'view' })
-    const timer = setInterval(() => { void change({ action: 'view' }) }, works ? LOOK_WHILE_ONE_WORKS_MS : LOOK_MS)
-    return () => { clearInterval(timer) }
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let errors = 0
+    const look = async (): Promise<void> => {
+      if (stopped || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return
+      const ok = await change({ action: 'view' })
+      if (stopped) return
+      errors = ok ? 0 : Math.min(errors + 1, 5)
+      const base = works ? LOOK_WHILE_ONE_WORKS_MS : LOOK_MS
+      const delay = errors > 0 ? Math.min(base * 2 ** errors, 60_000) : base
+      timer = setTimeout(() => { void look() }, delay)
+    }
+    const onVisibility = (): void => {
+      clearTimeout(timer)
+      if (document.visibilityState !== 'hidden') void look()
+    }
+    void look()
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [visible, works, change])
   return { view, error, show, change }
 }

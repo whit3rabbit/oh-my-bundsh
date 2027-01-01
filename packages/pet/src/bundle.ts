@@ -2,7 +2,7 @@
 import type { IncomingMessage } from 'node:http'
 import { LARGEST, pictureOf, sheetOf } from './picture.ts'
 import { Refusal, text, type NewPet } from './store.ts'
-import { readZip, type ZipLimits } from './zip.ts'
+import { readZip, readZipAsync, type ZipLimits } from './zip.ts'
 
 const MB = 1024 * 1024
 /** A sheet does not get smaller in a ZIP file, so this is the largest one and some room. */
@@ -12,14 +12,7 @@ const SHEETS = ['spritesheet.webp', 'spritesheet.png']
 const base = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 const slug = (value: unknown): string => typeof value === 'string' ? value.slice(0, 200).toLowerCase().replace(/[^a-z\d]+/gu, '-').replace(/^-|-$/gu, '').slice(0, 80).replace(/-$/u, '') : ''
 
-/** `file` is the name of the ZIP file, for a pet that has no name of its own. */
-export function readPet(zip: Buffer, file: string): NewPet {
-  let packed: ReturnType<typeof readZip>
-  try {
-    packed = readZip(zip, LIMITS)
-  } catch (error) {
-    throw new Refusal(400, (error as Error).message)
-  }
+function petFromZip(packed: ReturnType<typeof readZip>, file: string): NewPet {
   // The Finder adds a folder with files of the same names.
   const sheets = [...packed.keys()].filter(path => SHEETS.includes(base(path)) && !path.startsWith('__MACOSX/'))
   const folders = new Set(sheets.map(path => path.slice(0, -base(path).length)))
@@ -44,6 +37,28 @@ export function readPet(zip: Buffer, file: string): NewPet {
   const name = text(about.displayName)
   const id = slug(about.id) || slug(name) || slug(file.replace(/\.zip$/iu, '')) || 'pet'
   return { id, name: name ?? id, by: text(about.author), license: text(about.license), source: 'zip', type: picture.type, body }
+}
+
+/** `file` is the name of the ZIP file, for a pet that has no name of its own. */
+export function readPet(zip: Buffer, file: string): NewPet {
+  let packed: ReturnType<typeof readZip>
+  try {
+    packed = readZip(zip, LIMITS)
+  } catch (error) {
+    throw new Refusal(400, (error as Error).message)
+  }
+  return petFromZip(packed, file)
+}
+
+/** Async variant of `readPet()` so HTTP handlers do not block the event loop while inflating ZIP entries. */
+export async function readPetAsync(zip: Buffer, file: string): Promise<NewPet> {
+  let packed: ReturnType<typeof readZip>
+  try {
+    packed = await readZipAsync(zip, LIMITS)
+  } catch (error) {
+    throw new Refusal(400, (error as Error).message)
+  }
+  return petFromZip(packed, file)
 }
 
 /** The ZIP file that the page sends. One that is a little too large is still read to its end, or the page would not learn why it is refused. */

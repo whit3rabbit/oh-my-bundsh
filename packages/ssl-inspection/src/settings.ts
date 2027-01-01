@@ -51,15 +51,33 @@ export class Settings {
     } catch { return undefined }
   }
 
+  private readDisk(): { saved: Saved; password: string | undefined } | undefined {
+    try {
+      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
+      const saved: Saved = {
+        autoStart: raw.autoStart === true,
+        port: isPort(raw.port) ? raw.port : 0,
+        mode: raw.mode === 'saved' ? 'saved' : 'memory',
+        passthrough: hosts(raw.passthrough),
+        interceptHosts: hosts(raw.interceptHosts),
+      }
+      const password = raw.mode === 'saved' && typeof raw.password === 'string' && /^[\w-]{32}$/u.test(raw.password) && isPrivate(this.file) ? raw.password : undefined
+      return { saved, password }
+    } catch {
+      return undefined
+    }
+  }
+
   /** A new certificate gets a new password, because its programs have to be set up again anyway. */
   set(change: Partial<Saved>, renew = false): void {
-    const stored = this.saved.mode === 'saved' ? this.stored() : undefined
-    if (stored && stored !== this.password) {
+    const onDisk = this.readDisk()
+    const base = onDisk ? onDisk.saved : this.saved
+    if (onDisk?.password && onDisk.password !== this.password && base.mode === 'saved') {
       // Another bundsh replaced the certificate that both use. Ours would bring back the password that the user replaced.
-      this.password = stored
-      this.written = textOf(this.saved, stored)
+      this.password = onDisk.password
+      this.written = textOf(base, onDisk.password)
     }
-    const next = { ...this.saved, ...change }
+    const next = { ...base, ...change }
     next.passthrough = cleanHosts(next.passthrough)
     next.interceptHosts = cleanHosts(next.interceptHosts)
     const password = renew || next.mode !== this.saved.mode ? newPassword() : this.password

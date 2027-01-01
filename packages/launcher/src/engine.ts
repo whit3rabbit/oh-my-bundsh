@@ -77,7 +77,6 @@ export async function download(url: string, sha256: string, target: string, { si
     for await (const chunk of response.body) {
       hash.update(chunk)
       writer.write(chunk)
-      await writer.flush()
       received += chunk.length
       onProgress?.(received, total)
       signal?.throwIfAborted()
@@ -120,8 +119,16 @@ export async function installEngine(home: string, options: InstallOptions = {}):
     writeAnchor(partial)
     // Another setup may have finished meanwhile. Otherwise only an incomplete engine of this release can be here.
     if (!installedEngine(home)) {
-      rmSync(dir, { recursive: true, force: true })
-      renameSync(partial, dir)
+      try {
+        renameSync(partial, dir)
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code !== 'EEXIST' && code !== 'ENOTEMPTY' && code !== 'EPERM') throw error
+        if (!installedEngine(home)) {
+          rmSync(dir, { recursive: true, force: true })
+          renameSync(partial, dir)
+        }
+      }
     }
     return dsh
   } finally {

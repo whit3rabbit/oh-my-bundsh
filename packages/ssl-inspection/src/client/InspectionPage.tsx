@@ -69,7 +69,7 @@ function Inside({ exchange }: { exchange: Exchange }) {
   )
 }
 
-function Row({ exchange, bypass }: { exchange: Exchange; bypass: ((host: string) => void) | undefined }) {
+function Row({ exchange, busy, bypass }: { exchange: Exchange; busy: boolean; bypass: ((host: string) => void) | undefined }) {
   const [open, setOpen] = useState(false)
   const { text, tone } = outcomeOf(exchange)
   const target = targetOf(exchange)
@@ -92,7 +92,7 @@ function Row({ exchange, bypass }: { exchange: Exchange; bypass: ((host: string)
       {exchange.rejected && (
         <div className={css.hint}>
           <span>This program does not trust our certificate, or accepts only the one of the server.</span>
-          {bypass && <Button size="sm" variant="outline" onClick={() => { bypass(exchange.host) }}>Do not open up this host</Button>}
+          {bypass && <Button size="sm" variant="outline" disabled={busy} onClick={() => { bypass(exchange.host) }}>Do not open up this host</Button>}
         </div>
       )}
       {open && <Inside exchange={exchange} />}
@@ -115,7 +115,7 @@ function RequestsView({ state, busy, send }: { state: State } & Pick<Inspection,
       </div>
       {rows.length === 0
         ? <p className={css.empty}>{state.exchanges.length > 0 ? 'Nothing matches the filter.' : state.running ? 'Nothing yet. Setup shows how a program uses the proxy.' : 'Turn the proxy on, then start a program with the variables under Setup.'}</p>
-        : <ul className={css.rows}>{rows.map(exchange => <Row key={exchange.id} exchange={exchange} bypass={matchesHost(exchange.host, state.passthrough) ? undefined : bypass} />)}</ul>}
+        : <ul className={css.rows}>{rows.map(exchange => <Row key={exchange.id} exchange={exchange} busy={busy} bypass={matchesHost(exchange.host, state.passthrough) ? undefined : bypass} />)}</ul>}
     </>
   )
 }

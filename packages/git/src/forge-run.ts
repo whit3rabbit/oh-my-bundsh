@@ -26,10 +26,18 @@ export type TrustedPath = () => Promise<string>
  * @param limits - for tests.
  */
 export function runner({ name, redirecting, env: own }: Tool, trustedPath: TrustedPath, { timeout = TIMEOUT, maxBytes = MAX_BYTES } = {}): Run {
+  let cached: { PATH: string; file: string; expires: number } | undefined
   return async (args, signal, input) => {
     const PATH = await trustedPath()
-    const file = Bun.which(name, { PATH })
-    if (file === null) return { code: 'tool-missing', message: `${name} was not found` }
+    const now = Date.now()
+    const file = cached !== undefined && cached.PATH === PATH && cached.expires > now
+      ? cached.file
+      : Bun.which(name, { PATH })
+    if (file === null) {
+      cached = undefined
+      return { code: 'tool-missing', message: `${name} was not found` }
+    }
+    cached = { PATH, file, expires: now + 5_000 }
     signal.throwIfAborted()
     const env = {
       ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !redirecting.test(key) && !SECRET.test(key) && key.toUpperCase() !== 'PATH')),

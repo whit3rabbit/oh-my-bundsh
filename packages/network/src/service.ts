@@ -27,12 +27,23 @@ export interface SessionEvents extends NetworkService {
   stop(): void
 }
 
+const MAX_REVISIONS = 512
+
 export function sessionEvents(store: Store, audit: Pick<Audit, 'read'>, inside: NetworkService['inside'], startedAt = Date.now()): SessionEvents {
   const revisions = new Map<string, number>()
   const saved = new Map<string, Promise<NetworkEvent[]>>()
   const stop = store.onChange(({ session, parents = [] }) => {
     if (session === undefined) return
-    for (const id of [session, ...parents]) revisions.set(id, (revisions.get(id) ?? 0) + 1)
+    for (const id of [session, ...parents]) {
+      const next = (revisions.get(id) ?? 0) + 1
+      revisions.delete(id)
+      revisions.set(id, next)
+      while (revisions.size > MAX_REVISIONS) {
+        const oldest = revisions.keys().next().value
+        if (oldest === undefined) break
+        revisions.delete(oldest)
+      }
+    }
   })
 
   /** An earlier run of the engine writes nothing more, so this is read once. */

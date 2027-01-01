@@ -40,52 +40,91 @@ export interface UsePollingOptions {
    * scheduled tick.
    */
   immediate?: boolean
+  /** Pause polling while `document.visibilityState === 'hidden'`. Defaults to true. */
+  pauseWhenHidden?: boolean
 }
 
 export function usePolling(
   enabled: boolean,
   task: PollingTask,
-  { intervalMs, mode = 'fixed-interval', immediate = false }: UsePollingOptions,
+  { intervalMs, mode = 'fixed-interval', immediate = false, pauseWhenHidden = true }: UsePollingOptions,
 ): void {
   useEffect(() => {
     if (!enabled)
       return
-    const controller = new AbortController()
-    if (mode === 'self-scheduling') {
-      let disposed = false
-      let timer: number | undefined
-      const tick = async (): Promise<void> => {
-        if (disposed)
-          return
-        try {
-          await task(controller.signal)
-        }
-        catch {
-          // A failed poll keeps the last view; the next tick retries.
-        }
-        if (!disposed)
-          timer = window.setTimeout(() => { void tick() }, intervalMs)
-      }
-      if (immediate)
-        void tick()
-      else timer = window.setTimeout(() => { void tick() }, intervalMs)
-      return () => {
-        disposed = true
-        if (timer !== undefined)
+    let stopped = false
+    let controller: AbortController | undefined
+    let timer: number | undefined
+    let generation = 0
+
+    const stopLoop = (): void => {
+      generation += 1
+      if (timer !== undefined) {
+        if (mode === 'self-scheduling')
           window.clearTimeout(timer)
-        controller.abort()
+        else
+          window.clearInterval(timer)
+        timer = undefined
       }
+      controller?.abort()
+      controller = undefined
     }
-    const run = (): void => {
-      // A failed tick keeps the last view; the next tick retries.
-      task(controller.signal).catch(() => {})
+
+    const startLoop = (runNow: boolean): void => {
+      stopLoop()
+      if (stopped)
+        return
+      if (pauseWhenHidden && typeof document !== 'undefined' && document.visibilityState === 'hidden')
+        return
+      const myGen = generation
+      const activeController = new AbortController()
+      controller = activeController
+      if (mode === 'self-scheduling') {
+        const tick = async (): Promise<void> => {
+          if (stopped || myGen !== generation)
+            return
+          try {
+            await task(activeController.signal)
+          }
+          catch {
+            // A failed poll keeps the last view; the next tick retries.
+          }
+          if (!stopped && myGen === generation)
+            timer = window.setTimeout(() => { void tick() }, intervalMs)
+        }
+        if (runNow)
+          void tick()
+        else timer = window.setTimeout(() => { void tick() }, intervalMs)
+        return
+      }
+      const run = (): void => {
+        if (stopped || myGen !== generation)
+          return
+        // A failed tick keeps the last view; the next tick retries.
+        task(activeController.signal).catch(() => {})
+      }
+      if (runNow)
+        run()
+      timer = window.setInterval(run, intervalMs)
     }
-    if (immediate)
-      run()
-    const timer = window.setInterval(run, intervalMs)
+
+    startLoop(immediate)
+    const onVisibility = (): void => {
+      if (!pauseWhenHidden)
+        return
+      if (document.visibilityState === 'hidden')
+        stopLoop()
+      else
+        startLoop(true)
+    }
+    if (pauseWhenHidden && typeof document !== 'undefined')
+      document.addEventListener('visibilitychange', onVisibility)
+
     return () => {
-      window.clearInterval(timer)
-      controller.abort()
+      stopped = true
+      if (pauseWhenHidden && typeof document !== 'undefined')
+        document.removeEventListener('visibilitychange', onVisibility)
+      stopLoop()
     }
     // Option primitives only: a churned options object must not restart the loop.
   }, [
@@ -94,5 +133,6 @@ export function usePolling(
     intervalMs,
     mode,
     immediate,
+    pauseWhenHidden,
   ])
 }

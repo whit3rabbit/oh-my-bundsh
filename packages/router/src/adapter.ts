@@ -87,9 +87,20 @@ export function currentTurn(messages: readonly RequestMessage[]): { id: string; 
   return { id: message.id, text }
 }
 
+const toolsLengthCache = new WeakMap<readonly object[], number>()
+function toolsLength(tools: readonly object[] | undefined): number {
+  if (tools === undefined) return 0
+  let length = toolsLengthCache.get(tools)
+  if (length === undefined) {
+    length = JSON.stringify(tools).length
+    toolsLengthCache.set(tools, length)
+  }
+  return length
+}
+
 /** About four characters for each token, as the engine estimates it. An image counts as 1,500. */
 function estimateTokens({ system, messages, tools }: GenerateOptions): number {
-  let characters = (system?.length ?? 0) + (tools === undefined ? 0 : JSON.stringify(tools).length)
+  let characters = (system?.length ?? 0) + toolsLength(tools)
   for (const { content } of messages) {
     for (const block of content) {
       if (block.type === 'text' || block.type === 'reasoning') characters += block.text.length

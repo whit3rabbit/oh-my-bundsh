@@ -151,6 +151,7 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   // (`retainOnArchive: true`); these tools wait for it instead of starting a second conflicting service.
   let worktreeFork: Disposable | undefined
   const syncWorktrees = async (): Promise<void> => {
+    if (disposed) return
     const wanted = config.worktrees.get()
     if (wanted && worktreeFork === undefined) {
       const handle = ctx.use({
@@ -164,6 +165,10 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
       worktreeFork = handle
       try {
         await handle
+        if (disposed) {
+          if (worktreeFork === handle) worktreeFork = undefined
+          await handle.dispose().catch(() => {})
+        }
       } catch (error) {
         if (worktreeFork === handle) worktreeFork = undefined
         throw error
@@ -176,6 +181,7 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   }
 
   // Dynamic Forge mount (off by default to preserve zero outbound requests at startup).
+  let disposed = false
   let forgeFork: Disposable | undefined
   const providers = new Map<EngineProvider, string>()
   let gitea: { serve(hosts: readonly string[]): void } | undefined
@@ -210,6 +216,7 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   }
 
   const syncForge = async (): Promise<void> => {
+    if (disposed) return
     const wanted = config.forge.get()
     if (wanted && forgeFork === undefined) {
       const handle = ctx.use({
@@ -237,6 +244,7 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
 
           // Of this package only the engine has a copy, so it is loaded no earlier than the parts above.
           const engine = await import('@deepseek-ai/dsh-experimental-forge')
+          if (disposed) return
           scope.inject(['forge', 'subprocess'] as never, (inner) => {
             const { forge, subprocess } = inner as unknown as Services
             const path = async (): Promise<string> => (await subprocess.trustedPathEnv([])).PATH ?? ''
@@ -268,6 +276,14 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
       forgeFork = handle
       try {
         await handle
+        if (disposed) {
+          if (forgeFork === handle) {
+            forgeFork = undefined
+            gitea = undefined
+            providers.clear()
+          }
+          await handle.dispose().catch(() => {})
+        }
       } catch (error) {
         if (forgeFork === handle) {
           forgeFork = undefined
@@ -288,6 +304,7 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   }
 
   ctx.effect(() => async () => {
+    disposed = true
     const [oldForge, oldWorktrees] = [forgeFork, worktreeFork]
     forgeFork = undefined
     worktreeFork = undefined

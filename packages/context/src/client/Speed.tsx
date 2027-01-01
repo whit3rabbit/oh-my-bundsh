@@ -19,23 +19,39 @@ function useReading(events: SessionEventSource | undefined): Reading | null {
     if (events === undefined) return
     const meter = new Meter()
     let timer: ReturnType<typeof setInterval> | undefined
-    const show = (): void => { setReading(meter.read(performance.now())) }
+    const stopTimer = (): void => {
+      clearInterval(timer)
+      timer = undefined
+    }
+    const show = (): void => {
+      const next = meter.read(performance.now())
+      setReading(prev => (prev !== null && prev.live === next.live && prev.last === next.last ? prev : next))
+    }
+    const syncTimer = (): void => {
+      if (meter.isLive && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+        timer ??= setInterval(show, REFRESH_MS)
+      } else {
+        stopTimer()
+      }
+    }
     const update = (): void => {
       const wasLive = meter.isLive
       const { last } = meter.read(0)
       meter.update(events.getSnapshot(), performance.now())
-      if (meter.isLive) timer ??= setInterval(show, REFRESH_MS)
-      else {
-        clearInterval(timer)
-        timer = undefined
-      }
+      syncTimer()
       if (wasLive !== meter.isLive || last !== meter.read(0).last) show()
+    }
+    const onVisibility = (): void => {
+      syncTimer()
+      if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') show()
     }
     update()
     const unsubscribe = events.subscribe(update)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     return () => {
       unsubscribe()
-      clearInterval(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+      stopTimer()
       setReading(null)
     }
   }, [events])

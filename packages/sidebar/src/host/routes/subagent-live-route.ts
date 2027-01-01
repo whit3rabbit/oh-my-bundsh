@@ -68,7 +68,8 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
    * the whole cost of the 3 s cadence. The cache is pruned to the tree being
    * reported, so a child that leaves the tree stops being retained.
    */
-  const folds = new Map<string, FoldEntry>()
+  const folds = new Map<string, Map<string, FoldEntry>>()
+  const FOLD_TREES_MAX = 32
   return {
     async live(payload) {
       const rootSessionId = requireString(payload, 'rootSessionId')
@@ -94,11 +95,27 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
         )
       }
 
+      let treeFolds = folds.get(rootSessionId)
+      if (treeFolds === undefined) {
+        treeFolds = new Map()
+        folds.set(rootSessionId, treeFolds)
+        while (folds.size > FOLD_TREES_MAX) {
+          const oldest = folds.keys().next().value
+          if (oldest === undefined)
+            break
+          folds.delete(oldest)
+        }
+      }
+      else {
+        folds.delete(rootSessionId)
+        folds.set(rootSessionId, treeFolds)
+      }
+
       const tree = new Set<string>([rootSessionId])
       for (const entry of descendants) tree.add(entry.id)
-      for (const key of folds.keys()) {
+      for (const key of treeFolds.keys()) {
         if (!tree.has(key))
-          folds.delete(key)
+          treeFolds.delete(key)
       }
 
       const live: Record<string, SidebarChildLiveView> = {}
@@ -119,7 +136,7 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
           const lastSeq = length === 0
             ? -1
             : events[length - 1]!.seq
-          const cached = folds.get(sessionId)
+          const cached = treeFolds.get(sessionId)
           if (cached !== undefined
             && cached.length === length
             && cached.lastSeq === lastSeq
@@ -135,7 +152,7 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
             view.text = fold.text
           if (fold.lastEventTime !== undefined)
             view.lastEventTime = fold.lastEventTime
-          folds.set(sessionId, { length, lastSeq, running, view })
+          treeFolds.set(sessionId, { length, lastSeq, running, view })
         }
         catch {
           // One session's event log is not readable: keep the row (a child's

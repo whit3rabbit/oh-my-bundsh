@@ -11,6 +11,7 @@ const SETTLE_MS = 100
 
 /** After this time a state that did not arrive is sent again. Nothing else would correct it before the next change. */
 const RETRY_MS = 5000
+const RETRY_MAX_MS = 60_000
 
 /** Sends the latest state to one display, in the background. */
 export class Reporter {
@@ -19,6 +20,7 @@ export class Reporter {
   private timer: ReturnType<typeof setTimeout> | undefined
   private sending = Promise.resolve()
   private released = false
+  private retries = 0
 
   constructor(private readonly display: Display) {}
 
@@ -26,6 +28,7 @@ export class Reporter {
   report(state: State): void {
     if (this.released || state === this.wanted) return
     this.wanted = state
+    this.retries = 0
     this.sendIn(SETTLE_MS)
   }
 
@@ -58,8 +61,13 @@ export class Reporter {
     if (this.released || state === this.shown) return
     if (await this.tryDisplay(state) || (!this.released && this.wanted === state && await this.tryDisplay(state))) {
       this.shown = state
+      this.retries = 0
     }
     // A newer state that waits to be sent takes its place.
-    else if (!this.released && this.timer === undefined) this.sendIn(RETRY_MS)
+    else if (!this.released && this.timer === undefined) {
+      const delay = Math.min(RETRY_MS * 2 ** this.retries, RETRY_MAX_MS)
+      this.retries = Math.min(this.retries + 1, 10)
+      this.sendIn(delay)
+    }
   }
 }

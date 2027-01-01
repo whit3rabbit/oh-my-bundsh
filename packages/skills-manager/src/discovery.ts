@@ -32,7 +32,7 @@ import type {
   TrashItem,
   WorkspaceInfo,
 } from './types.ts'
-import { type ArchiveFile, readZip, validateArchivePath } from './zip.ts'
+import { type ArchiveFile, readZip, readZipAsync, validateArchivePath } from './zip.ts'
 
 export interface RootSpec {
   key: string
@@ -789,18 +789,39 @@ export function importSkillUpload(
   allowedWorkspaces: Set<string>,
 ): { name: string; path: string; rootKey: string; fileCount: number } {
   const root = resolveTargetRoot(req.rootKey, req.workspace, allowedWorkspaces, true)
-  let files = new Map<string, ArchiveFile>()
+  const files = req.kind === 'zip'
+    ? (() => {
+        if (!req.zipBase64) throw new Error('ZIP archive data is required.')
+        return stripCommonTopFolder(readZip(Buffer.from(req.zipBase64, 'base64')))
+      })()
+    : parseNonZipImport(req)
+  return writeImportedSkill(store, root, req, files)
+}
 
-  if (req.kind === 'zip') {
-    if (!req.zipBase64) throw new Error('ZIP archive data is required.')
-    const zipBytes = Buffer.from(req.zipBase64, 'base64')
-    files = stripCommonTopFolder(readZip(zipBytes))
-  } else if (req.kind === 'file') {
+export async function importSkillUploadAsync(
+  store: ManagerStore,
+  req: ImportRequest,
+  allowedWorkspaces: Set<string>,
+): Promise<{ name: string; path: string; rootKey: string; fileCount: number }> {
+  const root = resolveTargetRoot(req.rootKey, req.workspace, allowedWorkspaces, true)
+  const files = req.kind === 'zip'
+    ? (() => {
+        if (!req.zipBase64) throw new Error('ZIP archive data is required.')
+        return readZipAsync(Buffer.from(req.zipBase64, 'base64')).then(stripCommonTopFolder)
+      })()
+    : Promise.resolve(parseNonZipImport(req))
+  return writeImportedSkill(store, root, req, await files)
+}
+
+function parseNonZipImport(req: ImportRequest): Map<string, ArchiveFile> {
+  const files = new Map<string, ArchiveFile>()
+  if (req.kind === 'file') {
     const entry = req.files?.[0]
     if (!entry) throw new Error('Markdown file content is required.')
     const bytes = Buffer.from(entry.contentBase64, 'base64')
     if (bytes.byteLength > MAX_SINGLE_FILE_BYTES) throw new Error('File exceeds 32 MB limit.')
     files.set('SKILL.md', { data: new Uint8Array(bytes), executable: false })
+    return files
   } else if (req.kind === 'folder') {
     if (!req.files || req.files.length === 0) throw new Error('No files were uploaded.')
     if (req.files.length > MAX_IMPORT_FILES) throw new Error(`Too many files (max ${MAX_IMPORT_FILES}).`)
@@ -815,10 +836,18 @@ export function importSkillUpload(
       // A browser does not say which files of a folder are programs.
       files.set(cleanPath, { data: new Uint8Array(bytes), executable: false })
     }
-    files = stripCommonTopFolder(files)
+    return stripCommonTopFolder(files)
   } else {
     throw new Error('Unsupported import kind.')
   }
+}
+
+function writeImportedSkill(
+  store: ManagerStore,
+  root: RootSpec,
+  req: ImportRequest,
+  files: Map<string, ArchiveFile>,
+): { name: string; path: string; rootKey: string; fileCount: number } {
 
   const skillBytes = files.get('SKILL.md')?.data
   if (!skillBytes) throw new Error('Import must contain a SKILL.md file at the skill root.')
@@ -844,11 +873,17 @@ export function importSkillUpload(
       mkdirSync(dirname(dest), { recursive: true })
       writeFileSync(dest, data, { mode: executable ? 0o755 : 0o644 })
     }
+    const hadTarget = lstatSync(target, { throwIfNoEntry: false }) !== undefined
+    if (hadTarget) throw new Error(`Skill "${name}" already exists in ${root.label}.`)
     try {
       renameSync(stagedSkill, target)
     } catch (error) {
       // A workspace can be on another volume than the home folder.
       if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
+      if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) {
+        throw new Error(`Skill "${name}" already exists in ${root.label}.`)
+      }
+      mkdirSync(target)
       try {
         cpSync(stagedSkill, target, { recursive: true })
       } catch (copyError) {

@@ -19,6 +19,7 @@ export interface RequestLabelInjected {
 /** The host is asked while someone follows, so a page that nobody looks at stops. A short switch to another window does not. */
 const HIDDEN_MS = 30_000
 const RETRY_MS = 5_000
+const RETRY_MAX_MS = 60_000
 
 function usePanel(session: string, { follow, onReset }: Partial<RequestLabelInjected>, ready: boolean): PanelState | null {
   const [found, setFound] = useState<{ session: string; state: PanelState } | null>(null)
@@ -28,6 +29,7 @@ function usePanel(session: string, { follow, onReset }: Partial<RequestLabelInje
     if (!ready) return
     let stop: (() => void) | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    let retries = 0
     const start = (): void => {
       if (stop !== undefined) return
       const abort = new AbortController()
@@ -39,13 +41,20 @@ function usePanel(session: string, { follow, onReset }: Partial<RequestLabelInje
       }
       stop = mine
       void (async () => {
-        for await (const state of stream) if (stop === mine) setFound({ session, state })
+        for await (const state of stream) {
+          if (stop === mine) {
+            retries = 0
+            setFound({ session, state })
+          }
+        }
       })().catch(() => {}).then(() => {
         // Ended by the engine, not by us.
         if (stop !== mine) return
         stop = undefined
         clearTimeout(timer)
-        timer = setTimeout(update, RETRY_MS)
+        const delay = Math.min(RETRY_MS * 2 ** retries, RETRY_MAX_MS)
+        retries = Math.min(retries + 1, 6)
+        timer = setTimeout(update, delay)
       })
     }
     const end = (): void => {

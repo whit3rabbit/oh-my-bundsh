@@ -6,7 +6,7 @@ import {
   buildStateView,
   createSkill,
   globalRoots,
-  importSkillUpload,
+  importSkillUploadAsync,
   projectRoots,
   readSkillDetail,
   restoreTrashSkill,
@@ -295,7 +295,7 @@ export function registerRoutes(
         if (rejected) return rejected
         return handle(async () => {
           const body = await readJson<ImportRequest>(req, MAX_IMPORT_BODY_BYTES)
-          const imported = importSkillUpload(store, body, allowedWorkspaces())
+          const imported = await importSkillUploadAsync(store, body, allowedWorkspaces())
           provider.invalidate()
           return imported
         })

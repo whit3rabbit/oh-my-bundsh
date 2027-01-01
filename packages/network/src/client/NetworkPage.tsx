@@ -46,20 +46,35 @@ function useLive(): Live {
     if (!visible) return
     let source: EventSource
     let timer: ReturnType<typeof setTimeout> | undefined
+    let retries = 0
+    let disposed = false
     const open = (): void => {
+      if (disposed) return
       source = new EventSource(STREAM_ROUTE)
       source.onmessage = ({ data }: MessageEvent<string>) => {
-        const message = JSON.parse(data) as StreamMessage
+        let message: StreamMessage
+        try {
+          message = JSON.parse(data) as StreamMessage
+        } catch {
+          return
+        }
+        retries = 0
         setLive(({ events }) => ({ events: receive(events, message), status: message.status, connected: true }))
       }
       source.onerror = () => {
         setLive(before => ({ ...before, connected: false }))
         // The browser tries again after a lost connection, but not after an answer that is an error.
-        if (source.readyState === EventSource.CLOSED) timer = setTimeout(open, RETRY_MS)
+        if (!disposed && source.readyState === EventSource.CLOSED) {
+          clearTimeout(timer)
+          const delay = Math.min(RETRY_MS * 2 ** retries, 60_000)
+          retries = Math.min(retries + 1, 8)
+          timer = setTimeout(open, delay)
+        }
       }
     }
     open()
     return () => {
+      disposed = true
       clearTimeout(timer)
       source.close()
     }

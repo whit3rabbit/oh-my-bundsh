@@ -52,12 +52,15 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
   const [busy, setBusy] = useState(false)
   const [resetting, setResetting] = useState(false)
   const revision = useRef<number | undefined>(undefined)
+  const loadSeq = useRef(0)
   const field = useRef<HTMLTextAreaElement>(null)
 
   const load = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
+    const seq = ++loadSeq.current
     try {
       const [described, standard] = await Promise.all([remote.settings.describe(), loadDefault()])
+      if (seq !== loadSeq.current) return
       const settings = valueOf(described)
       const view = settings.namespaces.find(({ ns }) => ns === SYSTEM_PROMPT_NS)
       if (view === undefined) throw new Error('The engine has no settings for this plugin')
@@ -65,7 +68,7 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
       setWritable(settings.writable)
       setSaved({ standard, custom: textIn(view.value) })
     } catch (cause) {
-      setError(messageOf(cause))
+      if (seq === loadSeq.current) setError(messageOf(cause))
     }
   }, [remote])
 
@@ -78,11 +81,13 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
   if (remote === undefined) return null
 
   const write = async (standard: string, text: string | undefined): Promise<void> => {
+    const seq = ++loadSeq.current
     setBusy(true)
     setError(null)
     try {
       const op: Op = text === undefined ? { op: 'unset', path: ['text'] } : { op: 'set', path: ['text'], value: text }
       const view = valueOf(await remote.settings.mutate(SYSTEM_PROMPT_NS, [op], revision.current))
+      if (seq !== loadSeq.current) return
       revision.current = view.revision
       setSaved({ standard, custom: textIn(view.value) })
       setDraft(undefined)

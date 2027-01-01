@@ -23,8 +23,9 @@ export class Inbox {
   /** @param again - whether to ask the hosts even if the last answer is fresh. */
   async read(again: boolean): Promise<Snapshot> {
     const reader = this.reader()
+    const listed = this.store.list()
     if (reader !== undefined) {
-      const queue = [...this.store.list()]
+      const queue = [...listed]
       const work = async (): Promise<void> => {
         for (let next = queue.shift(); next; next = queue.shift()) await this.#check(reader, next.key, next.repository, again)
       }
@@ -32,8 +33,8 @@ export class Inbox {
     }
     const bot = this.bot()
     const tokens = new Set<string>()
-    if (bot) await Promise.all(this.store.list().map(async ({ key, repository, account }) => { if (await bot.has(repository, account)) tokens.add(key) }))
-    return this.#snapshot(reader !== undefined, tokens)
+    if (bot) await Promise.all(listed.map(async ({ key, repository, account }) => { if (await bot.has(repository, account)) tokens.add(key) }))
+    return this.#snapshot(reader !== undefined, tokens, listed)
   }
 
   /** @returns the number of the card, if one was made. */
@@ -125,9 +126,9 @@ export class Inbox {
     return promise
   }
 
-  #snapshot(available: boolean, tokens: ReadonlySet<string>): Snapshot {
+  #snapshot(available: boolean, tokens: ReadonlySet<string>, listed: readonly Watched[]): Snapshot {
     const cards = this.cards()
-    const sources = this.store.list().map(({ key, repository, account, done, cards: made }): Source => {
+    const sources = listed.map(({ key, repository, account, done, cards: made }): Source => {
       const { events = [], truncated = false, since = 0, checkedAt = null, error = null } = this.#checked.get(key) ?? {}
       const ids = new Set(done)
       return { key, repository, account, bot: tokens.has(key), truncated, checkedAt, error, items: events.flatMap(event => itemOf(event, account, since, ids, made[event.id] !== undefined && cards?.has(made[event.id]!) ? made[event.id] : null) ?? []) }

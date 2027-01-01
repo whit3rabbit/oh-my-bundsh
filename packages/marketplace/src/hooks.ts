@@ -63,10 +63,16 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
     return mergeHookOutputs(outputs)
   }
 
+  const dataRealPaths = new Map<string, string>()
   async function start(plugin: Plugin, hook: HookPart, agent: Agent, cwd: string | undefined, payload: object, signal: AbortSignal): Promise<HookOutput> {
     const policy = ctx.sandboxPolicy.resolve({ session: agent.session })
-    mkdirSync(plugin.data, { recursive: true, mode: 0o700 })
-    const sandboxPolicy = { ...policy, additionalWritableRoots: [...policy.additionalWritableRoots ?? [], realpathSync(plugin.data)] }
+    let realData = dataRealPaths.get(plugin.data)
+    if (realData === undefined) {
+      mkdirSync(plugin.data, { recursive: true, mode: 0o700 })
+      realData = realpathSync(plugin.data)
+      dataRealPaths.set(plugin.data, realData)
+    }
+    const sandboxPolicy = { ...policy, additionalWritableRoots: [...policy.additionalWritableRoots ?? [], realData] }
     const { output } = await runHook({
       resolve: request => ctx.shell.resolve({ ...request, sandboxPolicy }),
       execute: spec => ctx.shell.execute(spec),

@@ -133,24 +133,33 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
 
   useEffect(() => subscribeTab?.((next) => { setTab(next) }), [subscribeTab])
 
+  const gitSeq = useRef(0)
+  const settingsSeq = useRef(0)
+  const programsSeq = useRef(0)
+
   const loadGit = useCallback(async (of: string | undefined): Promise<void> => {
+    const seq = ++gitSeq.current
     setBusy(true)
     try {
-      setState(await ask<State>(of === undefined ? STATE_ROUTE : `${STATE_ROUTE}?folder=${encodeURIComponent(of)}`))
+      const next = await ask<State>(of === undefined ? STATE_ROUTE : `${STATE_ROUTE}?folder=${encodeURIComponent(of)}`)
+      if (seq !== gitSeq.current) return
+      setState(next)
       setFolder(of)
       setDraft({})
       setError(null)
     } catch (cause) {
-      setError(messageOf(cause))
+      if (seq === gitSeq.current) setError(messageOf(cause))
     } finally {
-      setBusy(false)
+      if (seq === gitSeq.current) setBusy(false)
     }
   }, [])
 
   const loadSettings = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
+    const seq = ++settingsSeq.current
     try {
       const settings = valueOf(await remote.settings.describe())
+      if (seq !== settingsSeq.current) return
       const view = settings.namespaces.find(({ ns }) => ns === GIT_NS)
       if (view === undefined) throw new Error('The engine has no settings for this plugin')
       revision.current = view.revision
@@ -158,15 +167,17 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
       setPluginSettings(pluginSettingsIn(view.value))
       setSettingsError(null)
     } catch (cause) {
-      setSettingsError(messageOf(cause))
+      if (seq === settingsSeq.current) setSettingsError(messageOf(cause))
     }
   }, [remote])
 
   const loadPrograms = useCallback(async (): Promise<void> => {
+    const seq = ++programsSeq.current
     try {
       const response = await fetch(PROGRAMS_ROUTE, { credentials: 'same-origin' })
-      if (!response.ok) return
+      if (!response.ok || seq !== programsSeq.current) return
       const data = await response.json() as ProgramsResponse
+      if (seq !== programsSeq.current) return
       setInstalled({ git: data.git, node: data.node, gh: data.gh, glab: data.glab, gt: data.gt })
       setAuthSummary(data.authSummary ?? [])
     } catch {
@@ -193,10 +204,12 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
 
   const mutate = async (ops: Op[], onSuccess?: (next: PluginSettings) => void): Promise<void> => {
     if (remote === undefined) return
+    const seq = ++settingsSeq.current
     setSettingsBusy(true)
     setSettingsError(null)
     try {
       const view = valueOf(await remote.settings.mutate(GIT_NS, ops, revision.current))
+      if (seq !== settingsSeq.current) return
       revision.current = view.revision
       const next = pluginSettingsIn(view.value)
       setPluginSettings(next)

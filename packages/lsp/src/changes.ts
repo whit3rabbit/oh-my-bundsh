@@ -13,9 +13,30 @@ const MAX_ENTRIES = 200_000
 /** A file's identity and state. The change time also moves when a tool copies the old modification time along. */
 type Files = Map<string, string>
 
-async function entries(directory: string): Promise<Dirent[]> {
-  // It may be gone, or closed to us. Then the server cannot read it either.
-  return await readdir(directory, { withFileTypes: true }).catch(() => [])
+const SCAN_CONCURRENCY = 48
+const KNOWN_MAX = 64
+
+function createLimiter(limit: number): <T>(fn: () => Promise<T>) => Promise<T> {
+  let active = 0
+  const queue: (() => void)[] = []
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= limit) await new Promise<void>(resolve => queue.push(resolve))
+    active += 1
+    try {
+      return await fn()
+    } finally {
+      active -= 1
+      queue.shift()?.()
+    }
+  }
+}
+
+async function entries(directory: string, run: <T>(fn: () => Promise<T>) => Promise<T>): Promise<Dirent[]> {
+  return await run(() => readdir(directory, { withFileTypes: true })).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'EMFILE' || error.code === 'ENFILE') throw error
+    // It may be gone, or closed to us. Then the server cannot read it either.
+    return []
+  })
 }
 
 /** Installed packages are only told apart by the file each must have. Their files do not change one by one. */
@@ -24,13 +45,14 @@ async function packages(
   file: string,
   add: (path: string) => Promise<void>,
   count: (n: number) => boolean,
+  run: <T>(fn: () => Promise<T>) => Promise<T>,
   scoped = true,
 ): Promise<void> {
-  const found = await entries(directory)
+  const found = await entries(directory, run)
   if (!count(found.length)) return
   await Promise.all(found.map(async (entry) => {
     if (scoped && entry.isDirectory() && entry.name.startsWith('@')) {
-      await packages(join(directory, entry.name), file, add, count, false)
+      await packages(join(directory, entry.name), file, add, count, run, false)
     } else if (!entry.name.startsWith('@')) {
       await add(entry.name.endsWith('.py') ? join(directory, entry.name) : join(directory, entry.name, file))
     }
@@ -39,17 +61,21 @@ async function packages(
 
 async function scan(root: string, wanted: ReadonlySet<string>, limit: number): Promise<Files | undefined> {
   const files: Files = new Map()
+  const run = createLimiter(SCAN_CONCURRENCY)
   let seen = 0
   const count = (n: number): boolean => {
     seen += n
     return seen <= limit
   }
   const add = async (path: string): Promise<void> => {
-    const info = await stat(path).catch(() => undefined)
+    const info = await run(() => stat(path)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'EMFILE' || error.code === 'ENFILE') throw error
+      return undefined
+    })
     if (info?.isFile()) files.set(path, `${info.ino} ${info.size} ${info.ctimeMs}`)
   }
   const walk = async (directory: string): Promise<void> => {
-    const found = seen > limit ? [] : await entries(directory)
+    const found = seen > limit ? [] : await entries(directory, run)
     seen += found.length
     if (seen > limit) return
     await Promise.all(found.map(async (entry) => {
@@ -58,10 +84,10 @@ async function scan(root: string, wanted: ReadonlySet<string>, limit: number): P
         if (wanted.has(/\.[^.]*$/u.exec(entry.name)?.[0].toLowerCase() ?? '')) await add(path)
       } else if (!entry.isDirectory()) {
         // Links are not followed. They can lead out of the project or in circles.
-      } else if (entry.name === 'node_modules') await packages(path, 'package.json', add, count)
+      } else if (entry.name === 'node_modules') await packages(path, 'package.json', add, count, run)
       else if (entry.name === '.venv' || entry.name === 'venv') {
-        const lib = process.platform === 'win32' ? [join(path, 'Lib')] : (await entries(join(path, 'lib'))).map(({ name }) => join(path, 'lib', name))
-        await Promise.all(lib.map(directory => packages(join(directory, 'site-packages'), '__init__.py', add, count)))
+        const lib = process.platform === 'win32' ? [join(path, 'Lib')] : (await entries(join(path, 'lib'), run)).map(({ name }) => join(path, 'lib', name))
+        await Promise.all(lib.map(dir => packages(join(dir, 'site-packages'), '__init__.py', add, count, run)))
       } else if (!entry.name.startsWith('.')) await walk(path)
     }))
   }
@@ -83,6 +109,16 @@ export class Changes {
     this.wanted = new Set([...extensions, ...SETTINGS])
   }
 
+  private remember(root: string, value: Promise<Files | undefined>): void {
+    this.known.delete(root)
+    this.known.set(root, value)
+    while (this.known.size > KNOWN_MAX) {
+      const oldest = this.known.keys().next().value
+      if (oldest === undefined) break
+      this.known.delete(oldest)
+    }
+  }
+
   /** Two-phase scan: `commit()` advances the baseline only after notifications are delivered cleanly. */
   async prepare(workspaceRoot: string): Promise<{ changes: LspFileChange[] | undefined; commit(): void }> {
     const root = await realpath(workspaceRoot)
@@ -92,7 +128,7 @@ export class Changes {
     const current = await scan(root, this.wanted, this.limit)
     const commit = (): void => {
       if (current !== undefined && this.known.get(root) === before) {
-        this.known.set(root, Promise.resolve(current))
+        this.remember(root, Promise.resolve(current))
       }
     }
     if (current === undefined) return { changes: undefined, commit }

@@ -3,6 +3,16 @@
  * Everything here is linear in the size of the session, because it runs in the engine's only thread.
  */
 
+const toolLengthCache = new WeakMap<object, number>()
+function toolJsonLength(tool: object): number {
+  let length = toolLengthCache.get(tool)
+  if (length === undefined) {
+    length = JSON.stringify(tool).length
+    toolLengthCache.set(tool, length)
+  }
+  return length
+}
+
 /** In the order of the popup, and of the parts of its bar. */
 export const ROWS = [
   { id: 'messages', label: 'Messages' },
@@ -163,7 +173,7 @@ export function breakDown(messages: readonly PricedMessage[], tools: readonly To
   const mcpTools: Item[] = []
   for (const tool of tools) {
     const row = tool.name.startsWith('mcp__') ? 'mcpTools' : 'systemTools'
-    const tokens = priceOf(JSON.stringify(tool).length)
+    const tokens = priceOf(toolJsonLength(tool))
     const later = waiting.has(tool.name)
     if (later) deferred[row] += tokens
     else rows[row] += tokens

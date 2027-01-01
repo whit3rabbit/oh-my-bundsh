@@ -91,7 +91,7 @@ interface ArchiveTask {
   sessionId: string
   /** The final download name (the tool's extension already applied). */
   name: string
-  state: 'building' | 'ready' | 'error'
+  state: 'building' | 'ready' | 'downloading' | 'error'
   /** Bytes written so far (the temp file's size while building). */
   bytes: number
   error?: string
@@ -102,7 +102,7 @@ interface ArchiveTask {
 
 /** The status shape the client reads (never carries the bytes). */
 export interface ArchiveStatus {
-  state: 'building' | 'ready' | 'error'
+  state: 'building' | 'ready' | 'downloading' | 'error'
   bytes: number
   error?: string
 }
@@ -110,7 +110,7 @@ export interface ArchiveStatus {
 /** Why a download/status read could not be served. */
 export type ArchiveLookup
   = | { ok: true, task: ArchiveTask }
-    | { ok: false, reason: 'missing' | 'forbidden' | 'building' | 'expired' | 'error', message: string }
+    | { ok: false, reason: 'missing' | 'forbidden' | 'building' | 'downloading' | 'expired' | 'error', message: string }
 
 /**
  * The `content-disposition` value for one archive download.
@@ -175,11 +175,11 @@ export async function respondArchiveDownload(
   if (query.sessionId === null || query.id === null || query.id === '') {
     throw new SidebarError('bad-request', 'sessionId and id are required')
   }
-  const found = tasks.lookup(query.id, query.sessionId)
-  if (!found.ok || found.task.state !== 'ready' || found.task.file === undefined) {
+  const found = tasks.claim(query.id, query.sessionId)
+  if (!found.ok || found.task.file === undefined) {
     if (found.ok)
       throw new SidebarError('not-found', 'archive is gone', 404)
-    if (found.reason === 'building')
+    if (found.reason === 'building' || found.reason === 'downloading')
       throw new SidebarError('bad-request', found.message, 409)
     if (found.reason === 'forbidden')
       throw new SidebarError('forbidden', found.message, 403)
@@ -226,6 +226,8 @@ export interface ArchiveTasks {
   status: (id: string, sessionId: string) => ArchiveStatus
   /** Look one task up for a download; `sessionId` must match the builder's. */
   lookup: (id: string, sessionId: string) => ArchiveLookup
+  /** Atomically claim a ready task for streaming so concurrent downloads and sweeps cannot touch it. */
+  claim: (id: string, sessionId: string) => ArchiveLookup
   /** Release a task (called after its bytes were served): deletes the temp file. */
   release: (id: string) => void
   /** Number of live tasks (tests / diagnostics). */
@@ -288,7 +290,7 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
   /** Drop settled tasks past their TTL, deleting the temp files they held. */
   const sweep = (now: number): void => {
     for (const [id, task] of tasks) {
-      if (task.state === 'building' || task.expiresAt > now)
+      if (task.state === 'building' || task.state === 'downloading' || task.expiresAt > now)
         continue
       tasks.delete(id)
       if (task.file !== undefined)
@@ -306,9 +308,22 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
       return { ok: false, reason: 'forbidden', message: 'archive belongs to another session' }
     if (task.state === 'building')
       return { ok: false, reason: 'building', message: 'archive is still being built' }
+    if (task.state === 'downloading')
+      return { ok: false, reason: 'downloading', message: 'archive is already being downloaded' }
     if (task.state === 'error')
       return { ok: false, reason: 'error', message: task.error ?? 'archive failed' }
     return { ok: true, task }
+  }
+
+  const claim = (id: string, sessionId: string): ArchiveLookup => {
+    const found = lookup(id, sessionId)
+    if (!found.ok)
+      return found
+    if (found.task.state !== 'ready' || found.task.file === undefined)
+      return { ok: false, reason: 'missing', message: 'archive is gone' }
+    found.task.state = 'downloading'
+    found.task.expiresAt = Number.POSITIVE_INFINITY
+    return found
   }
 
   return {
@@ -384,6 +399,7 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
       }
     },
     lookup,
+    claim,
     release(id) {
       const task = tasks.get(id)
       tasks.delete(id)

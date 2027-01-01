@@ -6,7 +6,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-const developerTools = async (): Promise<unknown> => promisify(execFile)('/usr/bin/xcode-select', ['-p'])
+const developerTools = async (): Promise<unknown> => promisify(execFile)('/usr/bin/xcode-select', ['-p'], { timeout: 5_000 })
 
 export async function findGit(PATH: string, platform = process.platform, tools = developerTools): Promise<string | undefined> {
   const git = Bun.which('git', { PATH }) ?? undefined

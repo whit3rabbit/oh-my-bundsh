@@ -2,7 +2,7 @@
 import { builtinAnimationBytes, BUILTIN_ANIMATIONS } from './animations.ts'
 import { DEFAULT, readChoice, type BuiltinAnimation, type Choice, type Picture, type ThemeBackground } from './background.ts'
 import { BUILTIN } from './builtin.ts'
-import { unpack } from './bundle.ts'
+import { unpack, unpackAsync } from './bundle.ts'
 import { FORMAT, MODES, readTheme, type Mode, type Theme } from './format.ts'
 import { exportTheme, importTheme, type ExportFormat, type ThemeFile } from './import.ts'
 import { bootStyle, compile, swatches, type Compiled } from './palette.ts'
@@ -34,6 +34,15 @@ export interface ThemesService {
   list(): ThemeCard[]
 }
 
+const compiledCache = new WeakMap<Theme, Compiled>()
+function compiledOf(theme: Theme): Compiled {
+  const cached = compiledCache.get(theme)
+  if (cached) return cached
+  const compiled = compile(theme)
+  compiledCache.set(theme, compiled)
+  return compiled
+}
+
 export class ThemeLibrary implements ThemesService {
   private readonly registered = new Map<string, Theme>()
   /** The pictures of the theme in use, and of the one last looked at in the import dialog. */
@@ -52,7 +61,7 @@ export class ThemeLibrary implements ThemesService {
   list(): ThemeCard[] {
     return this.all().flatMap(({ theme, origin }) => {
       // A file that was edited by hand may have become unreadable. The others still count.
-      try { return [card(theme, origin, compile(theme))] } catch { return [] }
+      try { return [card(theme, origin, compiledOf(theme))] } catch { return [] }
     })
   }
 
@@ -66,7 +75,7 @@ export class ThemeLibrary implements ThemesService {
     const id = this.store.selected()
     const theme = id && this.find(id)
     if (!theme) return undefined
-    try { return { id, theme, compiled: compile(theme) } } catch { return undefined }
+    try { return { id, theme, compiled: compiledOf(theme) } } catch { return undefined }
   }
 
   boot(): string {
@@ -81,7 +90,7 @@ export class ThemeLibrary implements ThemesService {
     }
     const theme = this.find(id)
     if (!theme) throw new Error('There is no such theme.')
-    const compiled = compile(theme)
+    const compiled = compiledOf(theme)
     await this.store.select(id)
     return this.look({ theme, compiled })
   }
@@ -99,7 +108,7 @@ export class ThemeLibrary implements ThemesService {
 
   /** A picture that the user added or that a theme brought, by its id. */
   picture(id: string): { bytes: Buffer; type: string } | undefined {
-    let bytes = this.store.pictures.read(id) ?? builtinAnimationBytes(id) ?? this.shown.active.get(id) ?? this.shown.preview.get(id)
+    let bytes = builtinAnimationBytes(id) ?? this.shown.active.get(id) ?? this.shown.preview.get(id) ?? this.store.pictures.read(id)
     if (!bytes) {
       // The engine may have started again since the page asked for the state.
       this.look(this.active())
@@ -113,20 +122,26 @@ export class ThemeLibrary implements ThemesService {
 
   /** Reads a theme without keeping it. */
   inspect(files: ThemeFile[]): Preview {
-    const { theme, compiled, source, notes } = this.import(files)
+    const { theme, compiled, source, notes } = this.importUnpacked(unpack(files))
+    this.shown.preview.clear()
+    return { card: card(theme, 'user', compiled), compiled, backgrounds: backgroundsOf(theme, this.shown.preview), source, notes, replaces: this.store.read(theme.id) !== undefined }
+  }
+
+  /** Async variant of `inspect()` for HTTP handlers. */
+  async inspectAsync(files: ThemeFile[]): Promise<Preview> {
+    const { theme, compiled, source, notes } = this.importUnpacked(await unpackAsync(files))
     this.shown.preview.clear()
     return { card: card(theme, 'user', compiled), compiled, backgrounds: backgroundsOf(theme, this.shown.preview), source, notes, replaces: this.store.read(theme.id) !== undefined }
   }
 
   async save(files: ThemeFile[]): Promise<ThemeCard> {
-    const { theme, compiled } = this.import(files)
+    const { theme, compiled } = this.importUnpacked(await unpackAsync(files))
     await this.store.save(theme)
     return card(theme, 'user', compiled)
   }
 
   async remove(id: string): Promise<void> {
     await this.store.remove(id)
-    if (this.store.selected() === id) await this.store.select(undefined)
   }
 
   export(id: string, format: ExportFormat): { name: string; text: string } {
@@ -135,8 +150,8 @@ export class ThemeLibrary implements ThemesService {
     return { name: format === FORMAT ? `${id}.json` : `${id}.dsh-theme-plugin.json`, text: exportTheme(theme, format) }
   }
 
-  private import(files: ThemeFile[]): ReturnType<typeof importTheme> {
-    const imported = importTheme(unpack(files))
+  private importUnpacked(files: ThemeFile[]): ReturnType<typeof importTheme> {
+    const imported = importTheme(files)
     // An exported theme of ours keeps its id. The copy gets one of its own.
     const taken = (id: string): boolean => this.registered.has(id) || (BUILTIN.some(theme => theme.id === id) && !this.store.read(id))
     if (taken(imported.theme.id)) {

@@ -89,7 +89,14 @@ export function lowerHelpersWithTheirSession(ctx: Context): void {
       const change = lastChange(closed.get(id) ?? (live === undefined ? [] : await live.session.readEvents()))
       if (change === undefined || RANK[change.mode] >= RANK[modeOf(agent)]) continue
       own ??= lastChange(await session.readEvents())?.time ?? 0
-      if (change.time >= own) lower(agent, change.mode)
+      if (change.time >= own) {
+        if (ctx.agents.get(agent.id) !== agent) return
+        try {
+          lower(agent, change.mode)
+        } catch {
+          waiting.set(agent, change.mode)
+        }
+      }
     }
   }, { global: true })
 }

@@ -444,8 +444,44 @@ function fetchSlot(slot: Slot): void {
     })
 }
 
+let listenersAttached = false
+let lastFocusRefreshAt = 0
+const FOCUS_COOLDOWN_MS = 1_000
+
+function attachWindowListeners(): void {
+  if (listenersAttached || typeof window === 'undefined' || typeof document === 'undefined')
+    return
+  listenersAttached = true
+  window.addEventListener('focus', () => {
+    if (document.visibilityState === 'hidden')
+      return
+    const now = Date.now()
+    if (now - lastFocusRefreshAt < FOCUS_COOLDOWN_MS)
+      return
+    lastFocusRefreshAt = now
+    for (const slot of slots.values()) {
+      if (slot.visible > 0)
+        fetchSlot(slot)
+    }
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      for (const slot of slots.values()) stopTimer(slot)
+      return
+    }
+    for (const slot of slots.values()) {
+      if (slot.pollers > 0) {
+        startTimer(slot)
+        fetchSlot(slot)
+      }
+    }
+  })
+}
+
 function startTimer(slot: Slot): void {
   if (slot.timer !== undefined)
+    return
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
     return
   const interval = intervalOf(slot)
   if (interval === null)
@@ -473,6 +509,7 @@ function reschedule(slot: Slot): void {
 }
 
 function retain(slot: Slot, poll: boolean): void {
+  attachWindowListeners()
   // Re-register a slot the store forgot while nobody held it: the consumer
   // that still carries this object must keep its key (minting a second slot
   // for it would mean a second poller on the same scope).
@@ -536,7 +573,7 @@ function indexOf(slot: Slot): Index {
  */
 export function invalidateGitStatus(sessionId: string): void {
   for (const slot of slots.values()) {
-    if (slot.sessionId === sessionId)
+    if (slot.sessionId === sessionId && slot.visible > 0)
       fetchSlot(slot)
   }
 }

@@ -1,5 +1,5 @@
 /** The button below an answer, and the list of files that it opens. Nothing is written before the click below that list. */
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -42,8 +42,10 @@ function Rewind({ session, seq, again }: RewindInjected & { seq: number }) {
   const [turn, setTurn] = useState<TurnView | null>(null)
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<FilesView | null>(null)
-  const [working, setWorking] = useState(false)
+  const [workingCount, setWorkingCount] = useState(0)
+  const working = workingCount > 0
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
+  const seqRef = useRef(0)
 
   useEffect(() => {
     let current = true
@@ -51,35 +53,42 @@ function Rewind({ session, seq, again }: RewindInjected & { seq: number }) {
     return () => { current = false }
   }, [query])
 
-  const load = async (): Promise<void> => {
+  const load = async (mySeq?: number): Promise<void> => {
+    const seq = mySeq ?? ++seqRef.current
     const found = await ask<FilesView>(`files?${query}`)
+    if (seq !== seqRef.current) return
     setView(found)
     setTurn({ undone: found.undone })
   }
-  const attempt = async (work: () => Promise<void>): Promise<void> => {
-    setWorking(true)
+  const attempt = async (work: (seq: number) => Promise<void>): Promise<void> => {
+    const seq = ++seqRef.current
+    setWorkingCount(count => count + 1)
     try {
-      await work()
+      await work(seq)
     } catch (cause) {
-      setSaid({ text: cause instanceof Error ? cause.message : String(cause), error: true })
+      if (seq === seqRef.current) setSaid({ text: cause instanceof Error ? cause.message : String(cause), error: true })
     } finally {
-      setWorking(false)
+      setWorkingCount(count => Math.max(0, count - 1))
     }
   }
   const toggle = (): void => {
+    seqRef.current += 1
     setOpen(!open)
     setSaid(null)
     setView(null)
     if (!open) void attempt(load)
   }
   const run = async (verb: 'undo' | 'redo', chosen: readonly FileView[]): Promise<Outcome> => {
+    const mySeq = ++seqRef.current
     const outcome = await ask<Outcome>(verb, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ session, seq, files: chosen.map(({ index }) => index) }),
     })
-    setSaid({ text: describe(verb, outcome), error: outcome.done.length === 0 })
-    await load()
+    if (mySeq === seqRef.current) {
+      setSaid({ text: describe(verb, outcome), error: outcome.done.length === 0 })
+      await load(mySeq)
+    }
     return outcome
   }
 

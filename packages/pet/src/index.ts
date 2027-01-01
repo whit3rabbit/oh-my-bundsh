@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { readPet, receive } from './bundle.ts'
+import { readPetAsync, receive } from './bundle.ts'
 import { Petdex, type Addresses } from './petdex.ts'
 import { ID, LARGEST, sheetOf } from './picture.ts'
 import { Refusal, savePet, text } from './store.ts'
@@ -44,8 +44,8 @@ type Source = keyof typeof folders
 export interface Pet { id: string; source: Source; name: string; by?: string; zip?: true }
 
 /** Open a pet's sheet if it is one: a picture of 8 columns and 9 or 11 rows, in the pet's own folder. */
-async function sheet<T>(source: Source, id: string, use: (type: string, read: () => Promise<Buffer>) => T | Promise<T>): Promise<T | undefined> {
-  const root = await realpath(folders[source]).catch(() => undefined)
+async function sheet<T>(source: Source, id: string, use: (type: string, read: () => Promise<Buffer>) => T | Promise<T>, resolvedRoot?: string): Promise<T | undefined> {
+  const root = resolvedRoot ?? await realpath(folders[source]).catch(() => undefined)
   if (root === undefined) return undefined
   for (const name of ['spritesheet.webp', 'spritesheet.png']) {
     // Another program made these folders. A link in one must not hand out a picture from somewhere else.
@@ -68,9 +68,9 @@ async function sheet<T>(source: Source, id: string, use: (type: string, read: ()
   return undefined
 }
 
-async function describe(source: Source, id: string): Promise<{ name: string; by?: string; zip?: true }> {
+async function describe(source: Source, id: string, resolvedRoot?: string): Promise<{ name: string; by?: string; zip?: true }> {
   try {
-    const root = await realpath(folders[source]).catch(() => undefined)
+    const root = resolvedRoot ?? await realpath(folders[source]).catch(() => undefined)
     if (root === undefined) return { name: id }
     const path = await realpath(join(root, id, 'pet.json')).catch(() => undefined)
     if (!path?.startsWith(join(root, id) + sep)) return { name: id }
@@ -91,13 +91,30 @@ async function describe(source: Source, id: string): Promise<{ name: string; by?
   return { name: id }
 }
 
+const LIST_CONCURRENCY = 8
+
 export async function listPets(): Promise<Pet[]> {
   const pets = new Map<string, Pet>()
   for (const source of Object.keys(folders) as Source[]) {
-    const ids = (await readdir(folders[source]).catch(() => [])).filter(id => ID.test(id)).sort()
-    for (const id of ids) {
-      const key = source === 'bundled' ? `bundled/${id}` : id
-      if (!pets.has(key) && await sheet(source, id, () => true)) pets.set(key, { id, source, ...await describe(source, id) })
+    const root = await realpath(folders[source]).catch(() => undefined)
+    if (root === undefined) continue
+    const ids = (await readdir(root).catch(() => [])).filter(id => ID.test(id)).sort()
+    const todo = ids.filter(id => !pets.has(source === 'bundled' ? `bundled/${id}` : id))
+    const found: (Pet | undefined)[] = Array.from({ length: todo.length })
+    let next = 0
+    await Promise.all(Array.from({ length: Math.min(LIST_CONCURRENCY, todo.length) }, async () => {
+      while (next < todo.length) {
+        const index = next++
+        const id = todo[index]!
+        if (await sheet(source, id, () => true, root)) {
+          found[index] = { id, source, ...await describe(source, id, root) }
+        }
+      }
+    }))
+    for (const pet of found) {
+      if (!pet) continue
+      const key = source === 'bundled' ? `bundled/${pet.id}` : pet.id
+      if (!pets.has(key)) pets.set(key, pet)
     }
   }
   return [...pets.values()]
@@ -155,7 +172,7 @@ function fromPage(req: IncomingMessage): void {
 /** Saves the pet in a ZIP file. It replaces another one only if the page asks for that, after the user did. */
 async function add(pets: string, req: IncomingMessage, search: URLSearchParams): Promise<object> {
   fromPage(req)
-  const pet = readPet(await receive(req), search.get('file')?.slice(0, 200) ?? '')
+  const pet = await readPetAsync(await receive(req), search.get('file')?.slice(0, 200) ?? '')
   if (search.get('replace') !== '1' && await sheet('downloaded', pet.id, () => true)) throw new Refusal(409, `You have a pet "${pet.id}" already.`)
   await savePet(pets, pet)
   return { id: pet.id, name: pet.name }

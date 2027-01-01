@@ -234,6 +234,9 @@ function quoteId(n: number): string {
  */
 export function resolveQuote(ref: string): QuoteRecord | undefined {
   loadStore()
+  const hit = records.get(ref)
+  if (hit !== undefined)
+    return hit
   readStoreIntoMemory()
   return records.get(ref)
 }

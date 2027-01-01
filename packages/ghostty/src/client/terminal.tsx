@@ -116,6 +116,8 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
     let releaseInput: (() => void) | undefined
     let ime: { dispose(): void } | undefined
     let input: { dispose(): void } | undefined
+    let font: { dispose(): void } | undefined
+    let inputElement: HTMLTextAreaElement | null = null
     let observer: ResizeObserver | undefined
     let disposed = false
     // Gespenst sends mouse reports synchronously. Hovering and scrolling must leave the agent in control.
@@ -124,6 +126,7 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
     let held = false
     const press = (): void => { pressing = true; held = false }
     const release = (): void => { pressing = false }
+    let selectAll: (() => void) | undefined
     const cleanup = (): void => {
       disposed = true
       releaseInput?.()
@@ -131,6 +134,9 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
       observer?.disconnect()
       node.removeEventListener('pointerdown', press, true)
       node.removeEventListener('pointerdown', release)
+      if (selectAll) inputElement?.removeEventListener('dsh-terminal-select-all', selectAll)
+      inputElement = null
+      font?.dispose()
       input?.dispose()
       palette?.dispose()
       xterm?.dispose()
@@ -182,7 +188,7 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
         fitScreen(activeTerm, addon, live, model)
       }
       layout.current = place
-      const selectAll = (): void => { activeTerm.selectAll() }
+      selectAll = (): void => { activeTerm.selectAll() }
       starting.then(([emulator]) => {
         if (disposed) return
         native = emulator
@@ -205,10 +211,10 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
           if (source === 'mouse' && pressing) held = true
           model.write(decoder.decode(data), typed)
         })
-        native.on('font', place)
-        const inputElement = native.element.querySelector('textarea')
+        font = native.on('font', place)
+        inputElement = native.element.querySelector('textarea')
         inputElement?.setAttribute('data-terminal-input', '')
-        inputElement?.addEventListener('dsh-terminal-select-all', selectAll)
+        inputElement?.addEventListener('dsh-terminal-select-all', selectAll!)
         setStarted(activeTerm)
       }).catch((error: unknown) => { if (!disposed) current.current.failed(error) })
       observer = new ResizeObserver(place)

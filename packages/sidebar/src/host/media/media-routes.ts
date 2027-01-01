@@ -51,6 +51,8 @@ async function sessionEvents(ctx: Context, sessionId: string): Promise<readonly 
  * @param sessionId - the session to fold.
  * @returns every media row, newest first.
  */
+const catalogueInFlight = new Map<string, Promise<readonly SessionMediaItem[]>>()
+
 async function catalogueOf(
   ctx: Context,
   caches: MediaCaches,
@@ -60,13 +62,24 @@ async function catalogueOf(
   const cached = caches.catalogue.get(sessionId) as FoldedCatalogue | undefined
   if (cached !== undefined && cached.seq === seq)
     return cached.rows
-  const events = await sessionEvents(ctx, sessionId)
-  const recent = events.length > MAX_EVENTS
-    ? events.slice(events.length - MAX_EVENTS)
-    : events
-  const rows = foldSessionMedia(recent)
-  caches.catalogue.set(sessionId, { seq, rows })
-  return rows
+  const flightKey = `${sessionId}\0${seq ?? ''}`
+  const existing = catalogueInFlight.get(flightKey)
+  if (existing !== undefined)
+    return await existing
+  const promise = (async (): Promise<readonly SessionMediaItem[]> => {
+    const events = await sessionEvents(ctx, sessionId)
+    const recent = events.length > MAX_EVENTS
+      ? events.slice(events.length - MAX_EVENTS)
+      : events
+    const rows = foldSessionMedia(recent)
+    caches.catalogue.set(sessionId, { seq, rows })
+    return rows
+  })().finally(() => {
+    if (catalogueInFlight.get(flightKey) === promise)
+      catalogueInFlight.delete(flightKey)
+  })
+  catalogueInFlight.set(flightKey, promise)
+  return await promise
 }
 
 /**

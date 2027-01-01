@@ -1239,7 +1239,10 @@ export function TextEditor(props: FileViewerProps) {
    */
   const reloadAfterConflict = (): void => {
     const baseline = savedTextRef.current
+    const view = viewRef.current
     api.fsRead(scope, path).then((result) => {
+      if (viewRef.current !== view)
+        return
       if (result.kind !== 'text' || baseline === null || !sameDocument(result.content, baseline)) {
         props.onReload?.()
         return
@@ -1248,6 +1251,8 @@ export function TextEditor(props: FileViewerProps) {
       mtimeRef.current = result.mtimeMs ?? null
       setConflict(false)
     }).catch(() => {
+      if (viewRef.current !== view)
+        return
       // A failed probe must not swallow the user's explicit reload: the host
       // owns the error surface (unreadable file, dead session).
       props.onReload?.()

@@ -258,6 +258,8 @@ export function eventReader(
     const { run, tool, read } = known
     const kind = family as ForgeKind
     const token = async (): Promise<string | undefined> => (await auth?.()?.tokenFor(kind, host))?.token
+    let tokenPromise: Promise<string | undefined> | undefined
+    const cachedTokenOnce = (): Promise<string | undefined> => (tokenPromise ??= token())
     const ask: Get = async (path) => {
       const ran = await run(tool === 'gt' ? ['--no-input', '--host', host, 'api', path] : ['api', '--hostname', host, path], signal)
       if ('message' in ran) {
@@ -273,7 +275,7 @@ export function eventReader(
       try { return JSON.parse(ran.stdout) } catch { throw new Error('The host sent something that is not JSON.') }
     }
     const get: Get = async (path) => {
-      const secret = await token()
+      const secret = await cachedTokenOnce()
       return secret === undefined ? ask(path) : fetchGet(kind, host, path, secret, signal, fetcher)
     }
     return { get, ask, token, read }

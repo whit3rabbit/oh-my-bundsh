@@ -48,13 +48,37 @@ export function useServers(): Live {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let ended = false
+    let inFlight = false
+    let pending = false
+    let hidden = document.visibilityState === 'hidden'
     const look = async (): Promise<void> => {
       clearTimeout(timer)
-      if (document.visibilityState === 'hidden') return
-      await refresh()
-      if (!ended) timer = setTimeout(() => { void look() }, POLL_MS)
+      timer = undefined
+      if (ended || hidden) return
+      if (inFlight) {
+        pending = true
+        return
+      }
+      inFlight = true
+      try {
+        await refresh()
+      } finally {
+        inFlight = false
+      }
+      if (ended || hidden) return
+      if (pending) {
+        pending = false
+        void look()
+        return
+      }
+      timer = setTimeout(() => { void look() }, POLL_MS)
     }
-    const changed = (): void => { void look() }
+    const changed = (): void => {
+      hidden = document.visibilityState === 'hidden'
+      clearTimeout(timer)
+      timer = undefined
+      if (!hidden) void look()
+    }
     void look()
     document.addEventListener('visibilitychange', changed)
     return () => {

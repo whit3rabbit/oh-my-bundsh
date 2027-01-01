@@ -58,6 +58,7 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
   /** The last choice that the engine has. */
   const saved = useRef(choice)
   const saveTurn = useRef(0)
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -75,16 +76,20 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
   const stillPage = Boolean(scene.page && 'picture' in scene.page && !scene.page.picture.atlas)
   const moves = Boolean(scene.overlay || (scene.page && !stillPage))
 
-  const save = async (next: Choice): Promise<void> => {
+  const save = (next: Choice): Promise<void> => {
     const mine = ++saveTurn.current
-    try {
-      const result = await api.choose(next)
-      if (mine === saveTurn.current) saved.current = result
-    } catch (error) {
-      if (!mounted.current || mine !== saveTurn.current) return
-      setProblem(error instanceof Error ? error.message : String(error))
-      onShow(saved.current)
-    }
+    const run = saveQueueRef.current.then(async () => {
+      try {
+        const result = await api.choose(next)
+        if (mine === saveTurn.current) saved.current = result
+      } catch (error) {
+        if (!mounted.current || mine !== saveTurn.current) return
+        setProblem(error instanceof Error ? error.message : String(error))
+        onShow(saved.current)
+      }
+    })
+    saveQueueRef.current = run.catch(() => {})
+    return run
   }
   /** A slider changes many times, and only where it stops is worth a file. */
   const change = (more: Partial<Choice>, wait = 0): void => {
@@ -106,6 +111,8 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
   }
   const add = async (file: File | undefined, where: 'page' | 'sidebar'): Promise<void> => {
     if (!file) return
+    clearTimeout(saving.current)
+    pending.current = undefined
     setBusy(true)
     setProblem('')
     setNote('')

@@ -88,20 +88,23 @@ export function RoutesPage({ remote, onChanged }: PropsRuntime<'settings.section
   const [adding, setAdding] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const revision = useRef<number | undefined>(undefined)
+  const loadSeq = useRef(0)
 
   const load = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
+    const seq = ++loadSeq.current
     try {
       const settings = valueOf(await remote.settings.describe())
+      if (seq !== loadSeq.current) return
       const view = settings.namespaces.find(({ ns }) => ns === ROUTER_NS)
       if (view === undefined) throw new Error('The engine has no settings for this plugin')
       revision.current = view.revision
       setWritable(settings.writable)
       setRoutes(routesIn(view.value))
       const response = await fetch(WINDOWS_ROUTE, { credentials: 'same-origin' })
-      if (response.ok) setWindows(await response.json() as Record<string, number>)
+      if (response.ok && seq === loadSeq.current) setWindows(await response.json() as Record<string, number>)
     } catch (cause) {
-      setError(messageOf(cause))
+      if (seq === loadSeq.current) setError(messageOf(cause))
     }
   }, [remote])
 
@@ -125,10 +128,13 @@ export function RoutesPage({ remote, onChanged }: PropsRuntime<'settings.section
   const save = async (next: readonly Route[]): Promise<boolean> => {
     setBusy(true)
     setError(null)
+    const seq = ++loadSeq.current
     try {
       const view = valueOf(await remote.settings.mutate(ROUTER_NS, [{ op: 'set', path: ['routes'], value: next }], revision.current))
-      revision.current = view.revision
-      setRoutes(routesIn(view.value))
+      if (seq === loadSeq.current) {
+        revision.current = view.revision
+        setRoutes(routesIn(view.value))
+      }
       return true
     } catch (cause) {
       // Someone else may have changed the settings. Show what is there now.

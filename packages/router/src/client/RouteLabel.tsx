@@ -36,20 +36,36 @@ export function RouteLabel({ sessionId, useProjection, useSession }: PropsRuntim
   useEffect(() => {
     if (route === undefined) return
     let current = true
+    let seq = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+    const stopTimer = (): void => {
+      clearTimeout(timer)
+      timer = undefined
+    }
     const load = async (): Promise<void> => {
+      stopTimer()
+      const mySeq = ++seq
       const status = await ask(session)
-      if (!current || status === undefined) return
+      if (!current || mySeq !== seq || status === undefined) return
       setLoaded({ session, status })
       const id = status?.cacheLost?.id
       const text = status === null ? undefined : explainCacheLost(status)
       if (seen.current?.session === session && id !== undefined && id !== seen.current.id && text !== undefined) setWarning({ id, text })
       seen.current = { session, id }
+      if (current && running && !hidden) timer = setTimeout(() => { void load() }, ASK_MS)
     }
-    void load()
-    const timer = running ? setInterval(() => { void load() }, ASK_MS) : undefined
+    const onVisibility = (): void => {
+      hidden = document.visibilityState === 'hidden'
+      stopTimer()
+      if (!hidden) void load()
+    }
+    if (!hidden) void load()
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     return () => {
       current = false
-      clearInterval(timer)
+      stopTimer()
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [session, route, running])
 

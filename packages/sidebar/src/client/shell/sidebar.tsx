@@ -33,8 +33,8 @@ import clsx from 'clsx'
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSyncExternalStore } from 'react'
-import { confirmDiscardDraft, dirtyCount, editorDirtyRevision, subscribeEditorDirty } from '../editor/editor-dirty.ts'
-import { flushDraftBackups, hasUnstoredDrafts } from '../editor/editor-draft-backup.ts'
+import { confirmDiscardDraft, dirtyCount, subscribeEditorDirty } from '../editor/editor-dirty.ts'
+import { flushDraftBackups, hasUnstoredDrafts, subscribeDraftBackups } from '../editor/editor-draft-backup.ts'
 import { createOpenInApp } from '../explorer/open-in-app.ts'
 import { localeSignature, t } from '../locales/index.ts'
 import { mountedSessions } from '../native/surface.ts'
@@ -218,23 +218,28 @@ export function Sidebar(props: { ctx: Context, store: SidebarStore }) {
   // clean session navigates away without a prompt. Every session's drafts
   // count — the page is going away, not just the visible conversation. The
   // message itself is the browser's own generic warning (custom text ignored).
-  const dirtyRevision = useSyncExternalStore(subscribeEditorDirty, () => editorDirtyRevision())
+  const subscribeUnloadGuard = useCallback((listener: () => void) => {
+    const offDirty = subscribeEditorDirty(listener)
+    const offDrafts = subscribeDraftBackups(listener)
+    return () => { offDirty(); offDrafts() }
+  }, [])
+  const unloadGuardArmed = useSyncExternalStore(
+    subscribeUnloadGuard,
+    () => dirtyCount() > 0 || hasUnstoredDrafts(),
+  )
   useEffect(() => {
+    if (!unloadGuardArmed)
+      return
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
-      // A closed tab is not dirty, but its draft may still be only in memory.
       if (dirtyCount() === 0 && !hasUnstoredDrafts())
         return
-      // Persist the latest drafts before the page may go away: the Desktop
-      // shell's quit is shell-owned and can complete without ever rendering
-      // this guard's prompt (docs/host-contracts.md), so the durable copy is
-      // the only record of the draft left.
       flushDraftBackups()
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => { window.removeEventListener('beforeunload', onBeforeUnload) }
-  }, [dirtyRevision])
+  }, [unloadGuardArmed])
 
   // Title-bar / shell compatibility (the "位置兼容模式" scheme) used to be
   // resolved here: a strip height computed from the shell's own window

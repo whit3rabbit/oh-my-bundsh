@@ -147,16 +147,24 @@ export function registerRename(ctx: Context, extensions: string): void {
    */
   async function collect(request: LspRenameRequest, name: string, root: FsTarget, signal?: AbortSignal): Promise<LspFileEdits[]> {
     const { newName } = request
-    let files = await ctx.lsp.rename(request, signal)
+    const fresh = ctx.lsp as typeof ctx.lsp & {
+      syncWorkspace?: (workspaceRoot: string, filePaths: readonly string[], signal?: AbortSignal) => Promise<void>
+      renameFresh?: typeof ctx.lsp.rename
+      queryFresh?: typeof ctx.lsp.query
+    }
+    const doRename = fresh.renameFresh ? fresh.renameFresh.bind(fresh) : ctx.lsp.rename.bind(ctx.lsp)
+    const doQuery = fresh.queryFresh ? fresh.queryFresh.bind(fresh) : ctx.lsp.query.bind(ctx.lsp)
+    await fresh.syncWorkspace?.(request.workspaceRoot, [request.filePath], signal)
+    let files = await doRename(request, signal)
     if (files.some(({ edits }) => edits.some(({ newText }) => newText === `${name} as ${newName}`))) {
-      const found = await ctx.lsp.query({ ...request, operation: 'goToDefinition' }, signal)
+      const found = await doQuery({ ...request, operation: 'goToDefinition' }, signal)
       const [place, ...others] = found.kind === 'locations' ? found.locations : []
       // What another package declares cannot be renamed there, so then the alias is the right answer.
       const targetPath = place && others.length === 0 ? toFilePath(place.uri) : undefined
       if (place && targetPath !== undefined && !place.uri.includes('/node_modules/')) {
         const target = await ctx.fs.resolve(targetPath, signal ? { signal } : {})
         if (ctx.fs.contains(root, target)) {
-          files = await ctx.lsp.rename({ ...request, filePath: targetPath, position: place.range.start }, signal)
+          files = await doRename({ ...request, filePath: targetPath, position: place.range.start }, signal)
         }
       }
     }

@@ -239,7 +239,7 @@ export function DockFallback({ store }: { store: SidebarStore }): ReactNode {
   )
   const phase = useSessionPhase(snapshot.sessionId)
   const rightOpen = useRightPanelOpen()
-  const [pos, setPos] = useState(() => measure(rightOpen))
+  const [pos, setPos] = useState({ top: 8, left: 0 })
   const [headerEntry, setHeaderEntry] = useState(headerEntryPresent)
   // 渲染条件（顺序即下面早退的顺序）：相位已读到 blank、会话头那套入口不在场。
   // 右侧面板展开**不再**是渲染条件 —— 它只决定锚点（面板左缘，见 panelEdge）。
@@ -276,17 +276,33 @@ export function DockFallback({ store }: { store: SidebarStore }): ReactNode {
   useEffect(() => {
     if (!rendered)
       return
+    let timer: ReturnType<typeof setInterval> | undefined
+    const start = (): void => {
+      if (timer !== undefined || document.hidden)
+        return
+      timer = setInterval(onResize, REALIGN_MS)
+    }
+    const stop = (): void => {
+      if (timer === undefined)
+        return
+      clearInterval(timer)
+      timer = undefined
+    }
     // 进入可见的那一刻先补一次：让位/展开态的切换不一定伴随 resize 事件。
     onResize()
-    const timer = setInterval(onResize, REALIGN_MS)
-    // 回到前台立刻补测一次（onResize 自身在隐藏期间是空转的）。
+    start()
+    // 回到前台立刻补测一次（隐藏期间停止周期定时器）。
     const onVisibilityChange = (): void => {
-      if (!document.hidden)
+      if (document.hidden)
+        stop()
+      else {
         onResize()
+        start()
+      }
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
-      clearInterval(timer)
+      stop()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [rendered, onResize])

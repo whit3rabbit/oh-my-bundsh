@@ -93,13 +93,13 @@ window.__ModuleLoader__.load({
 
     /** What the pet remembers in this browser. */
     function createMemory() {
-      let value = { pet: DEFAULT, hidden: false, answers: true, version: 0 }
-      try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { /* Not ours, or no storage. */ }
+      let value = { pet: DEFAULT, hidden: false, answers: true, version: 0, versions: {} }
+      try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch {}
+      if (!value.versions || typeof value.versions !== 'object' || Array.isArray(value.versions)) value.versions = {}
       if (!/^(?:bundled|downloaded|petdex|codex)\/[a-z\d-]+$/u.test(value.pet)) value.pet = DEFAULT
-      return createStore(value, (now) => {
-        try { localStorage.setItem(KEY, JSON.stringify(now)) } catch { /* It still applies until the page closes. */ }
-      })
+      return createStore(value, (now) => { try { localStorage.setItem(KEY, JSON.stringify(now)) } catch {} })
     }
+    const versionOf = (m, p) => Number(m.versions?.[p] ?? (Object.keys(m.versions ?? {}).length ? 0 : m.version)) || 0
 
     /** The address of a sheet. The browser keeps sheets for an hour, so the version changes when the user replaces one. */
     const addressOf = (pet, version) => `/bundsh-pet/${pet}${Number(version) ? `?v=${Number(version)}` : ''}`
@@ -327,15 +327,16 @@ window.__ModuleLoader__.load({
         const bottom = Number.isFinite(saved.bottom) ? saved.bottom : (innerWidth < 1240 ? 140 : 20)
         const at = { right: Math.max(0, Math.min(right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(bottom, innerHeight - HEIGHT - 28)) }
         Object.assign(button.style, { right: `${at.right}px`, bottom: `${at.bottom}px` })
-        stage.set(at)
+        const cur = stage.get()
+        if (at.right !== cur.right || at.bottom !== cur.bottom) stage.set(at)
       }
 
       let stopped = false
       function load() {
-        const { pet, hidden, version } = memory.get()
+        const mem = memory.get(), { pet, hidden } = mem
         if (stopped) return
-        const address = addressOf(pet, version)
-        const wanted = () => !stopped && addressOf(memory.get().pet, memory.get().version) === address
+        const address = addressOf(pet, versionOf(mem, pet))
+        const wanted = () => { const m = memory.get(); return !stopped && addressOf(m.pet, versionOf(m, m.pet)) === address }
         if (hidden || address === shown) {
           play()
           return
@@ -494,7 +495,7 @@ window.__ModuleLoader__.load({
         const { scrollHeight, scrollTop, clientHeight } = box.current
         if (detail && scrollHeight - scrollTop - clientHeight < 3) setRead(true)
       }
-      useLayoutEffect(() => { if (box.current) look() })
+      useLayoutEffect(() => { if (box.current) look() }, [detail])
 
       const answer = (outcome) => {
         // Another window can have answered, and the click must be for what is on the screen.
@@ -609,7 +610,8 @@ window.__ModuleLoader__.load({
     }
 
     function Settings({ memory }) {
-      const { pet: chosen, hidden, answers, version } = useSyncExternalStore(memory.subscribe, memory.get)
+      const mem = useSyncExternalStore(memory.subscribe, memory.get)
+      const { pet: chosen, hidden, answers } = mem
       const [pets, setPets] = useState([])
       const [connected, setConnected] = useState()
       const [query, setQuery] = useState('')
@@ -649,7 +651,8 @@ window.__ModuleLoader__.load({
         try {
           const { id } = await ask(`import?file=${encodeURIComponent(file.name)}${replace ? '&replace=1' : ''}`, { method: 'POST', headers: { 'x-bundsh-pet': '1', 'content-type': 'application/zip' }, body: file })
           await refresh()
-          memory.set({ pet: `downloaded/${id}`, hidden: false, version: Date.now() })
+          const now = Date.now(), key = `downloaded/${id}`
+          memory.set({ pet: key, hidden: false, version: now, versions: { ...memory.get().versions, [key]: now } })
         } catch (error) {
           if (error.status !== 409) throw error
           setTaken({ file, question: error.message })
@@ -685,7 +688,7 @@ window.__ModuleLoader__.load({
           button('Replace it', () => add(taken.file, true)), button('Cancel', () => { setTaken(undefined) })),
         h('ul', null, pets.map(({ id, source, name, by, zip }) => {
           const key = `${source}/${id}`
-          return card(key, h(Face, { pet: key, version }), name, by ? `by ${by}` : SOURCES[zip ? 'zip' : source], choose(key, name),
+          return card(key, h(Face, { pet: key, version: versionOf(mem, key) }), name, by ? `by ${by}` : SOURCES[zip ? 'zip' : source], choose(key, name),
             source === 'downloaded' && button(busy === key ? 'Removing…' : 'Remove', () => run(key, async () => {
               await post(`remove/${id}`)
               if (memory.get().pet === key) memory.set({ pet: DEFAULT })

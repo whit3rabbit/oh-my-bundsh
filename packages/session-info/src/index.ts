@@ -76,14 +76,32 @@ export function apply(ctx: Context): void {
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
     const { connection } = scope as Context & { connection: ApiRouteHost }
-    /** The session asked for, with its whole log read once and what the pass found in it. */
+    const sessionCache = new Map<string, { seq: number; inherited: number; version: number; events: readonly Seen[]; index: Index; priceOf: PriceOf }>()
+    const SESSION_CACHE_MAX = 8
+    /** The session asked for, with its log read and indexed once per `(seq, priceVersion)`. */
     const open = async (request: Request): Promise<{ session: Session; events: readonly Seen[]; index: Index; priceOf: PriceOf } | Response> => {
       const id = new URL(request.url).searchParams.get('session') ?? ''
       const session = ctx.sessions.get(id as SessionId)
       if (session === undefined) return reply(404, { error: 'This session is not open.' })
+      const version = prices.version
+      const inherited = session.inheritedEventCount
+      const cached = sessionCache.get(id)
+      if (cached !== undefined && cached.seq === session.seq && cached.inherited === inherited && cached.version === version) {
+        sessionCache.delete(id)
+        sessionCache.set(id, cached)
+        return { session, events: cached.events, index: cached.index, priceOf: cached.priceOf }
+      }
       const events = await session.readEvents() as unknown as readonly Seen[]
       const priceOf = pricer()
-      return { session, events, index: indexOf(events, priceOf, session.inheritedEventCount), priceOf }
+      const index = indexOf(events, priceOf, inherited)
+      sessionCache.delete(id)
+      sessionCache.set(id, { seq: session.seq, inherited, version, events, index, priceOf })
+      while (sessionCache.size > SESSION_CACHE_MAX) {
+        const oldest = sessionCache.keys().next().value
+        if (oldest === undefined) break
+        sessionCache.delete(oldest)
+      }
+      return { session, events, index, priceOf }
     }
     /** A whole number in the query, or a refusal. */
     const whole = (params: URLSearchParams, name: string, min: number, max: number, fallback: number): number | Response => {
@@ -219,11 +237,17 @@ export function apply(ctx: Context): void {
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: serve(async (request) => {
-        const seq = whole(new URL(request.url).searchParams, 'seq', 0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
+        const params = new URL(request.url).searchParams
+        const seq = whole(params, 'seq', 0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
         if (seq instanceof Response) return seq
-        const found = await open(request)
-        if (found instanceof Response) return found
-        const event = found.events.find((each) => each.seq === seq)
+        const id = params.get('session') ?? ''
+        const session = ctx.sessions.get(id as SessionId)
+        if (session === undefined) return reply(404, { error: 'This session is not open.' })
+        const cached = sessionCache.get(id)
+        const events = cached !== undefined && cached.seq === session.seq
+          ? cached.events
+          : await session.readEvents() as unknown as readonly Seen[]
+        const event = events.find((each) => each.seq === seq)
         return event === undefined ? reply(404, { error: 'There is no such entry in this session.' }) : reply(200, event as unknown as object)
       }),
     }), 'bundsh-session-info: event route')

@@ -8,7 +8,7 @@ import type { ChangeDir, ChangeFile, ChangeNode } from './change-tree.ts'
  * to the working tree, and its view stays the only place for it.
  */
 import { IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
 import { shortRef } from '../shell/state.ts'
@@ -55,20 +55,22 @@ export function ReviewList(props: ReviewListProps): ReactNode {
   const [error, setError] = useState<string | null>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set())
 
+  const requestGenRef = useRef(0)
   const load = useCallback(async (signal: AbortSignal): Promise<void> => {
+    const gen = ++requestGenRef.current
     const scope: SessionScope = { sessionId, cwd, ...repoRoot === undefined ? {} : { repoRoot } }
     try {
       const next: Loaded = view === 'branch'
         ? { view, changes: await api.gitBranchChanges(scope, base, worktree, signal) }
         : { view, changes: await api.lastTurn(scope, signal) }
-      if (signal.aborted)
+      if (signal.aborted || gen !== requestGenRef.current)
         return
       setError(null)
       // The same answer keeps its identity, so that nothing is drawn again.
       setLoaded(before => JSON.stringify(before) === JSON.stringify(next) ? before : next)
     }
     catch (reason) {
-      if (!signal.aborted)
+      if (!signal.aborted && gen === requestGenRef.current)
         setError(reason instanceof Error ? reason.message : String(reason))
     }
   }, [view, sessionId, cwd, repoRoot, worktree, base])

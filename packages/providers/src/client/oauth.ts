@@ -51,11 +51,12 @@ export async function startAttempt(provider: string): Promise<string> {
 }
 
 /** What an attempt is doing right now. Undefined once the route has forgotten it. */
-export async function attemptState(id: string): Promise<AttemptState | undefined> {
+export async function attemptState(id: string, signal?: AbortSignal): Promise<AttemptState | undefined> {
+  const timeout = AbortSignal.timeout(5_000)
   const answer = await fetch(`/api/bundsh-providers/oauth/attempt?id=${encodeURIComponent(id)}`, {
     credentials: 'same-origin',
     headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(5_000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   if (answer.status === 404) return undefined
   if (!answer.ok) throw new Error(`The sign-in route answered ${String(answer.status)}.`)
@@ -108,15 +109,26 @@ export async function watchAttempt(
   let failed = 0
   while (!options.signal.aborted) {
     try {
-      const state = await attemptState(id)
+      const state = await attemptState(id, options.signal)
       failed = 0
       if (options.signal.aborted) return undefined
       if (state !== undefined) onState(state)
       if (state?.outcome !== 'running') return state
     } catch (error) {
+      if (options.signal.aborted) return undefined
       if (++failed >= FAILED_POLLS) throw error
     }
-    await new Promise<void>((wait) => { setTimeout(wait, options.intervalMs ?? 1_500) })
+    await new Promise<void>((wait) => {
+      const onAbort = (): void => {
+        clearTimeout(timer)
+        wait()
+      }
+      const timer = setTimeout(() => {
+        options.signal.removeEventListener('abort', onAbort)
+        wait()
+      }, options.intervalMs ?? 1_500)
+      options.signal.addEventListener('abort', onAbort, { once: true })
+    })
   }
   return undefined
 }

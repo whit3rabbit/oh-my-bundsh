@@ -1,6 +1,7 @@
 /** Gets the files of a repository or folder. Nothing from it runs, and nothing is written outside a temporary folder. */
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -111,10 +112,10 @@ async function gitArchive(ctx: Context, remote: Remote, { sha, scratch }: Option
   await git('--git-dir', repository, 'fetch', '--quiet', '--depth', '1', '--no-tags', '--no-recurse-submodules', '--', url, sha ?? remote.ref ?? 'HEAD')
   const commit = await git('--git-dir', repository, 'rev-parse', '--verify', 'FETCH_HEAD^{commit}')
   await git('--git-dir', repository, 'archive', '--format=tar', '--prefix=repository/', `--output=${output}`, commit)
-  if (statSync(output).size > MAX_UNPACKED) throw tooLarge(MAX_UNPACKED)
-  const archive = readFileSync(output)
-  rmSync(repository, { recursive: true, force: true })
-  rmSync(output)
+  if ((await stat(output)).size > MAX_UNPACKED) throw tooLarge(MAX_UNPACKED)
+  const archive = await readFile(output)
+  await rm(repository, { recursive: true, force: true })
+  await rm(output, { force: true })
   return archive
 }
 

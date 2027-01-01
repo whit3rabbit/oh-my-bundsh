@@ -62,6 +62,7 @@ export function apply(ctx: Context): void {
    * that a page that stayed open over a restart does not take the new state for the one that it has.
    */
   let changes = Date.now() * 1_000
+  ca.setChangeListener(() => { changes++ })
   let disposed = false
   let error: string | undefined
   const intercept = new Intercept(() => settings.saved.interceptHosts, () => { changes++ })
@@ -162,13 +163,18 @@ export function apply(ctx: Context): void {
     route('GET', STATE_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)
       if (searchParams.has('brief')) return reply(200, brief())
+      const since = searchParams.get('since')
+      if (since !== null && since !== '') {
+        // Trigger throttled external-CA follow check before checking revision.
+        ca.info()
+        if (since === String(log.revision + changes)) return new Response(null, { status: 204, headers })
+      }
       const now = state()
-      // The page asks each second, and mostly nothing happened.
-      return searchParams.get('since') === String(now.revision) ? new Response(null, { status: 204, headers }) : reply(200, now)
+      return since === String(now.revision) ? new Response(null, { status: 204, headers }) : reply(200, now)
     })
-    route('GET', DETAIL_ROUTE, (request) => {
+    route('GET', DETAIL_ROUTE, async (request) => {
       const { searchParams } = new URL(request.url)
-      const detail = log.captures.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
+      const detail = await log.captures.detailAsync(Number(searchParams.get('id')), Number(searchParams.get('at')))
       return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
     })
     route('GET', CERTIFICATE_ROUTE, () => {

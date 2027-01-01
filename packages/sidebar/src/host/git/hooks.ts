@@ -6,7 +6,7 @@
 import type { GitHookFile } from '../../shared/review-types.ts'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { lstat, readdir, readFile, readlink, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 
@@ -87,21 +87,55 @@ export async function readHooks(checkout: string, reported: string): Promise<Hoo
 export class HookApprovals {
   constructor(private readonly file: string) {}
 
+  private cache: { mtimeMs: number, size: number, value: Map<string, string> } | undefined
+
   private read(): Map<string, string> {
     try {
+      const info = statSync(this.file)
+      if (this.cache !== undefined && this.cache.mtimeMs === info.mtimeMs && this.cache.size === info.size)
+        return new Map(this.cache.value)
       const saved = JSON.parse(readFileSync(this.file, 'utf8')) as unknown
-      if (saved !== null && typeof saved === 'object')
-        return new Map(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+      if (saved !== null && typeof saved === 'object') {
+        const value = new Map(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+        this.cache = { mtimeMs: info.mtimeMs, size: info.size, value }
+        return new Map(value)
+      }
     }
-    catch { /* No file yet, or a damaged one. Either way nothing is allowed. */ }
+    catch {
+      this.cache = undefined
+      /* No file yet, or a damaged one. Either way nothing is allowed. */
+    }
     return new Map()
   }
 
   private write(approvals: Map<string, string>): void {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 })
     const draft = `${this.file}.${randomUUID()}`
-    writeFileSync(draft, `${JSON.stringify(Object.fromEntries(approvals), null, 2)}\n`, { mode: 0o600 })
-    renameSync(draft, this.file)
+    try {
+      writeFileSync(draft, `${JSON.stringify(Object.fromEntries(approvals), null, 2)}\n`, { mode: 0o600 })
+      for (let attempt = 1; ; attempt++) {
+        try {
+          renameSync(draft, this.file)
+          break
+        }
+        catch (error) {
+          const code = (error as NodeJS.ErrnoException).code
+          if (attempt >= 10 || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY'))
+            throw error
+        }
+      }
+      try {
+        const info = statSync(this.file)
+        this.cache = { mtimeMs: info.mtimeMs, size: info.size, value: new Map(approvals) }
+      }
+      catch {
+        this.cache = undefined
+      }
+    }
+    catch (error) {
+      rmSync(draft, { force: true })
+      throw error
+    }
   }
 
   has({ repository, fingerprint }: Hooks): boolean {
