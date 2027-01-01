@@ -695,7 +695,8 @@ test('Escape closes the form only while nothing would be lost, and every field h
     .filter(field => !field.labels?.length && !field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby'))
   expect(unnamed.map(field => field.outerHTML)).toEqual([])
   type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'typed-key')
-  escape()
+  // The engine's Settings dialog closes, and the form with it, unless the key is marked as used.
+  expect(escape()).toBe(false)
   await Bun.sleep(30)
   expect(all<HTMLInputElement>('#bpv-key')[0]?.value).toBe('typed-key')
 })

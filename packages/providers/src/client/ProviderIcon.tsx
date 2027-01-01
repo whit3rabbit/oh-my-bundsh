@@ -62,8 +62,8 @@ export function ProviderIcon({ icon, textIcon, color, alt = '', size = 30 }: Pro
   const [tone, setTone] = useState<IconTone>()
 
   useEffect(() => {
+    // Not the tone: this can run after an icon from the cache has loaded, and the next one brings its own.
     setFailed(false)
-    setTone(undefined)
   }, [icon])
 
   if (icon && !failed) {

@@ -235,10 +235,11 @@ export function ProviderSetupView({
   // accident and to leave a field, so it never throws work away: that takes the Back or Cancel button.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !modalOpen && !saving && !changedRef.current && !signingInRef.current) {
-        event.stopPropagation()
-        onClose()
-      }
+      if (event.key !== 'Escape' || modalOpen) return
+      // Without this, the engine's Settings dialog would close, and the form with it.
+      if (saving || changedRef.current || signingInRef.current) return event.preventDefault()
+      event.stopPropagation()
+      onClose()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
