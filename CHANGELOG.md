@@ -4,42 +4,6 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
-### Added
-
-- Terminals: **Cmd+Shift+Period** (Ctrl+Shift+Period on Windows and Linux) leaves the terminal, which gives every Tab to its program. **Cmd+Shift+Comma** (Ctrl+Shift+Comma) turns on a screen reader mode, in which a screen reader can read the output. [How they work](packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader). Change the keys under **Settings > General > Keyboard shortcuts**
-- Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
-- Charts in cards: **Show data** opens the numbers as a table. Lines also differ in their dashes and points, not only in color
-- What needed dragging has a way with the keyboard, except drawing on a picture and moving small cards: the arrow keys move the lines between the sidebar's panes, a floating window and the pet, the menu of a tab moves and splits it, and a **Kanban** card has **Move up** and **Move down**. **Settings > Pet** has a choice of corner
-- The start page of the right sidebar is a list with every link and the key that opens it, as the engine's own page shows it. New keys: **Cmd+Shift+D** for **Git**, **Cmd+Shift+M** for **Tasks** and **Cmd+Shift+S** for **Session info** (Ctrl on Windows and Linux, but not in a browser on Linux). The setting **Maximum rows** is gone, because no link goes under **More** any more
-- Alt+F10 goes into the menu for selected text, and a Mermaid diagram has a button **Enlarge**
-- [A guide](docs/ACCESSIBILITY.md) to the keys, screen readers, colors and what does not work yet
-- **Session info**: a failed call says so and has a cross, the chart of the context has a table, and the prices used are on the page
-
-### Fixed
-
-- A right click on a tab or a file in the bottom panel showed no menu
-- Tasks and Timeline are one stop for the Tab key each. Before, every row was one
-- The form of **MCP** and the board of **Kanban** can be used at 200% zoom, and bars, dots and lines stay visible with the contrast themes of Windows
-- Tasks and Timeline: Enter or the space bar on a button in a row, such as **Pause**, opened the row instead
-- **Settings > Providers**: Escape closed the form of a provider and threw away what you had typed, or a sign-in that was running
-- The model picker of **Model switch** lost the keyboard after a change from one list to another
-- The thinking effort control went on moving at the highest level, and some parts of the sidebar did too, although the system asks for reduced motion
-- Forms of **Skills** and **Providers** had fields without a name for screen readers
-- On the pages of the plugins, each control that has the keyboard shows a clear outline. Many showed a faint one or none
-- The keyboard stays where it was when a button is busy, and goes to the next row when one is deleted. Before, it went back to the top of the page. This needs the plugin **Commands**, which is on by default
-- Sidebar: windows and cards take the keyboard when they open and give it back when they close. Shift+F10 opens the menu of a tab, a changed file and a commit, also on a Mac. Escape in the message box no longer cancels an upload
-- Files: saving a file without a preview, such as code, keeps the cursor and the undo history. Before, the editor was loaded again after each save
-- Screen readers hear that a file was saved, could not be saved or changed on disk, more results on the pages of the plugins, and which field an error belongs to
-- Tooltips of the sidebar's buttons, files and changes also show when the keyboard reaches them. Before, they needed a mouse
-- Facts that only a mouse could find are on the page: the limits of runs in **Inbox**, why a skill cannot be switched on, and the unit of the prices in **Providers**
-- Buttons in lists say what they belong to, such as "Remove: notes", in **Skills**, **MCP**, **Git** and **Themes**. Each model menu of **Model switch** says what it is for
-- Files: a folder with changes has a dot, and screen readers hear the state of a file in words
-- Badges in **Providers** and **Git** and the small text of **Side card** have enough contrast. No text of the plugins is smaller than 11 px, and the small buttons of the sidebar are easier to hit
-- **Settings > Git**: the arrow keys go through the tabs
-- **Themes**: **Get template** and others look like buttons, not like plain text
-- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
-- Thinking effort: "Provider default" no longer covers the next step below the slider
-
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. The engine is new, and sessions start in its Agent Mode.
@@ -80,6 +44,14 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - **MCP > From other apps** lists the MCP servers that you have in Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, Windsurf, Crush, Qwen Code, OpenClaw and Hermes Agent. **Add** copies one, with its keys, after you have seen it. [How it works](packages/mcp/README.md#from-other-apps)
 - **MCP > Add a server > Paste JSON** fills in the form from the block in a server's README
 - **MCP servers and hooks of a project**, in `.mcp.json`, `.claude/settings.json` and `.claude/settings.local.json`, now work. With your first message, bundsh shows what they run and asks. It remembers your answer until they change, and `/marketplace project` changes it. [How it works](packages/marketplace/README.md#mcp-servers-and-hooks-of-a-project)
+- Terminals: **Cmd+Shift+Period** (Ctrl+Shift+Period on Windows and Linux) leaves the terminal, which gives every Tab to its program. **Cmd+Shift+Comma** (Ctrl+Shift+Comma) turns on a screen reader mode, in which a screen reader can read the output. [How they work](packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader). Change the keys under **Settings > General > Keyboard shortcuts**
+- Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
+- Charts in cards: **Show data** opens the numbers as a table. Lines also differ in their dashes and points, not only in color
+- What needed dragging has a way with the keyboard, except drawing on a picture and moving small cards: the arrow keys move the lines between the sidebar's panes, a floating window and the pet, the menu of a tab moves and splits it, and a **Kanban** card has **Move up** and **Move down**. **Settings > Pet** has a choice of corner
+- The start page of the right sidebar is a list with every link and the key that opens it, as the engine's own page shows it. New keys: **Cmd+Shift+D** for **Git**, **Cmd+Shift+M** for **Tasks** and **Cmd+Shift+S** for **Session info** (Ctrl on Windows and Linux, but not in a browser on Linux). The setting **Maximum rows** is gone, because no link goes under **More** any more
+- Alt+F10 goes into the menu for selected text, and a Mermaid diagram has a button **Enlarge**
+- [A guide](docs/ACCESSIBILITY.md) to the keys, screen readers, colors and what does not work yet
+- **Session info**: a failed call says so and has a cross, the chart of the context has a table, and the prices used are on the page
 
 ### Changed
 
@@ -153,6 +125,28 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - A mistyped command, such as `bundsh plugins`, is named as unknown. Until now the answer was "too many arguments". `bundsh update` says how to update, for npm, Homebrew, Docker or a clone
 - When the file that lists your profile's plugins is damaged, bundsh names it and says how to start again without losing sessions, settings or keys. Until now it said only `JSON Parse error`
 - `/review` no longer runs a `git` that a repository brings when your `PATH` leads there through a link, in another letter case, or to a folder above the session's, such as `bin` with direnv
+- A right click on a tab or a file in the bottom panel showed no menu
+- Tasks and Timeline are one stop for the Tab key each. Before, every row was one
+- The form of **MCP** and the board of **Kanban** can be used at 200% zoom, and bars, dots and lines stay visible with the contrast themes of Windows
+- Tasks and Timeline: Enter or the space bar on a button in a row, such as **Pause**, opened the row instead
+- **Settings > Providers**: Escape closed the form of a provider and threw away what you had typed, or a sign-in that was running
+- The model picker of **Model switch** lost the keyboard after a change from one list to another
+- The thinking effort control went on moving at the highest level, and some parts of the sidebar did too, although the system asks for reduced motion
+- Forms of **Skills** and **Providers** had fields without a name for screen readers
+- On the pages of the plugins, each control that has the keyboard shows a clear outline. Many showed a faint one or none
+- The keyboard stays where it was when a button is busy, and goes to the next row when one is deleted. Before, it went back to the top of the page. This needs the plugin **Commands**, which is on by default
+- Sidebar: windows and cards take the keyboard when they open and give it back when they close. Shift+F10 opens the menu of a tab, a changed file and a commit, also on a Mac. Escape in the message box no longer cancels an upload
+- Files: saving a file without a preview, such as code, keeps the cursor and the undo history. Before, the editor was loaded again after each save
+- Screen readers hear that a file was saved, could not be saved or changed on disk, more results on the pages of the plugins, and which field an error belongs to
+- Tooltips of the sidebar's buttons, files and changes also show when the keyboard reaches them. Before, they needed a mouse
+- Facts that only a mouse could find are on the page: the limits of runs in **Inbox**, why a skill cannot be switched on, and the unit of the prices in **Providers**
+- Buttons in lists say what they belong to, such as "Remove: notes", in **Skills**, **MCP**, **Git** and **Themes**. Each model menu of **Model switch** says what it is for
+- Files: a folder with changes has a dot, and screen readers hear the state of a file in words
+- Badges in **Providers** and **Git** and the small text of **Side card** have enough contrast. No text of the plugins is smaller than 11 px, and the small buttons of the sidebar are easier to hit
+- **Settings > Git**: the arrow keys go through the tabs
+- **Themes**: **Get template** and others look like buttons, not like plain text
+- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
+- Thinking effort: "Provider default" no longer covers the next step below the slider
 
 ## [0.0.7] - 2026-12-29
 
