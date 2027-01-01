@@ -104,7 +104,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [router](packages/router/README.md) | 让智能路由按难度选择模型，并在模型失败时换用另一个。 |
 | [system-prompt](packages/system-prompt/README.md) | 查看、修改和重置系统提示词的开头。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 设置推理强度。 |
-| [speech](packages/speech/README.md) | 用说话代替打字，并把音频和视频文件转成文字，全部在你的电脑上完成。 |
+| [speech](packages/speech/README.md) | 用说话代替打字，并把音频和视频文件转成文字，全部在你的电脑上完成。自带英语和中文。[设计原因与实测结果](docs/SPEECH.md) |
 | [context](packages/context/README.md) | 查看上下文窗口被什么占用、何时生成摘要，以及模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |
 | [schema-compat](packages/schema-compat/README.md) | 为 Kimi、Gemini、OpenAI 等调整 MCP 工具的 schema。 |

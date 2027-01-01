@@ -12,7 +12,7 @@ export const HEADER = 'x-bundsh-speech'
 export const ASSETS = ['tinyasr.wasm', 'silero_vad.onnx.gz', 'tinypar.tpar.gz'] as const
 
 export const MAX_RECORDING_SECONDS = 10 * 60
-/** A browser unpacks the whole file at once. Chrome needs up to 2.5 GB of memory for 30 minutes, and 7 GB for an hour. */
+/** A browser unpacks the whole file at once. Chrome needs 3.7 GB of memory for 30 minutes of stereo: docs/SPEECH.md. */
 export const MAX_FILE_SECONDS = 30 * 60
 export const MAX_FILE_BYTES = 200 * 1024 * 1024
 
