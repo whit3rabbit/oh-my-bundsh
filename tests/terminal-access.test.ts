@@ -9,9 +9,11 @@ test('both plugins that draw terminals have the same commands for them', () => {
   for (const file of ['terminal-access.ts', 'locales.ts']) expect(read(`sidebar/src/client/terminal/${file}`)).toBe(read(`ghostty/src/client/${file}`))
 })
 
-const primary = process.platform === 'darwin' ? 'Meta' : 'Control'
-
-test.concurrent.skipIf(process.platform === 'win32')('a terminal says how to leave it, lets the keyboard out, and can be read by a screen reader', async () => {
+// The engine has other shortcuts on each system, so a Mac alone would not show what is missing on Linux.
+test.concurrent.skipIf(process.platform === 'win32').each([
+  ['a Mac', 'MacIntel', 'Meta'],
+  ['Linux', 'Linux x86_64', 'Control'],
+])('a terminal says how to leave it, lets the keyboard out, and can be read by a screen reader, with the keys of %s', async (_name, platform, primary) => {
   const executablePath = process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : Bun.which('google-chrome') ?? Bun.which('chromium') ?? Bun.which('chromium-browser') ?? undefined
   const browser = await chromium.launch({ executablePath })
@@ -20,6 +22,7 @@ test.concurrent.skipIf(process.platform === 'win32')('a terminal says how to lea
   try {
     await app.until('dsh web: http')
     const page = await browser.newPage({ viewport: { width: 1600, height: 920 }, locale: 'en-US' })
+    await page.addInitScript((value) => { Object.defineProperty(navigator, 'platform', { value }) }, platform)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!)
@@ -51,12 +54,10 @@ test.concurrent.skipIf(process.platform === 'win32')('a terminal says how to lea
       expect(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.closest('[data-bundsh-terminal]') === null)).toBe(true)
     }
 
+    // By its buttons, because the engine has no shortcut for it in a browser on Linux.
+    await page.getByRole('button', { name: 'Open right sidebar' }).first().click()
+    await page.getByRole('button', { name: /^New terminal/u }).last().click()
     const ghostty = page.locator('.gespenst textarea[data-terminal-input]')
-    // Once may be too early: a slow computer takes a moment before the page listens.
-    for (let tries = 0; tries < 5 && !await ghostty.count(); tries++) {
-      await page.keyboard.press('Control+Backquote')
-      await ghostty.waitFor({ state: 'attached', timeout: 5_000 }).catch(() => {})
-    }
     await ghostty.waitFor({ state: 'attached' })
     await use(ghostty, page, '.gespenst [role]')
 
