@@ -13,9 +13,10 @@ import net, { type AddressInfo, type Socket } from 'node:net'
 import { TLSSocket } from 'node:tls'
 import type { CertificateAuthority } from './ca.ts'
 import { pairs } from './capture.ts'
-import { MAX_BODY, type Intercept, type Outgoing } from './intercept.ts'
+import { apply, MAX_BODY, show, type Intercept, type Outgoing } from './intercept.ts'
 import type { Log } from './log.ts'
-import type { Exchange, TlsInfo } from './shared.ts'
+import type { Target } from './originals.ts'
+import type { Edit, Exchange, Paused, TlsInfo } from './shared.ts'
 import { bare, matchesHost, targetOf } from './view.ts'
 
 export interface ProxyOptions {
@@ -29,9 +30,12 @@ export interface ProxyOptions {
   maxConnections?: number
   /** How long a program may take to agree on encryption, and a server to answer a connection. */
   connectMs?: number
+  /** How long a request that the user sent again may take. No program is there that could give up. */
+  repeatMs?: number
 }
 
-interface Target { secure: boolean; host: string; port: number; sni?: string }
+/** The program that asks. None when the user sends a request again. */
+interface Program { source: IncomingMessage; response: ServerResponse; gone: AbortSignal }
 
 /** Those are about one connection, and there are two. */
 const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade']
@@ -180,7 +184,12 @@ export class InspectionProxy {
   }
 
   stop(): Promise<void> {
-    return this.queue(() => this.close())
+    return this.queue(async () => {
+      const closed = this.close()
+      // Nothing new comes in after `close()` began.
+      this.options.log.originals.clear()
+      await closed
+    })
   }
 
   private async close(): Promise<void> {
@@ -355,8 +364,9 @@ export class InspectionProxy {
   }
 
   /** Tells the program, too, unless it already has a part of the answer. */
-  private fail(exchange: Exchange, response: ServerResponse, error: string, status = 502, text = `The server cannot be reached: ${error}`): void {
+  private fail(exchange: Exchange, response: ServerResponse | undefined, error: string, status = 502, text = `The server cannot be reached: ${error}`): void {
     this.options.log.update(exchange, { state: 'failed', error })
+    if (!response) return
     if (response.headersSent) response.destroy()
     // The rest of what the program sends would be taken for the next request.
     else if (!response.destroyed) response.writeHead(status, { 'content-type': 'text/plain', connection: 'close' }).end(`${text}\n`)
@@ -367,10 +377,41 @@ export class InspectionProxy {
   }
 
   /** What was inside a request that no server gets, so that the user can still look. It does not count as sent. */
-  private keep(exchange: Exchange, target: Target, { method, path, headers }: Outgoing, body: Buffer): void {
+  private keep(exchange: Exchange, target: Target, request: Outgoing): void {
     const { captures } = this.options.log
-    captures.start(exchange.id, exchange.at, method, this.urlOf(target, exchange, path), headers)
-    captures.add(exchange.id, 'sent', body)
+    captures.start(exchange.id, exchange.at, request.method, this.urlOf(target, exchange, request.path), request.headers)
+    captures.add(exchange.id, 'sent', request.body)
+    this.remember(exchange, target, request)
+  }
+
+  private remember({ id, at }: Exchange, target: Target, request: Outgoing): void {
+    // One that ends after the proxy stopped would stay.
+    if (this.listening !== undefined) this.options.log.originals.start(id, at, target, request)
+  }
+
+  /** What the user gets to change before sending it again. Undefined when it is not kept, or not all of it. */
+  form(id: number, at: number): Paused | undefined {
+    const original = this.options.log.originals.get(id, at)
+    return original && show({ id, at, protocol: original.target.secure ? 'https' : 'http', host: original.target.host, port: original.target.port }, original.request)
+  }
+
+  /** Sends one again, once, with its real keys. It throws when the changes cannot be sent. It gives the number of the new one. */
+  repeat(id: number, at: number, edit: Edit): number | undefined {
+    const { log } = this.options
+    const original = log.originals.get(id, at)
+    const shown = this.form(id, at)
+    if (!original || !shown || this.listening === undefined) return undefined
+    const { target } = original
+    const request = apply(edit, original.request, shown)
+    // The proxy can listen on another port by now.
+    if (this.isSelf(target)) throw new Error('This address is the proxy itself.')
+    const { host, port, protocol } = shown
+    const exchange = log.open({ protocol, method: request.method, host, port, repeated: true, ...target.sni && { tls: { sni: target.sni } } })
+    try {
+      log.describe(exchange, request.path, request.headers)
+      this.send(target, exchange, request)
+    } catch (error) { this.fail(exchange, undefined, codeOf(error)) }
+    return exchange.id
   }
 
   private async exchange(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, sent: Outgoing): Promise<void> {
@@ -387,7 +428,7 @@ export class InspectionProxy {
       }
       log.update(exchange, { intercept: 'paused' })
       const decision = await intercept.hold(exchange, { ...sent, ...start }, gone.signal)
-      if (decision.action !== 'forward') this.keep(exchange, target, sent, start.body)
+      if (decision.action !== 'forward') this.keep(exchange, target, { ...sent, ...start })
       if (decision.action === 'gone') this.fail(exchange, response, 'ABORTED')
       else if (decision.action === 'full') this.fail(exchange, response, 'TOO_MANY_PAUSED', 503, 'Too many requests are paused in SSL inspection of bundsh.')
       else if (decision.action === 'drop') {
@@ -399,14 +440,17 @@ export class InspectionProxy {
       log.update(exchange, { method: request.method, intercept: decision.changed ? 'changed' : 'forwarded' })
       log.describe(exchange, request.path, request.headers)
     }
-    this.send(source, response, target, exchange, request, gone.signal)
+    this.send(target, exchange, request, { source, response, gone: gone.signal })
   }
 
-  private send(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, { method, path, headers: rows, body, whole }: Outgoing, gone: AbortSignal): void {
+  private send(target: Target, exchange: Exchange, request: Outgoing, program?: Program): void {
     const { log, serverCa } = this.options
+    const { method, path, headers: rows, body, whole } = request
+    const { source, response } = program ?? {}
     const { secure, host, port, sni } = target
     const { id, at } = exchange
     log.captures.start(id, at, method, this.urlOf(target, exchange, path), rows)
+    this.remember(exchange, target, request)
     const headers = outgoing(rows)
     const names = new Map(Object.keys(headers).map(name => [name.toLowerCase(), name]))
     if (!names.has('host')) headers.host = targetOf(exchange)
@@ -414,7 +458,7 @@ export class InspectionProxy {
       const length = names.get('content-length')
       if (length !== undefined) delete headers[length]
       if (length !== undefined || body.length > 0) headers['content-length'] = String(body.length)
-    } else if (!names.has('content-length') && (source.headers['transfer-encoding'] ?? source.headers['content-length']) !== undefined) {
+    } else if (source && !names.has('content-length') && (source.headers['transfer-encoding'] ?? source.headers['content-length']) !== undefined) {
       // Bun does this by itself only for methods that usually have a body. Without it, the server takes the body for the next request.
       headers['transfer-encoding'] = 'chunked'
     }
@@ -440,11 +484,15 @@ export class InspectionProxy {
       log.update(exchange, { state: 'failed', error: 'ABORTED' })
       server.destroy()
     }
-    if (gone.aborted) {
+    if (program?.gone.aborted) {
       leave()
       return
     }
-    gone.addEventListener('abort', leave, { once: true })
+    program?.gone.addEventListener('abort', leave, { once: true })
+    if (!program) {
+      const timer = setTimeout(() => { failed({ code: 'ETIMEDOUT' }) }, this.options.repeatMs ?? 300_000)
+      server.once('close', () => { clearTimeout(timer) })
+    }
     this.follow(server, exchange, secure ? name : undefined, failed)
     server.on('response', attempt((answer: IncomingMessage) => {
       answer.on('error', failed)
@@ -452,21 +500,25 @@ export class InspectionProxy {
       log.captures.respond(id, answered)
       log.describe(exchange, path, rows, answered)
       log.update(exchange, { status: answer.statusCode ?? 502 })
-      response.writeHead(answer.statusCode ?? 502, answer.statusMessage, outgoing(answered))
+      response?.writeHead(answer.statusCode ?? 502, answer.statusMessage, outgoing(answered))
       // An event stream can start with nothing.
-      response.flushHeaders()
+      response?.flushHeaders()
       answer.on('data', (chunk: Buffer) => { log.add(exchange, 'received', chunk) })
       answer.once('end', () => { log.update(exchange, { state: 'done' }) })
       answer.once('close', () => { if (!answer.complete) failed({ code: 'ECONNRESET' }) })
-      answer.pipe(response)
+      if (response) answer.pipe(response)
     }))
     if (body.length > 0) {
       log.add(exchange, 'sent', body)
       server.write(body)
     }
-    if (whole) server.end()
+    if (whole || !source) server.end()
     else {
-      source.on('data', (chunk: Buffer) => { log.add(exchange, 'sent', chunk) })
+      source.on('data', (chunk: Buffer) => {
+        log.add(exchange, 'sent', chunk)
+        log.originals.add(id, chunk)
+      })
+      source.once('end', () => { log.originals.end(id) })
       source.pipe(server)
     }
   }

@@ -1,13 +1,14 @@
 /** The proxy: what went through it, what waits, and how programs and browsers get to use it. */
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SETTINGS_ROUTE, type Shell } from '../shared.ts'
 import type { Filters } from '../view.ts'
-import { HistoryView, NO_FILTERS } from './HistoryView.tsx'
+import type { Drafts } from './Editor.tsx'
+import { HistoryView, NO_FILTERS, type Look } from './HistoryView.tsx'
 import css from './InspectionPage.module.css'
 import { enOf, type Key } from './locales.ts'
-import { PausedView, type Drafts } from './PausedView.tsx'
+import { PausedView } from './PausedView.tsx'
 import { SetupView } from './SetupView.tsx'
 import { useInspection } from './useInspection.ts'
 
@@ -41,6 +42,7 @@ export function InspectionPage({ t }: PropsRuntime<'main'> & PropsLocale<'bundsh
   const [chosen, setView] = useState<View | undefined>(undefined)
   const [chosenShell, setShell] = useState<Shell | undefined>(undefined)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [look, setLook] = useState<Look>({ editing: false })
   /** The one that waits and that the user chose. */
   const [waiting, setWaiting] = useState<number | undefined>(undefined)
   const drafts = useRef<Drafts>(new Map())
@@ -49,8 +51,9 @@ export function InspectionPage({ t }: PropsRuntime<'main'> & PropsLocale<'bundsh
   const first = useRef<View | undefined>(undefined)
   if (state) first.current ??= state.waiting > 0 ? 'paused' : 'requests'
   const view = chosen ?? first.current ?? 'requests'
-  // A request that waits shows it beside its buttons.
-  const problem = view === 'paused' && state?.queue.length ? state.error : error ?? state?.error
+  // A form shows it beside its buttons.
+  const form = view === 'paused' ? state?.queue.length : view === 'requests' && look.editing && state?.exchanges.some(({ id: one }) => one === look.chosen)
+  const problem = form ? state?.error : error ?? state?.error
   return (
     <div className={css.main}>
       <div className={css.column}>
@@ -73,7 +76,7 @@ export function InspectionPage({ t }: PropsRuntime<'main'> & PropsLocale<'bundsh
                 options={[{ value: 'requests', label: tr('tabRequests') }, { value: 'paused', label: state.waiting > 0 ? tr('tabPaused', { waiting: state.waiting }) : tr('tabPause') }, { value: 'setup', label: tr('tabSetup') }]}
               />
               <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
-                {view === 'requests' && <HistoryView state={state} busy={busy} send={send} shell={shell} setShell={setShell} filters={filters} setFilters={setFilters} showPaused={(next) => { setWaiting(next); setView('paused') }} tr={tr} />}
+                {view === 'requests' && <HistoryView state={state} busy={busy} send={send} shell={shell} setShell={setShell} error={error} filters={filters} setFilters={setFilters} look={look} setLook={setLook} drafts={drafts.current} showPaused={(next) => { setWaiting(next); setView('paused') }} tr={tr} />}
                 {view === 'paused' && <PausedView state={state} chosen={waiting} choose={setWaiting} drafts={drafts.current} busy={busy} send={send} error={error} tr={tr} />}
                 {view === 'setup' && <div className={css.narrow}><SetupView state={state} busy={busy} send={send} shell={shell} setShell={setShell} tr={tr} /></div>}
               </div>

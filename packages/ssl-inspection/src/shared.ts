@@ -7,6 +7,9 @@ export const SETTINGS_ROUTE = '/api/bundsh-ssl-inspection/settings'
 export const CA_ROUTE = '/api/bundsh-ssl-inspection/ca'
 export const PAUSED_ROUTE = '/api/bundsh-ssl-inspection/paused'
 export const DECIDE_ROUTE = '/api/bundsh-ssl-inspection/decide'
+/** A request as a form, and the changed one to send. */
+export const REPEAT_ROUTE = '/api/bundsh-ssl-inspection/repeat'
+export const SEND_ROUTE = '/api/bundsh-ssl-inspection/send'
 export const CLEAR_ROUTE = '/api/bundsh-ssl-inspection/clear'
 
 /** `memory`: the key is gone when bundsh stops. `saved`: it is in a file, so that a trusted certificate keeps working. */
@@ -43,6 +46,8 @@ export interface Exchange {
   passthrough?: true
   /** The program did not accept our certificate. */
   rejected?: true
+  /** The user sent it from the page. */
+  repeated?: true
   intercept?: 'paused' | 'forwarded' | 'changed' | 'dropped'
 }
 
@@ -125,6 +130,8 @@ export interface State extends Brief {
   oldest: number
   /** What waits, the longest first. */
   queue: Waiting[]
+  /** The one that this answer started. */
+  opened?: number
 }
 
 export interface SettingsChange {

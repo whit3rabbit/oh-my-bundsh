@@ -11,7 +11,7 @@ import { Log } from './log.ts'
 import { codeOf, InspectionProxy, USER } from './proxy.ts'
 import { isPort, Settings } from './settings.ts'
 import {
-  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, REPEAT_ROUTE, SEND_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Brief, type Edit, type SettingsChange, type State,
 } from './shared.ts'
 import { shellOf } from './view.ts'
@@ -25,6 +25,7 @@ interface ApiRouteHost {
 }
 
 const headers = { 'cache-control': 'no-store' }
+const NOT_KEPT = 'This request cannot be sent again. Either it is not kept any more, or it was too long or not complete.'
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers })
 
 /** What the page may send. The first thing that is wrong, in words. */
@@ -179,6 +180,11 @@ export function apply(ctx: Context): void {
       const detail = log.captures.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
       return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
     })
+    route('GET', REPEAT_ROUTE, (request) => {
+      const { searchParams } = new URL(request.url)
+      const form = proxy.form(Number(searchParams.get('id')), Number(searchParams.get('at')))
+      return form ? reply(200, form) : reply(404, { error: NOT_KEPT })
+    })
     route('GET', CERTIFICATE_ROUTE, () => {
       const pem = ca.certificate()
       if (!pem) return reply(404, { error: 'There is no certificate yet.' })
@@ -213,6 +219,12 @@ export function apply(ctx: Context): void {
         if (!found) return reply(404, { error: 'This request does not wait any more.' })
       }
       return reply(200, state())
+    })
+    post(SEND_ROUTE, ({ id, at, edit = {} }) => {
+      if (!Number.isInteger(id) || !Number.isInteger(at) || !isEdit(edit)) return reply(400, { error: 'Expected the number and time of a request.' })
+      let opened: number | undefined
+      try { opened = proxy.repeat(id as number, at as number, edit) } catch (reason) { return reply(400, { error: (reason as Error).message }) }
+      return opened === undefined ? reply(404, { error: NOT_KEPT }) : reply(200, { ...state(), opened })
     })
     post(CLEAR_ROUTE, () => {
       log.clear()

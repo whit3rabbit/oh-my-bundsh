@@ -1,5 +1,6 @@
 /** The latest requests of programs that use the proxy, in memory only. */
 import { Captures } from './capture.ts'
+import { Originals } from './originals.ts'
 import type { Exchange } from './shared.ts'
 
 type Draft = Pick<Exchange, 'protocol' | 'host' | 'port'> & Partial<Exchange>
@@ -17,6 +18,8 @@ export class Log {
   revision = Date.now() * 1_000
   /** What is inside them. Nothing leaves it unmasked. */
   captures = new Captures()
+  /** The same with their keys, to send one again. */
+  readonly originals = new Originals()
   /** A page that saw less has rows that are gone now. */
   private begun = this.revision
   private readonly exchanges = new Map<number, { exchange: Exchange; changed: number }>()
@@ -27,7 +30,11 @@ export class Log {
   open(draft: Draft): Exchange {
     const exchange: Exchange = { id: ++this.last, at: Date.now(), sent: 0, received: 0, state: 'open', ...draft }
     this.exchanges.set(exchange.id, { exchange, changed: this.touch() })
-    if (this.exchanges.size > this.limit) this.exchanges.delete(this.exchanges.keys().next().value!)
+    if (this.exchanges.size > this.limit) {
+      const oldest = this.exchanges.keys().next().value!
+      this.exchanges.delete(oldest)
+      this.originals.delete(oldest)
+    }
     return exchange
   }
 
@@ -74,6 +81,7 @@ export class Log {
   clear(): void {
     this.exchanges.clear()
     this.captures = new Captures()
+    this.originals.clear()
     this.begun = this.touch()
   }
 

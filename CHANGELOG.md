@@ -7,6 +7,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
+- **Edit and send again** in **SSL inspection**: change a request that a program sent and send it yourself, as often as you like. Keys stay masked on the page and go out as the program sent them. [How it works](packages/ssl-inspection/README.md#send-a-request-again)
 
 ### Changed
 

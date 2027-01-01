@@ -43,8 +43,8 @@ beforeAll(() => {
       return refuse === undefined ? Response.json(state) : Response.json({ error: refuse }, { status: 400 })
     }
     if (route === 'detail') return Response.json(details[query!] ?? { error: 'Not kept.' }, { status: details[query!] ? 200 : 404 })
-    if (route === 'paused') {
-      const paused = waits.find(({ id }) => query === `id=${id}`)
+    if (route === 'paused' || route === 'repeat') {
+      const paused = waits.find(({ id, at }) => query === (route === 'paused' ? `id=${id}` : `id=${id}&at=${at}`))
       return Response.json(paused ?? { error: 'Gone.' }, { status: paused ? 200 : 404 })
     }
     if (query === 'brief=1') return Response.json({ running: state.running, waiting: state.waiting })
@@ -329,5 +329,35 @@ test('shows what is inside beside the list, for the keyboard too, and copies it 
     expect(inside()).toContain('There is no answer yet')
     await click(button('Close'))
     expect([labelled('Inside the request'), window.document.activeElement!.textContent]).toEqual([undefined, '/1'] as never)
+  })
+})
+
+test('sends a request again after the user changed it, once, and opens the new one', async () => {
+  state = { ...running, exchanges: [row(3)] }
+  waits = [{ id: 3, at: 3, protocol: 'https', host: 'a.example', port: 443, method: 'GET', path: '/3?key=[masked]', headers: [['b', '2']], body: { text: '', bytes: 0 }, editable: true }]
+  await page(async () => {
+    await click(all<HTMLElement>('[data-row]')[0])
+    await click(button('Edit and send again'))
+    await type(labelled<HTMLInputElement>('Value of b'), '3')
+    // Neither another tab nor Cancel loses it.
+    await click(button('Setup'))
+    await click(button('Requests'))
+    expect(labelled<HTMLInputElement>('Value of b').value).toBe('3')
+    await click(button('Cancel'))
+    await click(button('Edit and send again'))
+    expect([labelled<HTMLInputElement>('Value of b').value, sent]).toEqual(['3', []])
+    refuse = 'This cannot be sent.'
+    await click(button('Send'))
+    expect([labelled<HTMLInputElement>('Value of b').value, all('[role=alert]').map(({ textContent }) => textContent)]).toEqual(['3', ['This cannot be sent.']])
+    refuse = undefined
+    sent = []
+    state = { ...state, revision: 2, opened: 4, exchanges: [row(4, { repeated: true }), row(3)] }
+    await click(button('Send'))
+    expect(sent).toEqual([{ route: 'send', body: { id: 3, at: 3, edit: { headers: [{ name: 'b', value: '3', from: 0 }] } } }])
+    expect([all('[data-row][aria-pressed=true]').map(({ textContent }) => textContent), all('tbody tr')[0]!.textContent!.includes('sent again')]).toEqual([['/4'], true])
+    // Without the proxy nothing is kept to send.
+    state = { ...state, revision: 3, running: false }
+    await settle(1_200)
+    expect(button('Edit and send again')).toBeUndefined()
   })
 })

@@ -17,9 +17,10 @@ import { Intercept, MAX_BODY } from '../packages/ssl-inspection/src/intercept.ts
 import { Log } from '../packages/ssl-inspection/src/log.ts'
 import { InspectionProxy, USER, type ProxyOptions } from '../packages/ssl-inspection/src/proxy.ts'
 import { apply as plugin } from '../packages/ssl-inspection/src/index.ts'
+import { Originals } from '../packages/ssl-inspection/src/originals.ts'
 import { isPort, Settings } from '../packages/ssl-inspection/src/settings.ts'
 import {
-  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, PAUSED_ROUTE, REPEAT_ROUTE, SEND_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Detail, type Exchange, type Paused, type State,
 } from '../packages/ssl-inspection/src/shared.ts'
 import { browserCommand, draftOf, editOf, matchesHost, outcomeOf, parseHosts, setVariables, shellOf, targetOf, trustCommands, type Shell } from '../packages/ssl-inspection/src/view.ts'
@@ -713,6 +714,109 @@ describe('the proxy', () => {
   }, 20_000)
 })
 
+describe('a request that the user sends again', () => {
+  test('has its real keys, goes once and not through the queue, and can be sent again itself', async () => {
+    await running(async ({ port, ca, proxy, log, intercept }) => {
+      await ask(port, '/v1?api_key=SECRET-QUERY', { trust: ca.certificate()!, method: 'POST', body: '{"token":"SECRET-BODY"}', headers: { authorization: 'Bearer SECRET-HEADER' } })
+      const { id, at } = log.latest(1)[0]!
+      const form = proxy.form(id, at)!
+      expect([JSON.stringify(form).includes('SECRET'), form.path, form.body.text, form.editable]).toEqual([false, `/v1?api_key=${MASK}`, `{"token":"${MASK}"}`, true])
+      intercept.on = true
+      const before = heard.length
+      const again = proxy.repeat(id, at, {})!
+      await until(() => log.latest(1)[0]!.state === 'done')
+      expect([heard.length, intercept.count]).toEqual([before + 1, 0])
+      expect(last()).toMatchObject({ method: 'POST', url: '/v1?api_key=SECRET-QUERY', body: '{"token":"SECRET-BODY"}' })
+      expect(headerOf(last(), 'authorization')).toEqual(['Bearer SECRET-HEADER'])
+      const row = log.latest(1)[0]!
+      expect([row.id, row.repeated, row.status, row.sent, row.path, JSON.stringify([row, log.captures.detail(row.id, row.at)]).includes('SECRET')]).toEqual([again, true, 200, 23, `/v1?api_key=${MASK}`, false])
+      // The changed one starts from what was sent last.
+      proxy.repeat(row.id, row.at, { method: 'PUT', path: '/v2', body: 'longer than that before' })
+      await until(() => log.latest(1)[0]!.id !== row.id && log.latest(1)[0]!.state === 'done')
+      expect(last()).toMatchObject({ method: 'PUT', url: '/v2', body: 'longer than that before' })
+      expect(['authorization', 'content-length'].map(name => headerOf(last(), name))).toEqual([['Bearer SECRET-HEADER'], ['23']])
+      expect(() => proxy.repeat(id, at, { path: `/other?api_key=${MASK}` })).toThrow('still has')
+      expect([proxy.repeat(id, at + 1, {}), proxy.repeat(999, at, {})]).toEqual([undefined, undefined])
+      expect(heard).toHaveLength(before + 2)
+    })
+  })
+
+  test('still has the certificate of its server checked', async () => {
+    const other = new CertificateAuthority(temp())
+    other.open('memory')
+    await running(async ({ port, proxy, log, ca }) => {
+      await ask(port, '/', { trust: ca.certificate()! })
+      const { id, at } = log.latest(1)[0]!
+      const before = heard.length
+      proxy.repeat(id, at, {})
+      await until(() => log.latest(1)[0]!.id !== id && log.latest(1)[0]!.state === 'failed')
+      expect([log.latest(1)[0]!.status, heard.length]).toEqual([undefined, before])
+    }, { serverCa: other.certificate()! })
+    other.close()
+  })
+
+  test('also after it was dropped, and is gone after a clear, a stop and when it was too long', async () => {
+    await running(async ({ port, proxy, log, intercept }) => {
+      intercept.on = true
+      const answered = ask(port, '/dropped?key=SECRET-QUERY', { method: 'POST', body: 'a' })
+      intercept.drop((await until(() => intercept.shown())).id)
+      await answered
+      intercept.on = false
+      const dropped = log.latest(1)[0]!
+      const before = heard.length
+      expect(proxy.repeat(dropped.id, dropped.at, {})).toBeGreaterThan(dropped.id)
+      await until(() => heard.length > before)
+      expect(last()).toMatchObject({ url: '/dropped?key=SECRET-QUERY', body: 'a' })
+      await ask(port, '/', { method: 'POST', body: 'a'.repeat(MAX_BODY + 1) })
+      const long = log.latest(1)[0]!
+      expect(proxy.form(long.id, long.at)).toBeUndefined()
+      log.clear()
+      expect(proxy.form(dropped.id, dropped.at)).toBeUndefined()
+      await ask(port, '/')
+      const { id, at } = log.latest(1)[0]!
+      expect(proxy.form(id, at)).toBeDefined()
+      await proxy.stop()
+      await proxy.start(0)
+      expect([proxy.form(id, at), proxy.repeat(id, at, {})]).toEqual([undefined, undefined])
+    })
+  })
+
+  test('ends by itself when the server never does, and bundsh goes on when it cannot be reached', async () => {
+    await running(async ({ port, proxy, log }) => {
+      const slow = ask(port, '/slow').catch(() => {})
+      await until(() => (log.latest(1)[0]?.received ?? 0) > 0)
+      const { id, at } = log.latest(1)[0]!
+      proxy.repeat(id, at, {})
+      await until(() => log.latest(1)[0]!.error === 'ETIMEDOUT')
+      expect([log.latest(1)[0]!.received, log.latest(2)[1]!.state]).toEqual([5, 'open'])
+      const closed = await new Promise<number>((resolve) => {
+        const server = net.createServer().listen(0, '127.0.0.1', () => { const { port: free } = server.address() as AddressInfo; server.close(() => { resolve(free) }) })
+      })
+      await ask(port, '/', {}, `127.0.0.1:${closed}`)
+      const refused = log.latest(1)[0]!
+      proxy.repeat(refused.id, refused.at, {})
+      await until(() => log.latest(1)[0]!.id !== refused.id && log.latest(1)[0]!.error === 'ECONNREFUSED')
+      await proxy.stop()
+      await slow
+    }, { repeatMs: 300 })
+  })
+
+  test('keeps at most so much, and the latest', () => {
+    const originals = new Originals(1_000)
+    const target = { secure: false, host: 'a', port: 80 }
+    for (let id = 1; id <= 5; id++) originals.start(id, 0, target, { method: 'GET', path: '/', headers: [], body: Buffer.alloc(300), whole: true })
+    expect([1, 2, 3, 4, 5].map(id => originals.get(id, 0) !== undefined)).toEqual([false, false, true, true, true])
+    // Not whole until the program sent all of it.
+    originals.start(6, 0, target, { method: 'GET', path: '/', headers: [], body: Buffer.from('a'), whole: false })
+    originals.add(6, Buffer.from('b'))
+    expect(originals.get(6, 0)).toBeUndefined()
+    originals.end(6)
+    expect(originals.get(6, 0)!.request.body.toString()).toBe('ab')
+    originals.add(6, Buffer.alloc(2_000))
+    expect([5, 6].map(id => originals.get(id, 0))).toEqual([undefined, undefined])
+  })
+})
+
 describe('a paused request', () => {
   const paused = (intercept: Intercept): Promise<Paused> => until(() => intercept.shown())
   const rows = ({ headers }: Paused): { name: string; value: string; from: number }[] => headers.map(([name, value], from) => ({ name, value, from }))
@@ -1088,7 +1192,7 @@ describe('in the real engine', () => {
       expect(await state()).toMatchObject({ running: false, waiting: 0, intercepting: false, autoStart: false, mode: 'memory', exchanges: [] })
       expect(existsSync(folder(env))).toBe(false)
       const post: RequestInit = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"running":true}' }
-      for (const path of [STATE_ROUTE, `${PAUSED_ROUTE}?id=1`, `${DETAIL_ROUTE}?id=1&at=1`, CERTIFICATE_ROUTE]) expect([401, 403]).toContain((await fetch(new URL(path, url))).status)
+      for (const path of [STATE_ROUTE, `${PAUSED_ROUTE}?id=1`, `${REPEAT_ROUTE}?id=1&at=1`, `${DETAIL_ROUTE}?id=1&at=1`, CERTIFICATE_ROUTE]) expect([401, 403]).toContain((await fetch(new URL(path, url))).status)
       for (const path of [SETTINGS_ROUTE, CA_ROUTE, DECIDE_ROUTE, CLEAR_ROUTE]) {
         expect([401, 403]).toContain((await fetch(new URL(path, url), post)).status)
         expect((await ask(path, { ...post, headers: { 'content-type': 'application/json', origin: 'https://evil.example' } })).status).toBe(403)
@@ -1136,7 +1240,15 @@ describe('in the real engine', () => {
       const done = await until(async () => (await state()).exchanges.find(({ state: how }) => how === 'done'))
       const detail = await (await ask(`${DETAIL_ROUTE}?id=${done.id}&at=${done.at}`)).json() as Detail
       expect([detail.url, done.intercept]).toEqual([`http://127.0.0.1:${plainPort}/engine?key=${MASK}`, 'changed'])
+      const form = await (await ask(`${REPEAT_ROUTE}?id=${done.id}&at=${done.at}`)).json() as Paused
+      expect([form.path, JSON.stringify(form).includes('SECRET')]).toEqual([`/engine?key=${MASK}`, false])
+      for (const wrong of [{}, { id: done.id }, { id: done.id, at: done.at, edit: { path: 1 } }, { id: done.id, at: done.at, edit: { path: '/a b' } }]) expect((await send(SEND_ROUTE, wrong)).status).toBe(400)
+      expect((await send(SEND_ROUTE, { id: 99, at: done.at })).status).toBe(404)
+      const { opened } = await (await send(SEND_ROUTE, { id: done.id, at: done.at, edit: { path: '/engine-again' } })).json() as State
+      const repeated = await until(async () => (await state()).exchanges.find(({ id: one, state: how }) => one === opened && how === 'done'))
+      expect([repeated.repeated, repeated.status, heard.filter(({ url }) => url === '/engine-again').length]).toEqual([true, 200, 1])
       expect((await (await send(CLEAR_ROUTE, {})).json() as State).exchanges).toEqual([])
+      expect((await ask(`${REPEAT_ROUTE}?id=${done.id}&at=${done.at}`)).status).toBe(404)
       expect((await ask(`${DETAIL_ROUTE}?id=${done.id}&at=${done.at}`)).status).toBe(404)
       const second = ask0(begun.port!, '/off', password)
       await until(async () => (await state()).waiting === 1)

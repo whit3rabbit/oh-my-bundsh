@@ -25,7 +25,8 @@ const TOKEN = /^[!#$%&'*+.^_`|~\da-z-]+$/iu
 const PATH = /^\/[!-~]*$/u
 const VALUE = /^[\t -~\u0080-\u00ff]*$/u
 
-function show({ id, at, protocol, host, port }: Exchange, { method, path, headers, body, whole }: Outgoing): Paused {
+/** Masked, for the page. */
+export function show({ id, at, protocol, host, port }: Pick<Exchange, 'id' | 'at' | 'protocol' | 'host' | 'port'>, { method, path, headers, body, whole }: Outgoing): Paused {
   const captures = new Captures(MAX_BODY, MAX_BODY)
   // Only the path is of interest, and a host could look like a key.
   captures.start(id, 0, method, `http://host${path}`, headers)

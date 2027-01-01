@@ -30,6 +30,15 @@ Git would save the password of the proxy where it saves yours, such as in the ke
 - **The filter** takes words, which can stand in any part of a row except its content: `post example.com messages` finds `POST https://example.com/v1/messages`. The menus beside it choose a method and a result, such as **5xx: server error** or **Changed by you**.
 - **Copy as curl** gives you a request as a command for bash or zsh. Keys in it are `[masked]`, so put in the real values. The button is missing when the content is not text or not kept as a whole.
 
+## Send a request again
+
+**Edit and send again** opens the request as a form. Change what you want and press **Send**. The answer is in a new row with the tag **sent again**, and you can change and send that one too.
+
+- It is sent once for each click, directly to the server, and does not wait under **Pause**. It can do the same thing twice, such as order, delete or pay, if the program already did it once.
+- Keys are shown as `[masked]` and go out as the program sent them, as in a request that waits. So you act with the rights of the program.
+- It works while the proxy is on, for requests with a body of up to 512 KB, and keeps 16 MB of them. **Clear** and turning off the proxy delete them.
+- It ends after 5 minutes at the latest. Redirects are not followed.
+
 ## Pause, change, drop
 
 **Pause requests** holds each request, or only those to the hosts that you list, until you press **Forward** or **Drop**. A dropped one gets the answer 403.
@@ -74,10 +83,10 @@ If you turn saving off, the saved key and password are deleted, and new ones are
 
 ## What it keeps
 
-The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin, also in lines such as `DB_PASSWORD=…` of a `.env` file. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password and the port if you save the certificate.
+The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. To send a request again, it also keeps up to 16 MB of them with their keys. Those never go to the page or to a file. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin, also in lines such as `DB_PASSWORD=…` of a `.env` file. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password and the port if you save the certificate.
 
 It contacts only the servers that programs ask it for.
 
 ## For developers
 
-`src/proxy.ts` is the proxy, `src/ca.ts` the authority, and `src/intercept.ts` the queue. `src/capture.ts` is a copy of the file in `network`, because plugins cannot import each other. Change it there first; a test compares the two. After a change to the page, run `bun scripts/build-ssl-inspection.ts`.
+`src/proxy.ts` is the proxy, `src/ca.ts` the authority, and `src/intercept.ts` the queue. `src/originals.ts` has the requests with their keys, which must never reach a route. `src/capture.ts` is a copy of the file in `network`, because plugins cannot import each other. Change it there first; a test compares the two. After a change to the page, run `bun scripts/build-ssl-inspection.ts`.

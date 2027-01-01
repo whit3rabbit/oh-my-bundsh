@@ -1,9 +1,10 @@
 /** The list of requests with its filters, and what is inside the chosen one beside it. */
-import { memo, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Button, Input, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, type Body, type Detail, type Exchange, type State, type TlsInfo } from '../shared.ts'
+import { CLEAR_ROUTE, DETAIL_ROUTE, REPEAT_ROUTE, SEND_ROUTE, SETTINGS_ROUTE, type Body, type Detail, type Edit, type Exchange, type State, type TlsInfo } from '../shared.ts'
 import { curlOf, duration, matchesFilter, matchesHost, OUTCOMES, outcomeOf, size, targetOf, type Filters, type Outcome } from '../view.ts'
 import { copyText } from './Command.tsx'
+import { Editor, type Drafts } from './Editor.tsx'
 import css from './InspectionPage.module.css'
 import type { Key } from './locales.ts'
 import { StartView, type ShellChoice } from './StartView.tsx'
@@ -65,9 +66,10 @@ function Content({ body, tr }: { body: Body; tr: Translate }) {
 
 type Part = 'request' | 'answer' | 'connection'
 
-function Inside({ exchange, close, tr }: { exchange: Exchange; close: () => void; tr: Translate }) {
+/** `again` starts to edit it, if it can be sent again. */
+function Inside({ exchange, close, again, form, tr }: { exchange: Exchange; close: () => void; again: (() => void) | undefined; form: ReactNode; tr: Translate }) {
   const name = useId()
-  const [part, setPart] = useState<Part>('request')
+  const [part, setPart] = useState<Part>(exchange.repeated ? 'answer' : 'request')
   const [detail, setDetail] = useState<Detail | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [copied, setCopied] = useState<boolean | undefined>(undefined)
@@ -95,10 +97,12 @@ function Inside({ exchange, close, tr }: { exchange: Exchange; close: () => void
     <section className={css.detail} aria-label={tr('detailAria')}>
       <div className={css.bar}>
         <span className={css.grow} />
+        {again && <Button size="sm" variant="outline" onClick={again}>{tr('sendAgain')}</Button>}
         {curl !== undefined && <Button size="sm" variant="outline" onClick={() => { void copyText(curl).then(setCopied) }}>{copied ? tr('copied') : tr('copyCurl')}</Button>}
         <Button size="sm" variant="outline" onClick={close}>{tr('close')}</Button>
       </div>
       <div role="status" style={{ display: 'contents' }}>{copied !== undefined && <p>{tr(copied ? 'copiedCurl' : 'copyCurlFailed')}</p>}</div>
+      {form || <>
       <p className={css.url}><strong>{detail?.method ?? exchange.method}</strong> {detail?.url ?? `${exchange.protocol}://${targetOf(exchange)}${exchange.path ?? ''}`}</p>
       <SegmentedControl id={name} value={part} onChange={setPart} label={tr('detailAria')} options={[{ value: 'request', label: tr('partRequest') }, { value: 'answer', label: tr('partAnswer') }, { value: 'connection', label: tr('partConnection') }]} />
       <div id={`${name}-${part}-panel`} role="tabpanel" aria-labelledby={`${name}-${part}`} className={css.part}>
@@ -112,6 +116,7 @@ function Inside({ exchange, close, tr }: { exchange: Exchange; close: () => void
                 ? <><Rows title={tr('headersTitle')} rows={detail.responseHeaders} />{detail.received && <Content body={detail.received} tr={tr} />}</>
                 : <p>{tr('noAnswer')}</p>}
       </div>
+      </>}
     </section>
   )
 }
@@ -137,6 +142,7 @@ const Row = memo(function Row({ exchange, chosen, bypass, choose, showPaused, tr
         <td>
           <span className={css.outcome} data-tone={tone}><span className={css.dot} data-tone={tone} aria-hidden="true" />{outcomeText(exchange, tr)}</span>
           {(intercept === 'changed' || intercept === 'forwarded') && <Tag tone="neutral">{tr(intercept === 'changed' ? 'tagChanged' : 'tagForwarded')}</Tag>}
+          {exchange.repeated && <Tag tone="neutral">{tr('tagRepeated')}</Tag>}
         </td>
         <td className={css.type} title={exchange.type}>{exchange.type}</td>
         <td className={css.figure}>{received > 0 && size(received, tr)}</td>
@@ -158,10 +164,23 @@ const Row = memo(function Row({ exchange, chosen, bypass, choose, showPaused, tr
   )
 })
 
+/** The row that is open, and whether its form is. */
+export interface Look { chosen?: number; editing: boolean }
 export const NO_FILTERS: Filters = { text: '', method: '', outcome: 'all' }
 
-export function HistoryView({ state, busy, send, shell, setShell, filters, setFilters, showPaused, tr }: { state: State; filters: Filters; setFilters: (next: Filters) => void; showPaused: (id: number) => void } & Pick<Inspection, 'busy' | 'send'> & ShellChoice & { tr: Translate }) {
-  const [chosen, setChosen] = useState<number | undefined>(undefined)
+interface HistoryProps extends Pick<Inspection, 'busy' | 'send' | 'error'>, ShellChoice {
+  state: State
+  filters: Filters
+  setFilters: (next: Filters) => void
+  look: Look
+  setLook: (next: Look) => void
+  drafts: Drafts
+  showPaused: (id: number) => void
+  tr: Translate
+}
+
+export function HistoryView({ state, busy, send, error, shell, setShell, filters, setFilters, look, setLook, drafts, showPaused, tr }: HistoryProps) {
+  const { chosen, editing } = look
   const [limit, setLimit] = useState(ROWS)
   const table = useRef<HTMLDivElement>(null)
   const { exchanges, passthrough } = state
@@ -172,17 +191,23 @@ export function HistoryView({ state, busy, send, shell, setShell, filters, setFi
     setFilters({ ...filters, ...next })
   }
   // The same function each time, or every row would be drawn again.
-  const now = useRef({ send, passthrough, showPaused })
-  now.current = { send, passthrough, showPaused }
+  const now = useRef({ send, passthrough, showPaused, chosen, setLook })
+  now.current = { send, passthrough, showPaused, chosen, setLook }
   const [actions] = useState(() => ({
     bypass: (host: string): void => { void now.current.send(SETTINGS_ROUTE, { passthrough: [...now.current.passthrough, host] }) },
-    choose: (id: number): void => { setChosen(before => before === id ? undefined : id) },
+    choose: (id: number): void => { now.current.setLook({ ...now.current.chosen !== id && { chosen: id }, editing: false }) },
     showPaused: (id: number): void => { now.current.showPaused(id) },
   }))
   const open = exchanges.find(({ id }) => id === chosen)
   const close = (): void => {
     table.current?.querySelector<HTMLElement>(`[data-row="${chosen}"]`)?.focus()
-    setChosen(undefined)
+    setLook({ editing: false })
+  }
+  const repeat = async ({ id, at }: Exchange, edit: Edit): Promise<void> => {
+    const next = await send(SEND_ROUTE, { id, at, edit })
+    if (!next) return
+    drafts.delete(`again-${at}-${id}`)
+    setLook({ ...next.opened !== undefined && { chosen: next.opened }, editing: false })
   }
   const move = (event: KeyboardEvent): void => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
@@ -192,7 +217,7 @@ export function HistoryView({ state, busy, send, shell, setShell, filters, setFi
     event.preventDefault()
     next.focus()
     // Whoever looks inside goes on to look inside.
-    if (open) setChosen(Number(next.dataset.row))
+    if (open) setLook({ chosen: Number(next.dataset.row), editing: false })
   }
   if (exchanges.length === 0) return <StartView state={state} busy={busy} send={send} shell={shell} setShell={setShell} tr={tr} />
   return (
@@ -220,7 +245,23 @@ export function HistoryView({ state, busy, send, shell, setShell, filters, setFi
                 </table>
                 {rows.length > limit && <div className={css.more}><Button size="sm" variant="outline" onClick={() => { setLimit(limit + ROWS) }}>{tr('showMore')}</Button></div>}
               </div>
-              {open && <Inside key={open.id} exchange={open} close={close} tr={tr} />}
+              {open && (
+                <Inside
+                  key={open.id} exchange={open} close={close} tr={tr}
+                  again={state.running && open.method !== undefined && !editing ? () => { setLook({ ...look, editing: true }) } : undefined}
+                  form={editing && (
+                    <Editor
+                      name={`again-${open.at}-${open.id}`} url={`${REPEAT_ROUTE}?id=${open.id}&at=${open.at}`} drafts={drafts} error={error} tr={tr}
+                      buttons={edit => (
+                        <>
+                          <Button size="sm" variant="primary" disabled={busy} onClick={() => { void repeat(open, edit()) }}>{tr('sendNow')}</Button>
+                          <Button size="sm" variant="outline" onClick={() => { setLook({ ...look, editing: false }) }}>{tr('cancel')}</Button>
+                        </>
+                      )}
+                    />
+                  )}
+                />
+              )}
             </div>
           )}
     </>
