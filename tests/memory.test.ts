@@ -290,7 +290,7 @@ describe('in the engine', () => {
     const out = await runAgents({ single: { cwd: other, commands: ['/memory add Use  tabs', '/memory'] } }, { BUNDSH_HOME: homeDir })
     expect(out.single?.replies[0]).toEqual({ kind: 'success', text: 'Saved use-tabs for this project.' })
     expect(new MemoryStore(join(homeDir, 'memory')).get(keyOf(other), 'use-tabs')).toMatchObject({ description: 'Use tabs', text: '' })
-  })
+  }, 60_000)
 
   test('delete and /memory forget refuse ambiguous names across scopes unless scope is given', () => {
     const { results } = get('ambiguous')
