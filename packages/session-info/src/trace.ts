@@ -94,7 +94,7 @@ function markerOf(entry: Entry): Marker | null {
     case 'tools':
       return { kind: 'tools', added: entry.added, removed: entry.removed }
     case 'compaction':
-      return { kind: 'compaction', shadowedTokens: entry.shadowedTokens }
+      return { kind: 'compaction', shadowedTokens: entry.shadowedTokens, usage: entry.usage, cost: entry.cost }
     case 'retry':
       return { kind: 'retry', retry: entry.retry }
     case 'other':
@@ -170,6 +170,11 @@ function finished(run: Open): Run {
     } else if (span.kind === 'tool') {
       toolCalls += 1
       if (span.data.isError) errors += 1
+    } else if (span.kind === 'marker' && span.marker.kind === 'compaction') {
+      // A model wrote the summary.
+      modelCalls += 1
+      usage = plus(usage, span.marker.usage)
+      cost = withCall(cost, span.marker.cost)
     }
   }
   // A turn can fail before any call is made, as when its folder is gone. That is one error, not one more for each failed call.

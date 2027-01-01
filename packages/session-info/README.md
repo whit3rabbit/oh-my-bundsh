@@ -38,8 +38,11 @@ The prices are under **Settings > Prices**:
 - **Update them for me** does that when you open Session info and the list is more than a day old. Off by default.
 - **Your own prices** come before the list. Many providers are not in it. A model on your own computer has no price until you set one.
 
+The summaries of [compact](../compact) count as model calls, each as one, also if it took several requests.
+
 What the estimate does not know:
 
+- Summaries that failed. They leave no tokens in the log.
 - Subscriptions, discounts and free allowances. Providers that are only a subscription, such as the ChatGPT sign-in, have no price or a price of 0.
 - Subagents. Each has a cost of its own in its own Session info.
 - Charges that are not for tokens, such as web search, and the higher price of a cache that lasts an hour.

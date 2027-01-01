@@ -25,7 +25,7 @@ interface Data {
   turn?: number; step?: number; message?: Message; usage?: StoredUsage; stream?: Record<string, unknown>[]
   callId?: string; subCallId?: string; parentCallId?: string; name?: string; arguments?: string
   error?: Failure; isError?: boolean; reason?: { kind?: string; failure?: Failure; error?: Failure }
-  retry?: number; shadowedTokenCount?: number; childId?: string; mode?: string; label?: string; version?: number
+  retry?: number; shadowedTokenCount?: number; childId?: string; provider?: string; model?: string; mode?: string; label?: string; version?: number
   header?: { config?: Config }
   // A user message is the data itself.
   role?: string; content?: readonly Block[]; source?: Message['source']
@@ -140,6 +140,16 @@ export function indexOf(events: readonly Seen[], priceOf: PriceOf, inherited = 0
   let failedCalls = 0
   // From the first turn of its own: before it, a fork closes the turn that it was cut out of.
   let own = inherited === 0
+  const count = (provider: string, model: string, usage: Usage): void => {
+    const key = `${provider}/${model}`
+    const before = index.models.get(key)
+    const price = before === undefined ? priceOf(provider, model) : before.price ?? undefined
+    const cost = costOf(usage, price)
+    index.models.set(key, { model: key, calls: (before?.calls ?? 0) + 1, usage: plus(before?.usage ?? NO_USAGE, usage), cost: withCall(before?.cost ?? NO_COST, cost), price: price ?? null })
+    index.totals.cost = withCall(index.totals.cost, cost)
+    index.totals.modelCalls += 1
+    index.totals.usage = plus(index.totals.usage, usage)
+  }
   for (const event of events) {
     const d = dataOf(event)
     if (event.type === 'turn/start' && event.seq >= inherited) own = true
@@ -171,6 +181,8 @@ export function indexOf(events: readonly Seen[], priceOf: PriceOf, inherited = 0
         break
       case 'compaction/summary':
         index.compaction = event.seq
+        // Written by a model too. `/compact` runs between turns, so the first turn of a fork does not decide here.
+        if (event.seq >= inherited) count(d.provider ?? '', d.model ?? '', usageOf(d.usage))
         break
       case 'subagent/catalog':
         if (d.childId !== undefined && event.seq >= inherited) index.children.set(d.childId, { id: d.childId, name: d.name ?? d.label ?? '', mode: d.mode ?? 'external', state: null })
@@ -187,16 +199,7 @@ export function indexOf(events: readonly Seen[], priceOf: PriceOf, inherited = 0
     if (event.type === 'assistant/message' || event.type === 'assistant/attempt') {
       const source = d.message?.source
       if (own) {
-        const [provider, model] = [source?.provider ?? config.provider ?? '', source?.model ?? config.model ?? '']
-        const key = `${provider}/${model}`
-        const usage = usageOf(d.usage ?? (lastChunk(d.stream ?? [], 'usage')?.usage as StoredUsage | undefined))
-        const before = index.models.get(key)
-        const price = before === undefined ? priceOf(provider, model) : before.price ?? undefined
-        const cost = costOf(usage, price)
-        index.models.set(key, { model: key, calls: (before?.calls ?? 0) + 1, usage: plus(before?.usage ?? NO_USAGE, usage), cost: withCall(before?.cost ?? NO_COST, cost), price: price ?? null })
-        index.totals.cost = withCall(index.totals.cost, cost)
-        index.totals.modelCalls += 1
-        index.totals.usage = plus(index.totals.usage, usage)
+        count(source?.provider ?? config.provider ?? '', source?.model ?? config.model ?? '', usageOf(d.usage ?? (lastChunk(d.stream ?? [], 'usage')?.usage as StoredUsage | undefined)))
         if (failureOf(event, d) !== null) {
           index.totals.errors += 1
           failedCalls += 1
@@ -298,8 +301,10 @@ export function entryOf(event: Seen, index: Index, priceOf: PriceOf): Entry {
       const blocks = d.message?.content ?? []
       return { ...base, kind: 'tools', added: blocks.filter((block) => block.type === 'tool-addition').map((block) => block.toolName ?? ''), removed: blocks.filter((block) => block.type === 'tool-removal').map((block) => block.toolName ?? '') }
     }
-    case 'compaction/summary':
-      return { ...base, kind: 'compaction', shadowedTokens: d.shadowedTokenCount ?? 0 }
+    case 'compaction/summary': {
+      const usage = usageOf(d.usage)
+      return { ...base, kind: 'compaction', shadowedTokens: d.shadowedTokenCount ?? 0, usage, cost: costOf(usage, priceOf(d.provider ?? '', d.model ?? '')) }
+    }
     case 'llm/retry':
       return { ...base, kind: 'retry', retry: d.retry ?? 0 }
     default:
