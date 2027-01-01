@@ -17,7 +17,9 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { createFrameBatcher } from './frame-batcher.ts'
 import { parseDrag, TabBar } from './tab-bar.tsx'
 import css from './workbench.module.css'
-import { Tip } from '../ui/index.ts'
+import { t } from '../locales/index.ts'
+import { arrowStep, Tip } from '../ui/index.ts'
+import { allLeaves } from './state.ts'
 
 /** Actions the workbench needs (bound to the store by the sidebar shell). */
 export interface WorkbenchActions {
@@ -49,8 +51,8 @@ export interface WorkbenchActions {
  * a clamped sum is clamped to the same boundary), so the result is
  * indistinguishable at rest and at most one frame behind the cursor.
  */
-function Divider(props: { dir: 'row' | 'col', onResize: (deltaFrac: number) => void }) {
-  const { dir, onResize } = props
+function Divider(props: { dir: 'row' | 'col', ratio: number, onResize: (deltaFrac: number) => void }) {
+  const { dir, ratio, onResize } = props
   // `last` is the previous pointer position while dragging; `size` is the
   // container size at pointer-down (constant during the drag), used to
   // normalize the px delta into a fraction.
@@ -65,6 +67,18 @@ function Divider(props: { dir: 'row' | 'col', onResize: (deltaFrac: number) => v
       className={clsx(css.divider, dir === 'row'
         ? css.dividerRow
         : css.dividerCol, dragging && css.dividerActive)}
+      role="separator"
+      tabIndex={0}
+      aria-orientation={dir === 'row' ? 'vertical' : 'horizontal'}
+      aria-label={t('resizePanes')}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(ratio * 100)}
+      onKeyDown={(event) => {
+        const step = arrowStep(event, dir === 'row' ? 'x' : 'y')
+        if (step !== undefined)
+          onResize(step * 0.05)
+      }}
       onPointerDown={(event) => {
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -159,6 +173,8 @@ function PaneEmptyCards(props: {
 /** A leaf: tab strip + active content + VSCode-style drop target for tabs. */
 function LeafView(props: {
   leaf: { id: string, tabs: SidebarTab[], active: string | null }
+  /** The pane after this one, when there are several. */
+  nextPane?: string
   newTabOptions: NewTabOption[]
   actions: WorkbenchActions
   onNewTab: (optionId: string) => void
@@ -174,7 +190,7 @@ function LeafView(props: {
    */
   onRevealInFileManager?: (path: string) => void
 }) {
-  const { leaf, newTabOptions, actions, onNewTab, renderTab, getTabIcon, getTabBadge, getTabRightActions, onRevealInFileManager, isTabUnread } = props
+  const { leaf, nextPane, newTabOptions, actions, onNewTab, renderTab, getTabIcon, getTabBadge, getTabRightActions, onRevealInFileManager, isTabUnread } = props
   const [dropZone, setDropZone] = useState<DropZone | null>(null)
   const activeTab = leaf.tabs.find(tab => tab.id === leaf.active) ?? leaf.tabs[leaf.tabs.length - 1]
 
@@ -234,6 +250,8 @@ function LeafView(props: {
         isTabUnread={isTabUnread}
         getTabRightActions={getTabRightActions}
         onRevealInFileManager={onRevealInFileManager}
+        onSplitTab={(tabId, zone) => { actions.moveTabToEdge({ tabId, paneId: leaf.id }, leaf.id, zone) }}
+        onTabToNextPane={nextPane === undefined ? undefined : (tabId) => { actions.moveTabToEdge({ tabId, paneId: leaf.id }, nextPane, 'center') }}
         onDropTab={(payload, before) => {
           if (before === null)
             actions.moveTabToEdge(payload, leaf.id, 'center')
@@ -287,9 +305,11 @@ function NodeView(props: {
 }) {
   const { node, state, newTabOptions, actions, onNewTab, renderTab, getTabIcon, getTabBadge, getTabRightActions, onRevealInFileManager, isTabUnread } = props
   if (node.kind === 'leaf') {
+    const panes = allLeaves(state.bottomSplits)
     return (
       <LeafView
         leaf={node}
+        nextPane={panes.length < 2 ? undefined : panes[(panes.findIndex(pane => pane.id === node.id) + 1) % panes.length]!.id}
         newTabOptions={newTabOptions}
         actions={actions}
         onNewTab={onNewTab}
@@ -310,6 +330,7 @@ function NodeView(props: {
           {index > 0 && (
             <Divider
               dir={node.dir}
+              ratio={node.sizes[index - 1]! / (node.sizes[index - 1]! + node.sizes[index]!)}
               onResize={(deltaFrac) => { actions.resizeSplit(node.id, index - 1, deltaFrac) }}
             />
           )}

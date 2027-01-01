@@ -184,7 +184,8 @@ ul.error {
 
 /* Leaves room for the title and the buttons, which stay in view. The margin keeps the scrollbar and focus rings off the fields. */
 .scroll {
-  max-height: calc(100vh - 260px);
+  /* When zoomed in, nothing would be left of it. */
+  max-height: max(120px, 100vh - 260px);
   margin: 0 -12px;
   padding: 2px 12px;
   overflow-y: auto;

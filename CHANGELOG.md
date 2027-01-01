@@ -9,10 +9,16 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Terminals: **Cmd+Shift+Period** (Ctrl+Shift+Period on Windows and Linux) leaves the terminal, which gives every Tab to its program. **Cmd+Shift+Comma** (Ctrl+Shift+Comma) turns on a screen reader mode, in which a screen reader can read the output. [How they work](packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader). Change the keys under **Settings > General > Keyboard shortcuts**
 - Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
 - Charts in cards: **Show data** opens the numbers as a table. Lines also differ in their dashes and points, not only in color
+- Everything that needed dragging has a way with the keyboard: the arrow keys move the lines between the sidebar's panes, a floating window and the pet, the menu of a tab moves and splits it, and a **Kanban** card has **Move up** and **Move down**. **Settings > Pet** has a choice of corner
+- Alt+F10 goes into the menu for selected text, and a Mermaid diagram has a button **Enlarge**
+- [A guide](docs/ACCESSIBILITY.md) to the keys, screen readers, colors and what does not work yet
 - **Session info**: a failed call says so and has a cross, the chart of the context has a table, and the prices used are on the page
 
 ### Fixed
 
+- A right click on a tab or a file in the bottom panel showed no menu
+- Tasks and Timeline are one stop for the Tab key each. Before, every row was one
+- The form of **MCP** and the board of **Kanban** can be used at 200% zoom, and bars, dots and lines stay visible with the contrast themes of Windows
 - Tasks and Timeline: Enter or the space bar on a button in a row, such as **Pause**, opened the row instead
 - **Settings > Providers**: Escape closed the form of a provider and threw away what you had typed, or a sign-in that was running
 - The model picker of **Model switch** lost the keyboard after a change from one list to another

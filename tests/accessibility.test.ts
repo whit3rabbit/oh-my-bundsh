@@ -294,6 +294,47 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
     expect(sorted(found.flatMap(pages => [...pages]))).toEqual(sorted(FOUND))
   }, 120_000)
 
+  test('the menu of a tab in the bottom panel can be seen, and splits it', async () => {
+    const home = temp()
+    const app = launch({ env: freshEnv({ HOME: home, ZDOTDIR: home }), cwd: home })
+    const browser = await chrome()
+    try {
+      await app.until('dsh web: http')
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, locale: 'en-US' })
+      await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!)
+      await page.getByText('Later', { exact: true }).click()
+      await page.getByRole('button', { name: 'Expand bottom panel' }).first().click()
+      const panel = page.locator('[data-dsh-bottom-panel]')
+      for (const kind of ['Files', 'Tasks']) {
+        if (kind === 'Tasks') await panel.getByRole('button', { name: 'New tab' }).click()
+        await (kind === 'Files' ? panel.getByRole('button', { name: kind, exact: true }).last() : page.getByRole('menuitem', { name: kind })).click()
+      }
+      const tab = panel.getByRole('tab', { name: 'Files' })
+      await tab.focus()
+      await page.keyboard.press('Shift+F10')
+      // Playwright calls an element visible that the browser does not paint, because its anchor is off screen.
+      const split = page.getByRole('menuitem', { name: 'Split Right' })
+      await split.waitFor()
+      await page.waitForTimeout(300)
+      expect(await split.evaluate((item) => {
+        const { x, y, width, height } = item.getBoundingClientRect()
+        return item.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      })).toBe(true)
+      await split.press('Enter')
+      const line = panel.getByRole('separator', { name: 'Resize the panes' })
+      await line.press('ArrowRight')
+      expect(await line.getAttribute('aria-valuenow')).toBe('55')
+      const edge = page.getByRole('separator', { name: 'Resize the bottom panel' })
+      const before = Number(await edge.getAttribute('aria-valuenow'))
+      await edge.press('ArrowUp')
+      expect(Number(await edge.getAttribute('aria-valuenow'))).toBe(before + 24)
+      expect(await panel.getByRole('tab').count()).toBe(2)
+    } finally {
+      await browser.close()
+      await app.stop()
+    }
+  }, 120_000)
+
   test('the model picker keeps the keyboard from one list to the next', async () => {
     const { outputs, success } = await Bun.build({
       entrypoints: ['bundsh-test-entry'], target: 'browser', define: { 'process.env.NODE_ENV': '"production"' },

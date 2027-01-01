@@ -38,3 +38,10 @@
   .stackPane[data-expanded='true'] { flex-basis: 156px; min-height: 156px; }
   .sash { flex-basis: 14px; padding-block: 6px 7px; }
 }
+
+/* The line is a background, which the system would replace. */
+@media (forced-colors: active) {
+  .sash {
+    background: CanvasText content-box;
+  }
+}

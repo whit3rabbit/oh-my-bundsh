@@ -20,7 +20,7 @@ If several are true, the first in this table wins. When a turn ends, the pet als
 
 - **Click it** to open the session that the bubble is about.
 - **Point at it** to see up to six active sessions, the most urgent first. Click one to open it.
-- **Drag it** to where you want it.
+- **Drag it** to where you want it, or go to it with Tab and press the arrow keys. **Settings > Pet > Place** puts it into a corner.
 - **Type `/pet`** to choose another one, or to hide it and show it again. **Settings > Pet** does the same with pictures.
 
 The choice, the place and whether it is hidden are kept in the page's own storage. The browser and the desktop window therefore each remember their own.

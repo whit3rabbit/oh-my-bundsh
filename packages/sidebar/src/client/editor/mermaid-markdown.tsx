@@ -343,6 +343,13 @@ function MermaidZoomModal({ svg, onClose }: { svg: SVGSVGElement, onClose: () =>
         zoom(1 / 1.2)
       else if (event.key === '0')
         reset()
+      else if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault()
+        // As in a scrolled page: the arrow says where to look.
+        zoomRef.current.tx -= event.key === 'ArrowRight' ? 40 : event.key === 'ArrowLeft' ? -40 : 0
+        zoomRef.current.ty -= event.key === 'ArrowDown' ? 40 : event.key === 'ArrowUp' ? -40 : 0
+        applyTransform()
+      }
     }
     const onMouseDown = (event: MouseEvent): void => {
       event.preventDefault()
@@ -553,8 +560,10 @@ function MermaidDiagram({ code, owner, initiallyNearViewport }: MermaidDiagramPr
 
   /** Clicking the diagram opens the zoom modal with a sanitized clone. */
   const onBodyClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    const svgEl = (event.target as Element).closest('svg')
-    if (svgEl === null)
+    enlarge((event.target as Element).closest('svg'))
+  }
+  const enlarge = (svgEl: SVGSVGElement | null | undefined): void => {
+    if (!svgEl)
       return
     const clone = svgEl.cloneNode(true) as SVGSVGElement
     // The modal owns sizing/transform; drop the preview's inline geometry.
@@ -568,6 +577,16 @@ function MermaidDiagram({ code, owner, initiallyNearViewport }: MermaidDiagramPr
     <div className={css.mermaidWrap} ref={wrapRef}>
       <div className={css.mermaidHeader}>
         <span className={css.mermaidInfo}>mermaid</span>
+        {svg !== null && (
+          <ActionButton
+            variant="ghost"
+            size="xs"
+            className={css.mermaidCopy}
+            onClick={() => { enlarge(wrapRef.current?.querySelector<SVGSVGElement>('[data-mermaid-diagram] svg')) }}
+          >
+            {t('mermaidEnlarge')}
+          </ActionButton>
+        )}
         <ActionButton
           variant="ghost"
           size="xs"

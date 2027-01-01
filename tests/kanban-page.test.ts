@@ -244,6 +244,29 @@ test('dropping a card moves it, except on Running, which asks first, and plain t
   expect(changes).toHaveLength(1)
 })
 
+test('a card is moved in its column with buttons, which count all cards of it', async () => {
+  snapshot = { ...snapshot, cards: [card(1), card(2), card(3), card(4, { archived: true }), card(5, { status: 'done' })] }
+  show()
+  await press('Card 1')
+  const buttons = () => ['Move up', 'Move down'].map(label => all<HTMLButtonElement>('[role=dialog] button').find(button => button.textContent === label)!.getAttribute('aria-disabled'))
+  await until(() => dialog().includes('1 of 3 in its column'))
+  expect(buttons()).toEqual(['true', 'false'])
+  await press('Move up')
+  await press('Move down')
+  await until(() => changes.length === 1)
+  await press('Card 2')
+  await until(() => dialog().includes('2 of 3 in its column'))
+  expect(buttons()).toEqual(['false', 'false'])
+  await press('Move down')
+  await until(() => changes.length === 2)
+  await press('Move up')
+  await until(() => changes.length === 3)
+  expect(changes.map(change => 'before' in change ? change.before : undefined)).toEqual([3, undefined, 1])
+  await press('Card 3')
+  await until(() => dialog().includes('3 of 3 in its column'))
+  expect(buttons()).toEqual(['false', 'true'])
+})
+
 test('says why a card waits, and leads to its session from both tile and dialog', async () => {
   snapshot = { ...snapshot, waiting: ['s1'], cards: [card(1, { status: 'running', session: 's1' }), card(2, { status: 'blocked', session: 's2', block: { kind: 'needs-input', reason: 'Which color?' } })] }
   show()

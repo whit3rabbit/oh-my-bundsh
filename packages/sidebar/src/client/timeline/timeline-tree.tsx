@@ -32,7 +32,7 @@ import clsx from 'clsx'
 import { useCallback, useMemo, useRef } from 'react'
 import { t } from '../locales/index.ts'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
-import { EmptyState, IconButton, Spoken, StatusBadge } from '../ui/index.ts'
+import { EmptyState, IconButton, Spoken, StatusBadge, useOneTabStop } from '../ui/index.ts'
 import {
   formatMinutes,
   formatProgress,
@@ -96,6 +96,7 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
 
   const bodyRef = useRef<HTMLDivElement>(null)
   useAutoAnimateRef(bodyRef, visible)
+  useOneTabStop(bodyRef, '[data-timeline-row]')
 
   const treeNodes = useMemo(() => nodes.filter(node => node.kind !== 'plan'), [nodes])
   const childrenOf = useMemo(() => {

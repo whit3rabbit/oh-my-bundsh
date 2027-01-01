@@ -18,6 +18,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/launcher` | The `bundsh` command. `programs.ts` says after `plugin enable` which programs of a plugin are missing. It only looks for them, and never starts or installs one. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `docs/THEMES.md`, `docs/PETS.md` | For users who make, share and import themes and pets. Tests compare them with the code |
+| `docs/ACCESSIBILITY.md` | For users: keys, screen readers, zoom, and what does not work yet. Update it with every change to one of these |
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
@@ -135,7 +136,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 ### Accessibility
 
-- **Everything works with the keyboard alone**, and each control shows an outline while it has the focus. When a control disappears, the focus goes to what is next, not to the page. `keep-focus.ts` in `commands` does that for every page, but not for windows outside of it.
+- **Everything works with the keyboard alone**, and each control shows an outline while it has the focus. What can be dragged also has keys or a button. Never put `contain: layout` or a `transform` around a `Menu` with an `anchorPoint`: it then opens off screen and is not painted. When a control disappears, the focus goes to what is next, not to the page. `keep-focus.ts` in `commands` does that for every page, but not for windows outside of it.
 - **Each control has a name for screen readers.** A native `title` never shows on keyboard focus or touch, so it may only repeat something, and a control uses the engine's `Tooltip` instead. A button that each row of a list has also names the row: its own text first, as in `Remove: notes`. What happens by itself is announced in a `role="status"` that is always there. Screen readers ignore one that appears together with its text. Put it around the text, with `display: contents`.
 - **Text is at least 11px and has a contrast of 4.5:1, and a target is at least 24px.** The engine's `label-tertiary` and its `state-*-primary` are too light for text in the light theme.
 - **Color is never the only sign**, and nothing moves for a user who asked for reduced motion.

@@ -64,3 +64,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* This says something by its background only, which the system would replace. */
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+  }
+}

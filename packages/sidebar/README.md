@@ -11,7 +11,7 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 
 In a terminal, Cmd+Shift+Period leaves it and Cmd+Shift+Comma turns on a screen reader mode (Ctrl instead of Cmd on Windows and Linux). [How they work](../ghostty/README.md#with-the-keyboard-or-a-screen-reader)
 
-Shift+F10 opens the menu of a tab, a file, a changed file or a commit, as a right click does.
+Shift+F10 opens the menu of a tab, a file, a changed file or a commit, as a right click does. In the menu of a tab, **Move Left**, **Move Right**, **Split Right** and **Split Down** do what dragging it does. The arrow keys move the lines between panes and the title of a floating window, and Shift with them changes the size of that window.
 
 With the keyboard, the file tree is one stop for the Tab key:
 
@@ -23,7 +23,7 @@ With the keyboard, the file tree is one stop for the Tab key:
 | Cmd+Enter or Ctrl+Enter, Shift+Enter | Select the row, or all rows up to it |
 | Shift+F10 or the menu key | Open the menu of the row, with rename, delete, new file and new folder. The **⋯** button in the row does the same |
 
-Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
+Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. Alt+F10 goes into the menu for it. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
 
 Above the changes in the Git tab you choose what they show:
 

@@ -81,6 +81,11 @@
   z-index: 3;
 }
 
+.editorTreeResize:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
+}
+
 .editorTreeResize:hover {
   background: var(--dsw-alias-border-l2);
 }

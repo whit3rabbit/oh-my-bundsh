@@ -169,6 +169,10 @@ Twelve animated pets come with the optional [pet](packages/pet/README.md) plugin
   <img src="assets/pets/zoom.png" alt="Zoom" title="Zoom" width="64">
 </p>
 
+### Accessibility
+
+The plugins work with the keyboard alone, apart from drawing on a picture. [This guide](docs/ACCESSIBILITY.md) has the keys, the screen reader mode of the terminals, and what does not work yet.
+
 ### Built into the engine
 
 - **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`. [Technical details](docs/browser.md)

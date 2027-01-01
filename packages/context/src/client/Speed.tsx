@@ -51,7 +51,7 @@ export function Speed({ events, t }: SpeedInjected) {
   const speed = `${live !== undefined || last!.estimated ? '~' : ''}${formatSpeed(live ?? speedOf(last!))}`
   return (
     <Tooltip label={describe(reading, t)} side="top" delayMs={200} maxWidth={320} openOnClick portal>
-      <span className={css.speed} data-bundsh-speed={live === undefined ? 'last' : 'live'}>{speed}<span className={css.unit}> {t('tokensPerSecond')}</span></span>
+      <button type="button" className={css.speed} data-bundsh-speed={live === undefined ? 'last' : 'live'}>{speed}<span className={css.unit}> {t('tokensPerSecond')}</span></button>
     </Tooltip>
   )
 }

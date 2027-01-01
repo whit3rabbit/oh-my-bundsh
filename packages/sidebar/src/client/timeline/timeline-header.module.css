@@ -362,3 +362,12 @@
     animation: none;
   }
 }
+
+/* These say something by their background only, which the system would replace. */
+@media (forced-colors: active) {
+  .progressTrack,
+  .progressSolid,
+  .progressSeg {
+    forced-color-adjust: none;
+  }
+}

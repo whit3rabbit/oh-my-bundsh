@@ -61,6 +61,14 @@ function setTabDragging(active: boolean): void {
   else document.body.removeAttribute('data-dsh-tab-dragging')
 }
 
+/** A moved tab is a new element, which would leave the keyboard at the top of the page. */
+function focusTab(tabId: string): void {
+  // After the menu gave the focus back.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    [...document.querySelectorAll<HTMLElement>('[id^="dsh-workbench-tab-"]')].find(({ id }) => id.endsWith(`-${tabId}`))?.focus()
+  }))
+}
+
 export function TabBar(props: {
   paneId: string
   tabs: SidebarTab[]
@@ -71,6 +79,10 @@ export function TabBar(props: {
   newTabOptions: NewTabOption[]
   /** Drop of a tab from any pane: (payload, insertBeforeTabId | null). */
   onDropTab: (payload: TabDragPayload, before: string | null) => void
+  /** What dragging a tab to an edge does, for the tab's menu. */
+  onSplitTab: (tabId: string, zone: 'right' | 'down') => void
+  /** Absent while there is only one pane. */
+  onTabToNextPane?: (tabId: string) => void
   /** Icon resolver for tab labels (reads from the tab descriptor registry). */
   getTabIcon?: (tab: SidebarTab) => ReactNode
   /**
@@ -115,6 +127,8 @@ export function TabBar(props: {
     onNewTab,
     newTabOptions,
     onDropTab,
+    onSplitTab,
+    onTabToNextPane,
     getTabIcon,
     getTabBadge,
     getTabRightActions,
@@ -467,6 +481,38 @@ export function TabBar(props: {
               label: t('closeAllTabs'),
             },
             {
+              id: 'moveLeft',
+              label: t('moveTabLeft'),
+              ...(tabMenuIndex <= 0
+                ? { disabled: true }
+                : {}),
+            },
+            {
+              id: 'moveRight',
+              label: t('moveTabRight'),
+              ...(tabMenuIndex >= tabs.length - 1
+                ? { disabled: true }
+                : {}),
+            },
+            // The only tab of a pane would end up in a pane of its own again.
+            {
+              id: 'splitRight',
+              label: t('splitTabRight'),
+              ...(tabs.length <= 1
+                ? { disabled: true }
+                : {}),
+            },
+            {
+              id: 'splitDown',
+              label: t('splitTabDown'),
+              ...(tabs.length <= 1
+                ? { disabled: true }
+                : {}),
+            },
+            ...(onTabToNextPane === undefined
+              ? []
+              : [{ id: 'nextPane', label: t('moveTabNextPane') }]),
+            {
               id: 'revealInFileManager',
               label: t('revealTabInFileManager'),
               ...(canReveal
@@ -502,6 +548,22 @@ export function TabBar(props: {
               // is what separates it from "close others") and the ones
               // scrolled out of the strip's viewport included.
               for (const tab of tabs) onClose(tab.id)
+            }
+            else if (id === 'moveLeft') {
+              onDropTab({ tabId: target.tabId, paneId }, tabs[index - 1]!.id)
+              focusTab(target.tabId)
+            }
+            else if (id === 'moveRight') {
+              onDropTab({ tabId: target.tabId, paneId }, tabs[index + 2]?.id ?? null)
+              focusTab(target.tabId)
+            }
+            else if (id === 'splitRight' || id === 'splitDown') {
+              onSplitTab(target.tabId, id === 'splitRight' ? 'right' : 'down')
+              focusTab(target.tabId)
+            }
+            else if (id === 'nextPane') {
+              onTabToNextPane?.(target.tabId)
+              focusTab(target.tabId)
             }
             else if (id === 'revealInFileManager') {
               const path = tabs[index]?.path

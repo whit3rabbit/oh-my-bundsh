@@ -24,7 +24,7 @@ import { t } from '../locales/index.ts'
 import { call } from '../shell/api.ts'
 import { useViewportSize } from '../shell/breakpoints.ts'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
-import { Chip, LoadingIndicator, MenuSurface } from '../ui/index.ts'
+import { arrowStep, Chip, LoadingIndicator, MenuSurface } from '../ui/index.ts'
 import css from './selection-actions.module.css'
 
 /** One insert decision, for the page to carry out. */
@@ -508,7 +508,19 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
     >
       {panel === 'main' && (
         <>
-          <div ref={barRef} className={css.pillBar} role="toolbar" aria-label={t('selectionMenu')}>
+          <div
+            ref={barRef}
+            className={css.pillBar}
+            role="toolbar"
+            aria-label={t('selectionMenu')}
+            aria-keyshortcuts="Alt+F10"
+            onKeyDown={(event) => {
+              const step = arrowStep(event, 'x')
+              const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>('button')]
+              if (step !== undefined)
+                buttons[(buttons.indexOf(document.activeElement as HTMLElement) + step + buttons.length) % buttons.length]?.focus()
+            }}
+          >
             {hasInsertMain && pillButton('insertMain', t('selectionInsertMain'), () => { void runInsert('insertMain') })}
             {hasInsertSide && pillButton('insertSide', t('selectionInsertSide'), () => { void runInsert('insertSide') })}
             {settings.menuOrder.map(id => id === 'translate'

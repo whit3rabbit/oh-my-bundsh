@@ -127,3 +127,17 @@
 .parts > span { display: flex; align-items: baseline; gap: 2px; }
 .parts b { margin-inline-start: auto; padding-inline-start: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* These say something by their background only, which the system would replace. */
+@media (forced-colors: active) {
+  .key {
+    forced-color-adjust: none;
+  }
+}
+
+/* Chosen, which is only a background otherwise. */
+@media (forced-colors: active) {
+  .segment input:checked + span {
+    outline: 2px solid Highlight;
+  }
+}

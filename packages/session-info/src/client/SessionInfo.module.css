@@ -725,3 +725,13 @@
   margin-inline-end: 6px;
   border-radius: 2px;
 }
+
+/* These say something by their background only, which the system would replace. */
+@media (forced-colors: active) {
+  .dot,
+  .bar,
+  .laneBar,
+  .swatch {
+    forced-color-adjust: none;
+  }
+}

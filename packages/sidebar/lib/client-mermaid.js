@@ -170,6 +170,17 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		tabUnread: "有未查看的新页面",
 		closeLeftTabs: "关闭左侧标签页",
 		closeRightTabs: "关闭右侧标签页",
+		resizePanes: "调整窗格大小",
+		resizeBottomPanel: "调整底部面板高度",
+		resizeFileTree: "调整文件树宽度",
+		moveTabLeft: "向左移动",
+		moveTabRight: "向右移动",
+		splitTabRight: "拆分到右侧",
+		splitTabDown: "拆分到下方",
+		moveTabNextPane: "移到下一个窗格",
+		windowKeys: "方向键移动窗口，按住 Shift 则调整大小。",
+		mermaidEnlarge: "放大查看",
+		imageArea: "图片。方向键可移动。",
 		closeAllTabs: "关闭全部标签页",
 		revealTabInFileManager: "在文件管理器中显示",
 		collapseBottomPanel: "折叠底部面板",
@@ -192,7 +203,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		mermaidZoomIn: "放大",
 		mermaidZoomOut: "缩小",
 		mermaidZoomReset: "重置",
-		mermaidZoomHint: "滚轮缩放 · 拖拽平移 · Esc 关闭",
+		mermaidZoomHint: "滚轮或 + 和 - 缩放 · 拖拽或方向键平移 · Esc 关闭",
 		refresh: "刷新",
 		refreshUnsavedConfirm: "文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？",
 		closeUnsavedConfirm: "该文件有未保存的编辑，关闭后将丢弃。继续吗？",
@@ -1072,6 +1083,17 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		tabUnread: "There is a new page you have not viewed",
 		closeLeftTabs: "Close Tabs to the Left",
 		closeRightTabs: "Close Tabs to the Right",
+		resizePanes: "Resize the panes",
+		resizeBottomPanel: "Resize the bottom panel",
+		resizeFileTree: "Resize the file tree",
+		moveTabLeft: "Move Left",
+		moveTabRight: "Move Right",
+		splitTabRight: "Split Right",
+		splitTabDown: "Split Down",
+		moveTabNextPane: "Move to the Next Pane",
+		windowKeys: "Arrow keys move the window, with Shift they resize it.",
+		mermaidEnlarge: "Enlarge",
+		imageArea: "Image. Arrow keys move it.",
 		closeAllTabs: "Close All Tabs",
 		revealTabInFileManager: "Reveal in File Manager",
 		collapseBottomPanel: "Collapse bottom panel",
@@ -1094,7 +1116,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		mermaidZoomIn: "Zoom in",
 		mermaidZoomOut: "Zoom out",
 		mermaidZoomReset: "Reset",
-		mermaidZoomHint: "Scroll to zoom · drag to pan · Esc to close",
+		mermaidZoomHint: "Scroll or + and - to zoom · drag or arrow keys to pan · Esc to close",
 		refresh: "Refresh",
 		refreshUnsavedConfirm: "The file changed on disk. Refreshing will discard unsaved edits. Continue?",
 		closeUnsavedConfirm: "This file has unsaved edits. Closing the tab will discard them. Continue?",
@@ -2266,7 +2288,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 	["KPJdxW_actions"].join(" "), ["KPJdxW_body"].join(" "), ["KPJdxW_chevron"].join(" "), ["KPJdxW_count"].join(" "), ["KPJdxW_header"].join(" "), ["KPJdxW_heading"].join(" "), ["KPJdxW_icon"].join(" "), ["KPJdxW_root"].join(" "), ["KPJdxW_title"].join(" "), ["KPJdxW_toggle"].join(" ");
 	//#endregion
 	//#region \0bundsh-css:src/client/ui/workbench-stack.module.css.mjs
-	collectStyle("@bundsh/sidebar/workbench-stack.module.css", ".K66Joa_stack{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow-y:auto}.K66Joa_stackPane{flex:none;min-width:0;display:flex}.K66Joa_stackPane>*{width:100%;min-width:0}.K66Joa_stackPane[data-expanded=true]{flex:1 0 112px;min-height:112px}.K66Joa_stackPane[data-sizing=content][data-expanded=true]{flex:none;min-height:0}.K66Joa_sash{cursor:row-resize;touch-action:none;box-sizing:border-box;background:var(--dsw-alias-border-l2) content-box;outline:none;flex:0 0 7px;padding-block:3px;position:relative}.K66Joa_sash+.K66Joa_stackPane>div>div:first-child{border-top:0}.K66Joa_sash:hover,.K66Joa_sash:focus-visible,.K66Joa_sash:active{background-color:var(--ds-sidebar-accent)}.K66Joa_sash:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}@media (pointer:coarse){.K66Joa_stackPane[data-expanded=true]{flex-basis:156px;min-height:156px}.K66Joa_sash{flex-basis:14px;padding-block:6px 7px}}");
+	collectStyle("@bundsh/sidebar/workbench-stack.module.css", ".K66Joa_stack{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow-y:auto}.K66Joa_stackPane{flex:none;min-width:0;display:flex}.K66Joa_stackPane>*{width:100%;min-width:0}.K66Joa_stackPane[data-expanded=true]{flex:1 0 112px;min-height:112px}.K66Joa_stackPane[data-sizing=content][data-expanded=true]{flex:none;min-height:0}.K66Joa_sash{cursor:row-resize;touch-action:none;box-sizing:border-box;background:var(--dsw-alias-border-l2) content-box;outline:none;flex:0 0 7px;padding-block:3px;position:relative}.K66Joa_sash+.K66Joa_stackPane>div>div:first-child{border-top:0}.K66Joa_sash:hover,.K66Joa_sash:focus-visible,.K66Joa_sash:active{background-color:var(--ds-sidebar-accent)}.K66Joa_sash:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}@media (pointer:coarse){.K66Joa_stackPane[data-expanded=true]{flex-basis:156px;min-height:156px}.K66Joa_sash{flex-basis:14px;padding-block:6px 7px}}@media (forced-colors:active){.K66Joa_sash{background:canvastext content-box content-box}}");
 	["K66Joa_sash"].join(" "), ["K66Joa_stack"].join(" "), ["K66Joa_stackPane"].join(" ");
 	//#endregion
 	//#region src/client/editor/markdown-labels.tsx
@@ -2835,6 +2857,12 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 				if (event.key === "+" || event.key === "=") zoom(1.2);
 				else if (event.key === "-") zoom(1 / 1.2);
 				else if (event.key === "0") reset();
+				else if (event.key.startsWith("Arrow") && !event.altKey && !event.ctrlKey && !event.metaKey) {
+					event.preventDefault();
+					zoomRef.current.tx -= event.key === "ArrowRight" ? 40 : event.key === "ArrowLeft" ? -40 : 0;
+					zoomRef.current.ty -= event.key === "ArrowDown" ? 40 : event.key === "ArrowUp" ? -40 : 0;
+					applyTransform();
+				}
 			};
 			const onMouseDown = (event) => {
 				event.preventDefault();
@@ -3016,8 +3044,10 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 			});
 		}, [code, copied]);
 		const onBodyClick = (event) => {
-			const svgEl = event.target.closest("svg");
-			if (svgEl === null) return;
+			enlarge(event.target.closest("svg"));
+		};
+		const enlarge = (svgEl) => {
+			if (!svgEl) return;
 			const clone = svgEl.cloneNode(true);
 			clone.removeAttribute("style");
 			clone.removeAttribute("width");
@@ -3030,18 +3060,30 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 			children: [
 				/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: preview_module_css_default.mermaidHeader,
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: preview_module_css_default.mermaidInfo,
-						children: "mermaid"
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(ActionButton, {
-						variant: "ghost",
-						size: "xs",
-						className: preview_module_css_default.mermaidCopy,
-						onClick: onCopy,
-						"aria-label": t("copy"),
-						title: t("copy"),
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCopyOutlineRegular, {}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: copied ? t("copied") : t("copy") })]
-					})]
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: preview_module_css_default.mermaidInfo,
+							children: "mermaid"
+						}),
+						svg !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+							variant: "ghost",
+							size: "xs",
+							className: preview_module_css_default.mermaidCopy,
+							onClick: () => {
+								enlarge(wrapRef.current?.querySelector("[data-mermaid-diagram] svg"));
+							},
+							children: t("mermaidEnlarge")
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(ActionButton, {
+							variant: "ghost",
+							size: "xs",
+							className: preview_module_css_default.mermaidCopy,
+							onClick: onCopy,
+							"aria-label": t("copy"),
+							title: t("copy"),
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCopyOutlineRegular, {}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: copied ? t("copied") : t("copy") })]
+						})
+					]
 				}),
 				svg === null && error === null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: preview_module_css_default.mermaidPending,

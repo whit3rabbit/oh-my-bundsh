@@ -1,3 +1,4 @@
+export { arrowStep } from './arrow-step.ts'
 export {
   Checkbox,
   NumberInput,
@@ -80,6 +81,7 @@ export { SearchField, type SearchFieldProps } from './search-field.tsx'
 export { SelectMenu, type SelectMenuProps, type SelectOption } from './select-menu.tsx'
 export { SidebarToolbar, type SidebarToolbarProps } from './sidebar-toolbar.tsx'
 export { SourceSwitcher, type SourceSwitcherItem, type SourceSwitcherProps } from './source-switcher.tsx'
+export { useOneTabStop } from './one-tab-stop.ts'
 export { type ScrollLoadOptions, useScrollLoad } from './use-scroll-load.ts'
 export { WorkbenchSection, type WorkbenchSectionProps } from './workbench-section.tsx'
 export { WorkbenchStack, type WorkbenchStackSection } from './workbench-stack.tsx'

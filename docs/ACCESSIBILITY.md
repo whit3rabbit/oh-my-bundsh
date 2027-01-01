@@ -1,0 +1,89 @@
+# Accessibility
+
+How to use bundsh with the keyboard, a screen reader, a larger size or stronger colors. This page covers the plugins of Oh My BunDSH. The chat, the left sidebar and the **Models** page come from the [engine](https://github.com/whit3rabbit/dsh-bun), and the gaps that we know of there are [below](#what-does-not-work-yet).
+
+- [Keyboard](#keyboard)
+- [Screen readers](#screen-readers)
+- [Colors, size and motion](#colors-size-and-motion)
+- [What does not work yet](#what-does-not-work-yet)
+
+## Keyboard
+
+Tab goes to the next control, and each one shows an outline while it has the keyboard. These keys do what otherwise needs a mouse. On some Mac keyboards, hold `fn` for the F keys.
+
+### Panels, tabs and windows
+
+| Where | Keys | What they do |
+| --- | --- | --- |
+| The line between two panes, above the bottom panel, or beside the editor's file tree | Arrow keys | Move the line |
+| A tab of the bottom panel | Left, Right | Go to the tab beside it |
+| A tab of the bottom panel | Shift+F10 | Open its menu: close, **Move Left**, **Move Right**, **Split Right**, **Split Down**, and **Move to the Next Pane** when there are several |
+| The title of a floating window | Arrow keys | Move the window |
+| The title of a floating window | Shift with the arrow keys | Make it larger or smaller |
+| A window or menu | Escape | Close it. The keyboard goes back to where it was |
+
+### Files, Git, Tasks and Timeline
+
+Each tree is one stop for the Tab key.
+
+| Where | Keys | What they do |
+| --- | --- | --- |
+| A tree | Up, Down, Home, End | Go to another row |
+| A tree | Left, Right | Close or open what is below the row |
+| A tree | Enter | Open the row |
+| A file, a changed file or a commit | Shift+F10 | Open its menu |
+| A diff | Up, Down | Go to another line, to comment on it |
+| Selected text in the editor or a preview | Alt+F10 | Go into the menu for it. Left and Right go through the buttons, and Escape goes back to the text |
+| A Mermaid diagram | **Enlarge** | Opens it large. There, the arrow keys move it, and `+` and `-` change the size |
+| A picture | Arrow keys | Move it, when it is larger than its space |
+
+In the code editor, Tab goes to the next control and does not indent.
+
+### Terminals
+
+A terminal gives every key to its program, also Tab. These two belong to bundsh. Use Ctrl instead of Cmd on Windows and Linux.
+
+| Keys | What they do |
+| --- | --- |
+| Cmd+Shift+Period | Leaves the terminal |
+| Cmd+Shift+Comma | Turns the [screen reader mode](#screen-readers) on or off |
+
+Change them under **Settings > General > Keyboard shortcuts**.
+
+### Kanban and the pet
+
+- **A card**: open it, then choose its column, or press **Move up** or **Move down**.
+- **The pet**: go to it with Tab, then move it with the arrow keys. Or choose a corner under **Settings > Pet > Place**.
+
+## Screen readers
+
+- **Terminals** are a picture for a screen reader until you turn on the screen reader mode. It is off at first, because a screen reader may then read all that a program writes. [More](../packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader)
+- **What happens by itself is announced**: a saved file, an error, a card that moved, a request that waits in **SSL inspection**, and, with the pet on, a session that needs you.
+- **Charts have their numbers as a table**: press **Show data** below a chart in the chat. The chart of the context in **Session info** has one too.
+- **Tasks as a graph** cannot be read. Use its tree, which shows the same tasks.
+
+## Colors, size and motion
+
+- **High contrast** is a theme for light and dark under **Settings > Themes**. It does not turn on by itself when your system asks for more contrast.
+- **Forced colors**, such as the contrast themes of Windows, keep bars, dots and lines visible.
+- **Color is never the only sign** in our plugins. States also have a word or a shape, and the lines of a chart have different dashes and points.
+- **Zoom** in the browser works up to 200% in a window of 1500 by 950 pixels. In a smaller window, hide the left sidebar.
+- **Reduced motion**: if your system asks for it, nothing in our plugins moves by itself, also not the pet and the backgrounds.
+- **Sound**: [notifications](../packages/notify/README.md) are off until you turn them on. They have a sound, which you can turn off.
+
+## What does not work yet
+
+**Not tested:** nobody has used these pages with VoiceOver, NVDA, Orca or a Windows contrast theme yet. Tests check the names, the order of the keyboard and the contrast, and Chrome imitated the forced colors. If something is wrong with yours, please [open an issue](https://github.com/whit3rabbit/oh-my-bundsh/issues).
+
+**In our plugins:**
+
+- Drawing on a picture needs a mouse or a pen.
+- Small cards that are not windows cannot be moved with the keyboard. They open beside what they belong to.
+
+**In the engine:**
+
+- Its own terminal has no screen reader mode. You get it in the right sidebar when the plugin **Ghostty** is off.
+- After Enter on a file in the tree, the keyboard goes back to the top of the page. The same happens on some pages when a button is busy or its row is deleted.
+- Its pale gray text has a contrast of 3.7:1 in the light theme. The theme **High contrast** has more.
+- In forced colors, some switches and tabs do not show which one is on.
+- On Linux, no key opens a new terminal in the browser. Use the **+** button.

@@ -177,6 +177,10 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
   <img src="assets/pets/zoom.png" alt="Zoom" title="Zoom" width="64">
 </p>
 
+### 无障碍
+
+除了在图片上绘画，插件的所有功能都可以只用键盘操作。[这份指南](docs/ACCESSIBILITY.md)列出了按键、终端的屏幕阅读器模式，以及目前还不支持的内容。
+
 <a id="built-into-the-engine"></a>
 
 ### 引擎内置功能

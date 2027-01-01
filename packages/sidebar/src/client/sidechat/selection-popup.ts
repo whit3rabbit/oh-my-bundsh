@@ -113,7 +113,13 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
     setPopup(next)
   }
 
+  /** Where the keyboard was before it went into the menu. */
+  const cameFrom = useRef<HTMLElement | null>(null)
+
   const hide = (): void => {
+    if (popupSurfaceRef.current?.contains(document.activeElement))
+      cameFrom.current?.focus()
+    cameFrom.current = null
     popupRef.current = null
     setPopup(null)
   }
@@ -141,6 +147,17 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
       hide()
     }
     const onKeyDown = (event: KeyboardEvent): void => {
+      // The usual key for the toolbar of an editor. The menu is at the end of the page, out of reach of Tab.
+      if (event.key === 'F10' && event.altKey && popupRef.current !== null) {
+        const first = popupSurfaceRef.current?.querySelector<HTMLElement>('button:not(:disabled)')
+        if (!first)
+          return
+        event.preventDefault()
+        if (document.activeElement instanceof HTMLElement && !popupSurfaceRef.current?.contains(document.activeElement))
+          cameFrom.current = document.activeElement
+        first.focus()
+        return
+      }
       if (event.key === 'Escape' && popupRef.current !== null && !isLikelyImeKey(event)) {
         event.preventDefault() // The popup owns Escape before a containing window.
         hide()

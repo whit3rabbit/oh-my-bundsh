@@ -430,3 +430,10 @@
   .patternsChipRemove { min-width: 44px; }
   .dialogContent > div:first-child > button { min-width: 44px; min-height: 44px; }
 }
+
+/* Chosen, which is only a background otherwise. */
+@media (forced-colors: active) {
+  .segmentOn {
+    border: 2px solid Highlight;
+  }
+}

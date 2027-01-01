@@ -64,6 +64,14 @@ window.__ModuleLoader__.load({
   const LONGEST = 20_000
   const LISTED = 6
 
+  // Too far out on purpose: `place()` brings it back to the edge of any window.
+  const CORNERS = {
+   bottomRight: { right: undefined, bottom: undefined },
+   bottomLeft: { right: 1e5, bottom: 20 },
+   topRight: { right: 20, bottom: 1e5 },
+   topLeft: { right: 1e5, bottom: 1e5 },
+  }
+
   const CSS = `
    .bundsh-pet { position: fixed; z-index: 1; width: ${WIDTH}px; height: ${HEIGHT}px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none }
    .bundsh-pet[hidden] { display: none }
@@ -102,6 +110,8 @@ window.__ModuleLoader__.load({
    .bundsh-pets li:hover img { animation: bundsh-pet 1.1s steps(6) infinite }
    .bundsh-pets div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
    .bundsh-pets li > div { justify-content: center }
+   .bundsh-pets select { min-height: 28px; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; font: inherit; color: inherit; background: var(--dsw-alias-bg-layer-1) }
+   .bundsh-pets select:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)) }
    @keyframes bundsh-pet { to { object-position: 120% 0 } }
    @media (prefers-reduced-motion: reduce) { .bundsh-pets li:hover img { animation: none } }`
 
@@ -326,6 +336,7 @@ window.__ModuleLoader__.load({
     if (!once && !drag) restart()
    }
 
+   const keep = ({ right, bottom }) => { memory.set({ right: Math.max(0, Math.min(right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(bottom, innerHeight - HEIGHT - 28)) }) }
    function place() {
     const saved = memory.get()
     const right = Number.isFinite(saved.right) ? saved.right : 20
@@ -368,7 +379,14 @@ window.__ModuleLoader__.load({
    listen(button, 'pointerleave', () => { stage.soon(false) })
    listen(button, 'focus', () => { if (button.matches(':focus-visible')) stage.show(true) })
    listen(button, 'blur', () => { stage.soon(false) })
-   listen(button, 'keydown', (event) => { if (stage.get().open) onEscape(event, () => { stage.show(false) }) })
+   listen(button, 'keydown', (event) => {
+    if (stage.get().open) onEscape(event, () => { stage.show(false) })
+    const way = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key]
+    if (!way || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    const { right, bottom } = stage.get()
+    keep({ right: right + way[0] * 24, bottom: bottom + way[1] * 24 })
+   })
    listen(button, 'pointerdown', (event) => {
     if (event.button !== 0) return
     stage.show(false)
@@ -397,7 +415,7 @@ window.__ModuleLoader__.load({
     drag = undefined
     if (!to) return
     stage.set({ moving: false })
-    memory.set({ right: Math.max(0, Math.min(to.right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(to.bottom, innerHeight - HEIGHT - 28)) })
+    keep(to)
     restart()
    }
    listen(button, 'pointerup', drop)
@@ -605,7 +623,7 @@ window.__ModuleLoader__.load({
   }
 
   function Settings({ memory, t }) {
-   const { pet: chosen, hidden, answers, version } = useSyncExternalStore(memory.subscribe, memory.get)
+   const { pet: chosen, hidden, answers, version, right, bottom } = useSyncExternalStore(memory.subscribe, memory.get)
    const [pets, setPets] = useState([])
    const [connected, setConnected] = useState()
    const [query, setQuery] = useState('')
@@ -658,10 +676,19 @@ window.__ModuleLoader__.load({
     : button(t('use', 'Use'), () => { use(key) }, { key: 'use', 'aria-label': t('useAria', 'Use {name}', { name }) })
    const here = new Map(pets.filter(({ source }) => source !== 'bundled').map(({ id, source }) => [id, `${source}/${id}`]))
 
+   const corner = Object.keys(CORNERS).find(name => CORNERS[name].right === right && CORNERS[name].bottom === bottom) ?? 'own'
    return h('div', { className: 'bundsh-pets' },
     h('h2', null, t('title', 'Pet')),
     h('p', null, t('intro', 'It shows what your sessions are doing. Click it to open the session that it is about, or point at it to see all that are active.')),
     h('div', null, button(hidden ? t('showPet', 'Show the pet') : t('hidePet', 'Hide the pet'), () => { memory.set({ hidden: !hidden }) })),
+    h('div', null, h('label', { htmlFor: 'bundsh-pet-place' }, t('place', 'Place')),
+     h('select', { id: 'bundsh-pet-place', value: corner, onChange: (event) => { memory.set(CORNERS[event.target.value]) } },
+      h('option', { value: 'bottomRight' }, t('place.bottomRight', 'Bottom right')),
+      h('option', { value: 'bottomLeft' }, t('place.bottomLeft', 'Bottom left')),
+      h('option', { value: 'topRight' }, t('place.topRight', 'Top right')),
+      h('option', { value: 'topLeft' }, t('place.topLeft', 'Top left')),
+      corner === 'own' && h('option', { value: 'own', disabled: true }, t('place.own', 'Where you put it')))),
+    h('p', null, t('placeHint', 'Or drag it. With the keyboard, go to it with Tab and press the arrow keys.')),
     h('div', null, h(Switch, { checked: answers, label: t('answers', 'Answer approvals from the pet'), onChange: (value) => { memory.set({ answers: value }) } }), t('answers', 'Answer approvals from the pet')),
     h('p', null, t('answersHint', 'When a session that is not open asks for approval, the pet shows what it wants to do, and you can allow it once or reject it there.')),
     problem && h('p', { role: 'alert' }, problem),

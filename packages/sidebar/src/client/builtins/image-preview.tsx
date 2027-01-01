@@ -39,7 +39,7 @@ import {
   IconMinusOutline16,
   IconSelectOutline16,
 } from '../shell/icons.tsx'
-import { DownloadLink, Menu } from '../ui/index.ts'
+import { arrowStep, DownloadLink, Menu } from '../ui/index.ts'
 import css from './image-preview.module.css'
 import {
   autoScrollDelta,
@@ -1308,6 +1308,17 @@ renderMeasurement(draft, -1, true),
       <div
         ref={stageRef}
         className={css.imageStage}
+        role="group"
+        aria-label={t('imageArea')}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          const x = arrowStep(event, 'x') ?? 0
+          const y = arrowStep(event, 'y') ?? 0
+          const { scale, tx, ty } = viewRef.current
+          // As in a scrolled page: the arrow says where to look.
+          if (x !== 0 || y !== 0)
+            commitView({ scale, tx: tx - x * 40, ty: ty - y * 40 }, false)
+        }}
         data-tool={activeTool}
         data-panning={panning ? 'true' : undefined}
         data-erase-hover={eraseHover !== null

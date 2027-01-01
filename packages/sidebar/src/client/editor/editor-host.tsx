@@ -46,7 +46,7 @@ import { createFrameBatcher } from '../shell/frame-batcher.ts'
 import { fileOpKey, useFileOpStream } from '../shell/ops-stream.ts'
 import { updatePluginSettings } from '../shell/plugin-settings.ts'
 import { firstLeaf, insertLeafAt, leafWithTab, mintTabId } from '../shell/state.ts'
-import { ActionButton, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
+import { ActionButton, arrowStep, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
 import { BinaryDownload } from './binary-download.tsx'
 import { clearEditorDirty, isEditorDirty, setEditorDirty } from './editor-dirty.ts'
 import { clearDraftBackup, loadDraftBackup } from './editor-draft-backup.ts'
@@ -1248,8 +1248,17 @@ export function EditorHost(props: {
             <div
               className={css.editorTreeResize}
               role="separator"
+              tabIndex={0}
               aria-orientation="vertical"
-              aria-label={t('editorTreeToggle')}
+              aria-label={t('resizeFileTree')}
+              aria-valuemin={TREE_WIDTH_MIN}
+              aria-valuemax={TREE_WIDTH_MAX}
+              aria-valuenow={treeWidth}
+              onKeyDown={(event) => {
+                const step = arrowStep(event, 'x')
+                if (step !== undefined)
+                  patchMeta(ctx, tab, scope.sessionId, { treeWidth: clampTreeWidth(treeWidth - step * 24) })
+              }}
               onPointerDown={onResizeStart}
               onPointerMove={onResizeMove}
               onPointerUp={onResizeEnd}
