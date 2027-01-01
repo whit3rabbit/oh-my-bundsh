@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Inspección SSL",
+    "description": "Un proxy en este equipo que muestra lo que otros programas envían por HTTPS, como servidores MCP, comandos y navegadores. Puedes pausar una solicitud, cambiarla o descartarla. No abre nada hasta que actives el proxy."
+  }
+}

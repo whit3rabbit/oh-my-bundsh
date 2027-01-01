@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Startbanner",
+    "description": "Zeigt die Version des Plugins beim Start von bundsh im Terminal an und macht sonst nichts, sodass es sich gefahrlos abschalten lässt."
+  }
+}

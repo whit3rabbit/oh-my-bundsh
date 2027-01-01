@@ -22,6 +22,7 @@
  * error (one retry, then a fast-fail breaker for the rest of the page). A bad
  * fence must never poison the diagrams after it.
  */
+import { t } from '../locales/index.ts'
 import { MERMAID_FRAME_HTML } from './mermaid-frame-asset.generated.ts'
 
 export type MermaidTheme = 'dark' | 'default'
@@ -183,7 +184,7 @@ function failPending(error: Error): void {
 
 /** Drop the current frame (failed load, page teardown) and its blob URL. */
 function disposeFrame(): void {
-  failPending(new MermaidFrameError('mermaid frame was reset'))
+  failPending(new MermaidFrameError(t('mermaidFrameReset')))
   frameReady = null
   if (frame !== null) {
     frame.remove()
@@ -232,7 +233,7 @@ function ensureFrame(): Promise<void> {
         settle()
     }
     const timer = window.setTimeout(() => {
-      settle(new MermaidFrameError('mermaid frame did not become ready'))
+      settle(new MermaidFrameError(t('mermaidFrameNotReady')))
     }, FRAME_READY_TIMEOUT_MS)
     window.addEventListener('message', onReady)
     frameObjectUrl = URL.createObjectURL(new Blob([MERMAID_FRAME_HTML], { type: 'text/html' }))
@@ -248,12 +249,12 @@ async function renderInFrame(code: string, theme: MermaidTheme): Promise<string>
   await ensureFrame()
   const target = frame?.contentWindow
   if (target === null || target === undefined)
-    throw new MermaidFrameError('mermaid frame disappeared')
+    throw new MermaidFrameError(t('mermaidFrameGone'))
   const id = ++requestSeq
   return new Promise<string>((resolve, reject) => {
     const timer = window.setTimeout(() => {
       pending.delete(id)
-      reject(new MermaidFrameError('mermaid frame render timed out'))
+      reject(new MermaidFrameError(t('mermaidTimedOut')))
     }, FRAME_RENDER_TIMEOUT_MS)
     pending.set(id, { resolve, reject, timer })
     target.postMessage({
@@ -280,10 +281,10 @@ export async function renderMermaidDiagram(code: string, theme: MermaidTheme): P
   if (testRenderer !== null)
     return testRenderer(code, theme)
   if (code.length > MAX_DIAGRAM_SOURCE_LENGTH) {
-    throw new MermaidDiagramError(`diagram source is too large (${code.length} chars)`)
+    throw new MermaidDiagramError(t('mermaidTooLarge', { count: code.length }))
   }
   if (frameUnavailable)
-    throw new MermaidFrameError('mermaid rendering frame is unavailable')
+    throw new MermaidFrameError(t('mermaidUnavailable'))
   const renderOnce = async (): Promise<string> => (
     testTransport !== null
       ? testTransport(code, theme)
@@ -305,9 +306,9 @@ export async function renderMermaidDiagram(code: string, theme: MermaidTheme): P
         throw secondError
       frameUnavailable = true
       throw new MermaidFrameError(
-        `mermaid frame unavailable: ${secondError instanceof Error
+        t('mermaidUnavailableWhy', { reason: secondError instanceof Error
           ? secondError.message
-          : String(secondError)}`,
+          : String(secondError) }),
         { cause: secondError },
       )
     }

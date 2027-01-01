@@ -8,6 +8,7 @@ import { api, type ThemeFile } from './api.ts'
 import { BackgroundSection } from './BackgroundSection.tsx'
 import { convert } from './convert.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import { say, type Tr } from './locales.ts'
 
 /** What the page does to the app around it. */
 export interface Stage {
@@ -29,14 +30,14 @@ const message = (error: unknown): string => error instanceof Error ? error.messa
 /** A picture is made small here, and sent as the data address that a theme holds. A ZIP file is sent in the same way, and unpacked by the engine. */
 async function readFile(file: File): Promise<ThemeFile> {
   const zip = /\.zip$/iu.test(file.name)
-  if (zip && file.size > LARGEST_ZIP) throw new Error('A ZIP file may have at most 11 MB.')
+  if (zip && file.size > LARGEST_ZIP) throw new Error(say('zipTooLarge'))
   if (!zip && (!file.type.startsWith('image/') || file.type.includes('svg'))) return { name: file.name, text: await file.text() }
   // Systems have several names for this type.
   const bytes = zip ? file.slice(0, file.size, 'application/zip') : (await convert(file, false)).bytes
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => { resolve({ name: file.name, text: String(reader.result) }) }
-    reader.onerror = () => { reject(new Error(`${file.name} cannot be read.`)) }
+    reader.onerror = () => { reject(new Error(say('fileUnreadable', { file: file.name }))) }
     reader.readAsDataURL(bytes)
   })
 }
@@ -69,14 +70,14 @@ function Picture({ swatches }: { swatches: ThemeCard['swatches'] }) {
 
 const ENGINE: ThemeCard['swatches'] = { light: ['#ffffff', '#f3f4f6', '#0f1115', '#0f1115'], dark: ['#151517', '#26272b', '#f9fafb', '#f9fafb'] }
 
-function Card({ name, by, swatches, used, busy, onPick, children }: {
-  name: string; by: string; swatches: ThemeCard['swatches']; used: boolean; busy: boolean; onPick: () => void; children?: ReactNode
+function Card({ t, name, by, swatches, used, busy, onPick, children }: {
+  t: Tr; name: string; by: string; swatches: ThemeCard['swatches']; used: boolean; busy: boolean; onPick: () => void; children?: ReactNode
 }) {
   return (
     <li className={used ? 'bth-card bth-card-on' : 'bth-card'}>
       <button type="button" className="bth-pick" aria-pressed={used} disabled={busy} onClick={onPick}>
         <Picture swatches={swatches} />
-        <span className="bth-name"><span>{name}</span>{used && <span className="bth-use">In use</span>}</span>
+        <span className="bth-name"><span>{name}</span>{used && <span className="bth-use">{t('inUse')}</span>}</span>
         <span className="bth-by">{by}</span>
       </button>
       {children && <div className="bth-more">{children}</div>}
@@ -84,14 +85,14 @@ function Card({ name, by, swatches, used, busy, onPick, children }: {
   )
 }
 
-const modesOf = ({ modes }: ThemeCard): string => modes.length === 2 ? 'Light and dark' : modes[0] === 'dark' ? 'Dark only' : 'Light only'
+const modesOf = (t: Tr, { modes }: ThemeCard): string => t(modes.length === 2 ? 'lightAndDark' : modes[0] === 'dark' ? 'darkOnly' : 'lightOnly')
 
-function describe(card: ThemeCard): string {
-  const by = card.author ? `By ${card.author}` : card.origin === 'plugin' ? 'From a plugin' : 'Yours'
-  return [by, card.modes.length === 1 && modesOf(card), card.background && 'With background'].filter(Boolean).join(' · ')
+function describe(t: Tr, card: ThemeCard): string {
+  const by = card.author ? t('byAuthor', { author: card.author }) : t(card.origin === 'plugin' ? 'fromPlugin' : 'yours')
+  return [by, card.modes.length === 1 && modesOf(t, card), card.background && t('withBackground')].filter(Boolean).join(' · ')
 }
 
-function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage: Stage; onDone: (saved: ThemeCard, use: boolean) => Promise<void>; onClose: () => void }) {
+function ImportDialog({ ui, t, stage, onDone, onClose }: { ui: DshPrimitives; t: Tr; stage: Stage; onDone: (saved: ThemeCard, use: boolean) => Promise<void>; onClose: () => void }) {
   const [pasted, setPasted] = useState('')
   const [files, setFiles] = useState<ThemeFile[]>([])
   const [found, setFound] = useState<Preview>()
@@ -134,20 +135,20 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
     <ui.Modal
       open
       onClose={onClose}
-      title="Import a theme"
-      closeLabel="Close"
+      title={t('importTitle')}
+      closeLabel={t('close')}
       footer={(
         <div className="bth-footer">
-          <ui.Button variant="ghost" onClick={onClose}>Cancel</ui.Button>
-          <ui.Button variant="secondary" disabled={!found || busy} onClick={() => void save(false)}>{found?.replaces ? 'Replace' : 'Save'}</ui.Button>
-          <ui.Button variant="primary" disabled={!found || busy} onClick={() => void save(true)}>{found?.replaces ? 'Replace and use' : 'Save and use'}</ui.Button>
+          <ui.Button variant="ghost" onClick={onClose}>{t('cancel')}</ui.Button>
+          <ui.Button variant="secondary" disabled={!found || busy} onClick={() => void save(false)}>{t(found?.replaces ? 'replace' : 'save')}</ui.Button>
+          <ui.Button variant="primary" disabled={!found || busy} onClick={() => void save(true)}>{t(found?.replaces ? 'replaceUse' : 'saveUse')}</ui.Button>
         </div>
       )}
     >
       <div className="bth-form">
-        <p>Colors, corner sizes and pictures are taken from the file. Videos, fonts, layouts and scripts are not. Pictures of others may not be free to use: check the license.</p>
+        <p>{t('importNote')}</p>
         <label>
-          A ZIP file with a theme, or its files: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together, with its wallpaper
+          {t('importFiles')}
           <input
             type="file"
             multiple
@@ -163,7 +164,7 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
           />
         </label>
         <label>
-          Or paste its text
+          {t('importPaste')}
           <textarea
             className="bth-text"
             spellCheck={false}
@@ -178,16 +179,16 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
             }}
           />
         </label>
-        <div><ui.Button variant="secondary" size="sm" disabled={!pasted.trim() || busy} onClick={() => void inspect([{ name: 'Pasted theme', text: pasted }])}>Preview the text</ui.Button></div>
+        <div><ui.Button variant="secondary" size="sm" disabled={!pasted.trim() || busy} onClick={() => void inspect([{ name: t('pastedTheme'), text: pasted }])}>{t('previewText')}</ui.Button></div>
         {error && <div className="bth-error" role="alert">{error}</div>}
         {found && (
           <div className="bth-found" role="status">
             <Picture swatches={found.card.swatches} />
             <div>
               <strong>{found.card.name}</strong>
-              <p className="bth-by">{[found.source, modesOf(found.card), found.card.license ? `License: ${found.card.license}` : found.card.background && 'No license is stated'].filter(Boolean).join(' · ')}</p>
+              <p className="bth-by">{[found.source, modesOf(t, found.card), found.card.license ? t('license', { license: found.card.license }) : found.card.background && t('noLicense')].filter(Boolean).join(' · ')}</p>
               <ul className="bth-notes">
-                {found.replaces && <li>This replaces your theme with the same id.</li>}
+                {found.replaces && <li>{t('replacesYours')}</li>}
                 {found.notes.map(note => <li key={note}>{note}</li>)}
               </ul>
             </div>
@@ -198,7 +199,7 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
   )
 }
 
-export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
+export function ThemesPage({ ui, stage, t }: { ui: DshPrimitives; stage: Stage; t: Tr }) {
   const [state, setState] = useState<State>()
   const [mode, setMode] = useState<Mode>(() => stage.mode())
   const [error, setError] = useState('')
@@ -233,23 +234,23 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
     <div className="bth-root">
       <header className="bth-header">
         <div>
-          <h2 className="bth-title">Themes</h2>
-          <p className="bth-subtitle">Colors and backgrounds for the whole app. To switch between light and dark, use Appearance under General.</p>
+          <h2 className="bth-title">{t('nav')}</h2>
+          <p className="bth-subtitle">{t('subtitle')}</p>
         </div>
         <div className="bth-actions">
-          <ui.Button variant="ghost" size="sm" onClick={() => { background.current?.scrollIntoView({ block: 'start' }) }}>Background</ui.Button>
-          <ui.Button variant="secondary" size="sm" onClick={() => { download('my-theme.json', `${JSON.stringify(template, null, 2)}\n`) }}>Get template</ui.Button>
-          <ui.Button variant="primary" size="sm" onClick={() => { setDialog({ kind: 'import' }) }}>Import</ui.Button>
+          <ui.Button variant="ghost" size="sm" onClick={() => { background.current?.scrollIntoView({ block: 'start' }) }}>{t('background')}</ui.Button>
+          <ui.Button variant="secondary" size="sm" onClick={() => { download('my-theme.json', `${JSON.stringify(template, null, 2)}\n`) }}>{t('getTemplate')}</ui.Button>
+          <ui.Button variant="primary" size="sm" onClick={() => { setDialog({ kind: 'import' }) }}>{t('import')}</ui.Button>
         </div>
       </header>
       {error && <div className="bth-error" role="alert">{error}</div>}
       {state && (
         <ul className="bth-grid">
-          <Card name="Engine default" by="The usual look" swatches={ENGINE} used={state.selected === null} busy={busy} onPick={() => void pick(null)} />
+          <Card t={t} name={t('engineDefault')} by={t('engineDefaultNote')} swatches={ENGINE} used={state.selected === null} busy={busy} onPick={() => void pick(null)} />
           {state.themes.map(card => (
-            <Card key={card.id} name={card.name} by={describe(card)} swatches={card.swatches} used={state.selected === card.id} busy={busy} onPick={() => void pick(card.id)}>
-              <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDialog({ kind: 'export', card }) }}>Export</ui.Button>
-              {card.origin === 'user' && <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDialog({ kind: 'delete', card }) }}>Delete</ui.Button>}
+            <Card key={card.id} t={t} name={card.name} by={describe(t, card)} swatches={card.swatches} used={state.selected === card.id} busy={busy} onPick={() => void pick(card.id)}>
+              <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDialog({ kind: 'export', card }) }}>{t('export')}</ui.Button>
+              {card.origin === 'user' && <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDialog({ kind: 'delete', card }) }}>{t('delete')}</ui.Button>}
             </Card>
           ))}
         </ul>
@@ -258,6 +259,7 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
       {state && (
         <BackgroundSection
           ui={ui}
+          t={t}
           choice={state.choice}
           theme={state.backgrounds[mode]}
           animations={state.animations}
@@ -271,6 +273,7 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
       {dialog?.kind === 'import' && (
         <ImportDialog
           ui={ui}
+          t={t}
           stage={stage}
           onClose={close}
           onDone={async (saved, use) => {
@@ -281,11 +284,11 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
         />
       )}
       {dialog?.kind === 'export' && (
-        <ui.Modal open onClose={close} title={`Export ${dialog.card.name}`} closeLabel="Close">
+        <ui.Modal open onClose={close} title={t('exportTitle', { name: dialog.card.name })} closeLabel={t('close')}>
           <div className="bth-form">
-            <p>The bundsh file holds everything and can be edited. The other one is for people who use the DSH Theme plugin{dialog.card.background ? ', and leaves out the background' : ''}.</p>
+            <p>{t(dialog.card.background ? 'exportNoteBackground' : 'exportNote')}</p>
             <div className="bth-footer">
-              {([['dsh-theme-plugin/v1', 'For DSH Theme', 'secondary'], ['bundsh-theme/v1', 'For bundsh', 'primary']] as const).map(([format, label, variant]) => (
+              {([['dsh-theme-plugin/v1', 'exportDshTheme', 'secondary'], ['bundsh-theme/v1', 'exportBundsh', 'primary']] as const).map(([format, label, variant]) => (
                 <ui.Button key={format} variant={variant} onClick={() => {
                   const { id } = dialog.card
                   close()
@@ -294,7 +297,7 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
                     download(file.name, file.text)
                   })
                 }}
-                >{label}</ui.Button>
+                >{t(label)}</ui.Button>
               ))}
             </div>
           </div>
@@ -304,11 +307,11 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
         <ui.Modal
           open
           onClose={close}
-          title={`Delete ${dialog.card.name}?`}
-          closeLabel="Close"
+          title={t('deleteTitle', { name: dialog.card.name })}
+          closeLabel={t('close')}
           footer={(
             <div className="bth-footer">
-              <ui.Button variant="ghost" onClick={close}>Cancel</ui.Button>
+              <ui.Button variant="ghost" onClick={close}>{t('cancel')}</ui.Button>
               <ui.Button variant="danger" onClick={() => {
                 const { id } = dialog.card
                 close()
@@ -317,11 +320,11 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
                   await load()
                 })
               }}
-              >Delete</ui.Button>
+              >{t('delete')}</ui.Button>
             </div>
           )}
         >
-          <div className="bth-form"><p>The file is deleted from your computer. Export the theme first if you want to keep it.</p></div>
+          <div className="bth-form"><p>{t('deleteNote')}</p></div>
         </ui.Modal>
       )}
     </div>

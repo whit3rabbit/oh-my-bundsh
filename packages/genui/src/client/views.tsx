@@ -8,6 +8,7 @@ import { isAction, isBinding, isComponent, type Json } from '../vendor/types.ts'
 import css from './Card.module.css'
 import { Chart } from './chart.tsx'
 import type { State } from './evaluate.ts'
+import { type Key } from './locales.ts'
 import { list, MAX_ROWS, num, shown, str } from './values.ts'
 
 export interface CardContext {
@@ -18,6 +19,8 @@ export interface CardContext {
   /** `pointer` names the action in the tree. Null: the button has none, and says its label. */
   click: (pointer: string | null, label: string) => void
   open: (address: string) => void
+  /** The card chrome's copy. `CardFence` always sets it, English without the host's locale service. */
+  t: (key: Key, params?: Record<string, string | number>) => string
 }
 
 interface ViewProps { props: Record<string, Json>; path: string; card: CardContext }
@@ -83,7 +86,7 @@ function Slider({ props, card }: ViewProps): ReactNode {
     <div className={css.field}>
       <label className={css.fieldLabel} htmlFor={id}><span>{str(props.label)}</span><output className={css.number}>{text}</output></label>
       <input id={id} className={css.slider} type="range" min={min} max={max} step={step !== undefined && step > 0 ? step : 'any'} value={now}
-        disabled={change === undefined} aria-label={str(props.label) || 'Value'} aria-valuetext={text}
+        disabled={change === undefined} aria-label={str(props.label) || card.t('valueLabel')} aria-valuetext={text}
         onChange={(event) => { change?.(Number(event.target.value)) }} />
     </div>
   )
@@ -124,7 +127,7 @@ function Select({ props, card }: ViewProps): ReactNode {
     <div className={css.field}>
       {str(props.label) !== '' && <label className={css.fieldLabel} htmlFor={id}>{str(props.label)}</label>}
       <select id={id} className={css.select} value={now} disabled={change === undefined} onChange={(event) => { change?.(event.target.value) }}>
-        {!options.some(option => option.value === now) && <option value={now} disabled>{str(props.placeholder) || 'Choose…'}</option>}
+        {!options.some(option => option.value === now) && <option value={now} disabled>{str(props.placeholder) || card.t('choose')}</option>}
         {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </div>
@@ -190,7 +193,7 @@ function Table({ props, path, card }: ViewProps): ReactNode {
           ))}
         </tbody>
       </table>
-      {rows.length > drawn.length && <p className={css.caption}>{rows.length - drawn.length} more rows are not shown.</p>}
+      {rows.length > drawn.length && <p className={css.caption}>{card.t('moreRows', { count: rows.length - drawn.length })}</p>}
     </div>
   )
 }
@@ -231,7 +234,7 @@ const VIEWS: Record<string, (view: ViewProps) => ReactNode> = {
   },
   Link,
   Table,
-  Chart: ({ props }) => <Chart props={props} />,
+  Chart: view => <Chart props={view.props} t={view.card.t} />,
   Slider,
   SegmentedControl,
   Select,

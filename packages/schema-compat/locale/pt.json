@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compatibilidade",
+    "description": "Alguns modelos recusam uma solicitação inteira por causa da forma como uma ferramenta é descrita. Isso reescreve a descrição, para que as ferramentas funcionem com Kimi, Gemini, OpenAI e modelos locais."
+  }
+}

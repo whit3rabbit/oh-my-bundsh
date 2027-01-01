@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Intelligente Routen",
+    "description": "Vereint Modelle mehrerer Anbieter in einer Route. Sie wählt eines nach dem Aufwand jeder Nachricht und nimmt das nächste, wenn ein Modell fehlschlägt. Nichts ändert sich, bis du eine Route anlegst."
+  }
+}

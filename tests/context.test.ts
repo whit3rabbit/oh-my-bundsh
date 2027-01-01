@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { breakDown, formatPercent, formatTokens, ROWS, scaleRows, type PricedMessage, type Rows } from '../packages/context/src/breakdown.ts'
 import { AUTO_COMPACT_ROUTE, USAGE_ROUTE, type AutoCompactStatus, type Usage } from '../packages/context/src/shared.ts'
+import { fallback } from '../packages/context/src/client/locales.ts'
 import { explainAutoCompact, viewOf } from '../packages/context/src/view.ts'
 import { buildClient } from '../scripts/build-context.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
@@ -111,7 +112,7 @@ describe('the numbers in the popup', () => {
   })
 
   test('one sentence says what auto-compact does', () => {
-    const explain = (status: Partial<AutoCompactStatus>): string => explainAutoCompact({ ...autoCompact, ...status }, formatTokens)
+    const explain = (status: Partial<AutoCompactStatus>): string => explainAutoCompact({ ...autoCompact, ...status }, formatTokens, fallback)
     expect(explain({})).toBe('Compacts at about 167K. Applies to all sessions.')
     expect(explain({ lockedBy: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW' })).toBe('Compacts at about 167K. Set by CLAUDE_CODE_AUTO_COMPACT_WINDOW.')
     expect(explain({ mode: 'off', trigger: 400_000, lockedBy: 'DISABLE_AUTO_COMPACT' })).toBe('The engine still compacts at 400K. Set by DISABLE_AUTO_COMPACT.')

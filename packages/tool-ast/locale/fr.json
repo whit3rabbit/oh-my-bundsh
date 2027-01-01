@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Recherche structurée",
+    "description": "Permet à l’agent de trouver et de modifier du code d’après sa structure plutôt que le texte brut, pour qu’une seule édition mette à jour chaque appel correspondant. Il peut prévisualiser les changements avant de les écrire."
+  }
+}

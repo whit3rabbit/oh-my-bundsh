@@ -5,15 +5,25 @@ import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
 import workerCode from 'bundsh:worker'
 import { FENCE, WASM_ROUTE } from '../shared.ts'
 import { CardFence, type CardInjected } from './Card.tsx'
 import { Evaluator } from './evaluator.ts'
+import { localeOf, NS, type Key } from './locales.ts'
 import { visible } from './visible.ts'
 
-export const inject = ['slots', 'sessions']
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    'bundsh-genui': Key
+  }
+}
+
+export const inject = ['slots', 'sessions', 'locale']
 
 export function apply(ctx: Context): void {
+  const t = localeOf(ctx)
   // Nothing is fetched or started before the first card.
   const evaluator = new Evaluator(
     async () => {
@@ -35,9 +45,11 @@ export function apply(ctx: Context): void {
     name: 'conversation.chat.markdown.fence',
     key: FENCE,
     id: 'bundsh-genui',
+    locale: NS,
     inject: (sessionId): CardInjected => ({
       sessionId,
       evaluator,
+      t,
       draft: (messages) => {
         // Here, because everything that a card writes into the message box passes this function.
         const text = messages.map(visible).filter(message => message.trim() !== '').join('\n\n')

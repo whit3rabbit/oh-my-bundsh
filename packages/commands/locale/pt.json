@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Comandos de barra",
+    "description": "Digite /init para o agente escrever um AGENTS.md para seu projeto. Digite /undo para deixar os arquivos como estavam antes de um turno e /redo para trazer as mudanças de volta."
+  }
+}

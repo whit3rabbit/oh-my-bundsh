@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Terminal Ghostty",
+    "description": "Desenha as abas de shell ao lado do chat com o terminal Ghostty, para que os programas apareçam como em um aplicativo de terminal de verdade; caso não consiga iniciar, o terminal habitual assume."
+  }
+}

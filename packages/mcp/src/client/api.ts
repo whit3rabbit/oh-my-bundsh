@@ -1,5 +1,6 @@
 /** Asks the routes of the plugin. */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { say } from './locales.ts'
 import { FOUND_ROUTE, MARKER_HEADER, STATE_ROUTE, type AppServers, type State } from '../shared.ts'
 
 const POLL_MS = 2_000
@@ -12,15 +13,15 @@ export class RequestError extends Error {
 /** The browser says only "Failed to fetch" or "Load failed", which tells nobody that bundsh ended. */
 async function ask(route: string, init: RequestInit): Promise<Response> {
   try { return await fetch(route, { credentials: 'same-origin', ...init }) } catch {
-    throw new RequestError('bundsh is not running, or this page cannot reach it. Start it again. If the page then does not go on by itself, open the address that bundsh prints.', false)
+    throw new RequestError(say('notRunning'), false)
   }
 }
 
 async function answer<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({})) as T & { error?: string }
   // Also the answer while bundsh starts, before its sign-in is ready.
-  if (response.status === 401) throw new RequestError('bundsh does not accept the sign-in of this page. If it has just started, wait a moment. Otherwise open the address that it prints.', false)
-  if (!response.ok) throw new RequestError(body.error ?? `The engine answered ${response.status}.`, response.status === 409)
+  if (response.status === 401) throw new RequestError(say('signInRefused'), false)
+  if (!response.ok) throw new RequestError(body.error ?? say('engineAnswered', { status: response.status }), response.status === 409)
   return body
 }
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tarjetas",
+    "description": "Permite que el modelo responda con gráficos, tablas comparativas y pequeñas calculadoras que puedes usar en el chat. Una tarjeta solo puede rellenar el cuadro de mensaje, nunca enviar."
+  }
+}

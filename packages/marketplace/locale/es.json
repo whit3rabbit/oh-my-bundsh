@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Marketplace",
+    "description": "Añade complementos y habilidades hechos para Claude Code desde Git. Escribe /marketplace o /skills en un chat. Los programas que trae un complemento solo se ejecutan después de que los permitas."
+  }
+}

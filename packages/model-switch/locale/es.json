@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cambio de modelo",
+    "description": "Permite elegir un modelo para conversar y otros para planificar, los subagentes y tareas pequeñas como los títulos. Se configuran en Configuración. Si no eliges nada, nada cambia."
+  }
+}

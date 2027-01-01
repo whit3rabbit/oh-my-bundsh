@@ -25,4 +25,4 @@ bundsh plugin enable gallery
 
 The engine reads the first two without starting the plugin, so a plugin that is off is shown too. This plugin serves the pictures.
 
-The texts are in English only. With an engine that has no `pluginSections` service, the group is missing and nothing else changes.
+With an engine that has no `pluginSections` service, the group is missing and nothing else changes.

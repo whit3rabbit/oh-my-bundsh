@@ -65,7 +65,7 @@ export function TimelineTransferModal({
     setError(null)
     try {
       if (file.size > CHECKPOINT_BYTES)
-        throw new Error('Timeline checkpoint exceeds 2 MiB')
+        throw new Error(t('timelineTooLarge'))
       const content = await file.text()
       if (versionRef.current !== current)
         return

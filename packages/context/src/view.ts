@@ -1,6 +1,7 @@
 /** Turns what the engine reports into the lines and numbers of the popup. Pure. */
 import { ROWS, scaleRows, type RowId } from './breakdown.ts'
 import type { AutoCompactStatus, Usage } from './shared.ts'
+import type { Translate } from './client/locales.ts'
 
 /** The engine's own `contextPressure`. Its fields arrive one by one, after the first reply. */
 export interface Pressure {
@@ -68,10 +69,11 @@ export function viewOf(pressure: Pressure | undefined, breakdown: EngineBreakdow
   }
 }
 
-/** One sentence below the choice. `tokens` writes a number as the rest of the popup does. */
-export function explainAutoCompact({ mode, trigger, lockedBy }: AutoCompactStatus, tokens: (value: number) => string): string {
-  const set = lockedBy === undefined ? '' : ` Set by ${lockedBy}.`
-  if (mode === 'window') return `Compacts at about ${tokens(trigger ?? 0)}. ${lockedBy === undefined ? 'Applies to all sessions.' : set.trim()}`
-  if (trigger !== null) return `The engine still compacts at ${tokens(trigger)}.${set}`
-  return mode === 'off' ? `Never compacts by itself.${set}` : `Compacts when the model refuses a message as too long.${set}`
+/** What stands below the choice. `tokens` writes a number as the rest of the popup does. */
+export function explainAutoCompact({ mode, trigger, lockedBy }: AutoCompactStatus, tokens: (value: number) => string, tr: Translate): string {
+  const first = mode === 'window' ? tr('compactsAt', { tokens: tokens(trigger ?? 0) })
+    : trigger !== null ? tr('engineCompactsAt', { tokens: tokens(trigger) })
+      : mode === 'off' ? tr('neverCompacts') : tr('compactsOnRefusal')
+  const second = lockedBy !== undefined ? tr('setBy', { name: lockedBy }) : mode === 'window' ? tr('allSessions') : undefined
+  return second === undefined ? first : tr('sentences', { first, second })
 }

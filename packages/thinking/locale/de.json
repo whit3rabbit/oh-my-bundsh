@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Denkaufwand",
+    "description": "Fügt neben dem Modellnamen einen Schieberegler hinzu, der einstellt, wie lange das Modell vor der Antwort nachdenkt. Weniger ist schneller, mehr hilft bei schweren Problemen. Oder gib /effort ein. Verborgen bei Modellen ohne diese Wahl."
+  }
+}

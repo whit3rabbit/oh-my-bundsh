@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto-Modus",
+    "description": "Ein KI-Modell prüft Aktionen, bevor sie laufen, und fragt dich, bevor eine etwas löscht oder überschreibt. Experimentell. Wähle das Modell unter Einstellungen > Auto-Modus: ein kleines auf deiner Grafikkarte (278 MB) oder ein gehostetes."
+  }
+}

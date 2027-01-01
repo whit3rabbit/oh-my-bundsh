@@ -6,6 +6,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { isSkillName, type SkillCandidate, type SkillProviderControl } from '@deepseek-ai/dsh-skill'
 import { describeSource, parseSource } from './catalog.ts'
 import { digest, readFolder, subtree, write, type Snapshot } from './download.ts'
+import { sayFor } from './language.ts'
 import { checkSkill, plain, renderSkill, type Plugin, type SkillPart } from './plugin.ts'
 import { ask, register, snapshot, withScratch, type Shared } from './shared.ts'
 import type { SkillRecord } from './state.ts'
@@ -191,7 +192,7 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
         if (names.length === 0 && all.length > MAX_CHOICES) throw new Error(`${from} has ${all.length} skills. Name those you want, or "all": ${all.join(', ')}`)
         if (names.length === 0) {
           chosen = all.length === 1 ? all : await ask(ctx, agent, signal, {
-            question: `Which skills of ${from} do you want?`, multiSelect: true,
+            question: sayFor(ctx)('skillsQuestion', { source: from }), multiSelect: true,
             options: [...found].map(([label, { description }]) => ({ label, description: plain(description).slice(0, 200) })),
           })
           if (chosen.length === 0) return 'Nothing was installed.'
@@ -215,9 +216,10 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
     async remove([name], { agent, signal }) {
       if (name === undefined) throw new Error(USAGE)
       const record = added(name)
+      const say = sayFor(ctx)
       if (edited(name, record) && !(await ask(ctx, agent, signal, {
-        question: `You changed the skill ${name} after it was installed. Delete it with your changes?`, options: [{ label: 'Delete' }, { label: 'Keep' }],
-      })).includes('Delete')) return `${name} stays.`
+        question: say('skillDelete', { name }), options: [{ label: say('skillDeleteYes') }, { label: say('skillDeleteNo') }],
+      })).includes(say('skillDeleteYes'))) return `${name} stays.`
       await store.update((state) => {
         rmSync(join(store.skillsFolder, name), { recursive: true, force: true })
         delete state.skills[name]
