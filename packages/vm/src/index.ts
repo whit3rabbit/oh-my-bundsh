@@ -149,9 +149,9 @@ export function apply(ctx: Context, { mirror }: Config): void {
     if (missing.length === 0 && files.ready()) return status()
     return [
       `/vm setup yes downloads ${megabytes(missing.reduce((sum, { bytes }) => sum + bytes, 0))} MB and makes a disk of about 300 MB from it:`,
-      ...missing.map(({ name, url, bytes }) => `- ${name}, ${megabytes(bytes)} MB, from ${url}`),
-      'GitHub sends its files from release-assets.githubusercontent.com. Each file is checked. Later, each server downloads its own packages in the VM, from npm or PyPI, and Python from GitHub.',
-      'The Linux kernel in it is under the GPL-2.0, and its source is at https://github.com/pithings/unkernel.',
+      ...missing.map(({ name, url, bytes }) => `- ${name}, ${bytes < 1e6 ? 'less than 1' : megabytes(bytes)} MB, from ${url}`),
+      'GitHub sends its files from release-assets.githubusercontent.com. Each file is checked. Later, each server downloads its own packages in the VM, from npm, PyPI or a Git server, and Python from GitHub.',
+      'The Linux kernel and Git in it are under the GPL-2.0. Their sources are at https://github.com/pithings/unkernel and https://snapshot.debian.org/package/git/.',
     ].join('\n')
   }
 

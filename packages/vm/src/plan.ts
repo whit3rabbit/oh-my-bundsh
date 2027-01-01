@@ -58,8 +58,11 @@ const COMPILE = `
 for lib in ~/.local/share/uv/python/cpython-*.*.*-*/lib/python3.*; do
   "$lib/../../bin/python3" -m compileall -q -x '/(test|idlelib|tkinter|turtledemo|ensurepip|site-packages)/' "$lib" || true
 done`
+// Of an address, only the install says which package it is. uvx then starts the program of that name.
 const UVX = `set -e
-uv tool install --quiet --compile-bytecode "$@"${COMPILE}`
+uv tool install --quiet --compile-bytecode "$@"
+mkdir -p "$SERVER"
+ln -s ~/.local/bin/"$(ls "$(uv tool dir)" | head -n 1)" "$SERVER/start"${COMPILE}`
 const PYTHON_VERSION = '3.13'
 const PYTHON = `set -e
 uv python install --quiet --default "$1"${COMPILE}`
@@ -68,7 +71,7 @@ uv python install --quiet --default "$1"${COMPILE}`
 const diskOf = (kind: string, spec: string, ...all: unknown[]): string =>
   `${kind}-${spec.replace(/[^\w.-]+/gu, '-').replace(/^-+/u, '').slice(0, 40)}-${createHash('sha256').update(JSON.stringify([spec, ...all])).digest('hex').slice(0, 12)}.img`
 
-/** A package of a registry, not a folder or a file of the project. */
+/** A package of a registry or a Git server, not a folder or a file of the project. */
 const isPackage = (spec: string): boolean => spec !== '' && !/^(?:[./~-]|file:|[a-z]:[\\/])/iu.test(spec)
 
 /** Of `@scope/name@version` and `name@version`. Nothing for an address. */
@@ -94,12 +97,6 @@ export function ofProject(cwd: string): (names: string[]) => boolean {
 /** Variables that name another registry. npx and uvx then start as they are written, with them. */
 export const isSource = (variable: string): boolean => /^(?:npm_config_(?:registry|userconfig)|uv_(?:(?:default_|extra_)?index(?:_url)?|index_\w+|config_file)|pip_(?:extra_)?index_url)$/iu.test(variable)
 
-const GIT = /^(?:git[+:@]|(?:github|gitlab|bitbucket|gist):)|(?:^|[\s@])git\+/iu
-function checkSource(specs: string[], shorthand: boolean): void {
-  const found = specs.find(spec => GIT.test(spec) || (shorthand && /^\w[\w.-]*\/[\w.-]+(?:#|$)/u.test(spec)))
-  if (found !== undefined) throw new Error(`${found} comes from a Git server, and the VM has no Git`)
-}
-
 /**
  * @param local - whether the project has one of these packages or programs itself.
  * @param sourced - whether the server names a registry of its own.
@@ -114,7 +111,6 @@ export function plan(command: string, args: string[], local: (names: string[]) =
       const { values: { package: named }, word, rest } = found
       const packages = named ?? [word]
       const bin = named === undefined ? '' : word
-      checkSource(packages, true)
       const names = [...packages.map(nameOf), ...bin === '' ? [] : [bin]].filter(name => name !== undefined)
       if (packages.every(isPackage) && /^[\w.-]*$/u.test(bin) && !sourced && !local(names)) {
         return {
@@ -129,13 +125,13 @@ export function plan(command: string, args: string[], local: (names: string[]) =
     if (found?.word !== undefined) {
       const { values: { from, with: extra = [], python }, word, rest } = found
       const spec = from?.at(-1) ?? word
-      checkSource([spec, ...extra], false)
+      const address = /^(?:git\+|https?:)/iu.test(word)
       const name = /^[a-z\d][\w.-]*/iu.exec(word)?.[0]
       if (name !== undefined && !sourced && [spec, ...extra].every(isPackage)) {
         const options = [...extra.flatMap(item => ['--with', item]), ...python === undefined ? [] : ['--python', python.at(-1) as string]]
         return {
           install: { disk: diskOf('uvx', spec, options, UVX), what: [spec, ...extra].join(' '), script: UVX, args: [...options, '--', spec] },
-          file: `${GUEST_HOME}/.local/bin/${name}`, args: rest,
+          file: address ? `${SERVER}/start` : `${GUEST_HOME}/.local/bin/${name}`, args: rest,
         }
       }
     }
@@ -147,5 +143,5 @@ export function plan(command: string, args: string[], local: (names: string[]) =
   return { file: command, args }
 }
 
-/** The environment of every install. The name is that of the variable in the script above. */
-export const INSTALL_ENV = { FIND_BIN }
+/** The environment of every install. The names are those of the variables in the scripts above. */
+export const INSTALL_ENV = { FIND_BIN, SERVER }

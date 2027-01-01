@@ -2,10 +2,14 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { DISTRO, KERNEL, NODE, PINS, SERVERS, TEMPLATE, UV, type Pin } from './pins.ts'
+import { DISTRO, KERNEL, PINS, SERVERS, TEMPLATE, type Pin } from './pins.ts'
+import { PREPARE, PREPARE_ENV } from './prepare.ts'
 
-/** Other pins make another VM, with disks of its own. */
-const VERSION = createHash('sha256').update(JSON.stringify(Object.entries(PINS).map(([name, { sha256 }]) => [name, sha256]))).digest('hex').slice(0, 12)
+/** Other pins, or another preparation, make another VM, with disks of its own. */
+const VERSION = createHash('sha256').update(JSON.stringify([Object.entries(PINS).map(([name, { sha256 }]) => [name, sha256]), PREPARE, PREPARE_ENV])).digest('hex').slice(0, 12)
+
+/** The disk holds these once it is prepared. */
+const onlyForSetup = (name: string): boolean => name !== KERNEL && name !== DISTRO
 
 export const megabytes = (bytes: number): number => Math.round(bytes / 1e6)
 
@@ -24,7 +28,7 @@ export class Files {
   /** What setup still has to load. */
   missing(): { name: string; url: string; bytes: number }[] {
     const template = existsSync(join(this.root, TEMPLATE))
-    return Object.entries(this.pins).filter(([name]) => !(template && (name === NODE || name === UV)) && !this.intact(name))
+    return Object.entries(this.pins).filter(([name]) => !(template && onlyForSetup(name)) && !this.intact(name))
       .map(([name, { url, bytes }]) => ({ name, url: this.addressOf(name, url), bytes }))
   }
 
@@ -76,7 +80,7 @@ export class Files {
 
   /** What only the preparation needs, and everything of an earlier version. */
   tidy(): void {
-    for (const name of [NODE, UV]) rmSync(join(this.root, name), { force: true })
+    for (const name of Object.keys(this.pins).filter(onlyForSetup)) rmSync(join(this.root, name), { force: true })
     for (const name of readdirSync(this.folder)) if (name !== VERSION) rmSync(join(this.folder, name), { recursive: true, force: true })
   }
 

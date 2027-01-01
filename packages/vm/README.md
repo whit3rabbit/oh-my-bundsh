@@ -12,7 +12,7 @@ It is off by default.
 
 1. Run `bundsh plugin enable vm` and restart bundsh.
 2. Type `/vm setup`. It lists the files that it needs, with their sizes and addresses. Nothing is downloaded yet.
-3. Type `/vm setup yes`. It downloads 171 MB, checks each file, and prepares a disk of about 300 MB. That took about half a minute after the download.
+3. Type `/vm setup yes`. It downloads 180 MB, checks each file, and prepares a disk of about 350 MB. That took about 20 seconds after the download.
 
 From then on, bundsh offers **MCP servers in a Linux VM** when you [install a plugin](../marketplace/README.md#safety) or open [a project](../marketplace/README.md#mcp-servers-and-hooks-of-a-project) that brings local MCP servers. To move one that you allowed already, run `/marketplace install <plugin>` or `/marketplace project` again and choose it.
 
@@ -44,13 +44,39 @@ From then on, bundsh offers **MCP servers in a Linux VM** when you [install a pl
 - On macOS and Linux, the VM's own process also runs in the engine's sandbox, which lets it write only where it must.
 - **A project cannot be changed from the VM.** A server could otherwise leave a Git hook or a setting there that runs on your computer later.
 
+## Git, with a token
+
+Git is in the VM, so a server can clone and push over HTTPS. Your SSH keys, your SSH agent and the sign-ins of your own Git are not, and stay out.
+
+For a private repository, the server needs a token in its `env`:
+
+```json
+"env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
+```
+
+Git in the VM then uses it by itself, but only for the host that the token belongs to:
+
+| Variable | Host |
+| --- | --- |
+| `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_PERSONAL_ACCESS_TOKEN` | github.com, or the one in `GITHUB_HOST` or `GITHUB_API_URL`, or a `ghe.com` host in `GH_HOST` |
+| `GH_ENTERPRISE_TOKEN` | The one in `GH_HOST` |
+| `GITLAB_TOKEN`, `GLAB_TOKEN`, `GITLAB_PERSONAL_ACCESS_TOKEN` | gitlab.com, or the one in `GITLAB_HOST`, `GITLAB_URI`, `GL_HOST`, `GITLAB_URL` or `GITLAB_API_URL` |
+| `GITEA_TOKEN`, `GITEA_ACCESS_TOKEN` | The one in `GITEA_CLI_HOST`, `GITEA_INSTANCE_URL` or `GITEA_HOST` |
+
+The server must declare the variable with the host too.
+
+- **The server itself can read the token and send it anywhere.** The rule above only keeps Git from giving it to a wrong host. Use a token for one repository, with reading only if that is enough, and one that expires.
+- SSH addresses of github.com and gitlab.com, such as `git@github.com:owner/repo`, are loaded over HTTPS.
+- Your project is read-only, so a server can read its history, but not commit there. It can clone into its own home folder, which is gone when it ends, or into the data folder of its plugin.
+
 ## What does not work
 
 - Servers that open an app or a browser, use Docker, or talk to a program on your computer, such as a database on `localhost`
-- Servers with programs for macOS or Windows in them, and those that build native code: there is no compiler and no Git
+- Servers with programs for macOS or Windows in them, and those that build native code: there is no compiler
 - Servers that keep something outside their data folder, such as a sign-in in the home folder. It is gone when they end
 - Servers that write files into your project, and those that make links in their data folder, for example to install npm packages there
-- Packages from a Git server, such as `npx github:owner/repo` or `uvx --from git+https://...`
+- Packages from a private repository, such as `npx github:owner/private`: an install gets no keys. Public ones work. Some are built during the install, which can take a minute or more
+- Git over SSH, and Git commands that need more of Perl, such as `git send-email`
 - Folders that Linux needs itself, such as those in `/root`, `/var`, `/usr` and `/data`. If you run bundsh as root, its data folder is in `/root`, so no server of a plugin can start
 - `uv run`, which installs again at every start. `uvx` and `npx` do not, unless the package or its registry is the project's own
 - MCP servers that you add on the **MCP** page. They still run on your computer
@@ -78,8 +104,8 @@ Measured on an Apple M4 Max that was busy with other work, and in Docker on the 
 
 | When | Where |
 | --- | --- |
-| `/vm setup yes` | github.com (which sends files from release-assets.githubusercontent.com) and nodejs.org |
-| The first start of a server, and the first after `/vm update` | npm or PyPI, and GitHub for Python itself, from inside the VM |
+| `/vm setup yes` | github.com (which sends files from release-assets.githubusercontent.com), nodejs.org, and snapshot.debian.org for Git |
+| The first start of a server, and the first after `/vm update` | npm, PyPI or the Git server of its package, and GitHub for Python itself, from inside the VM |
 | While a server runs | What the server wants, among public addresses |
 
 Nothing is downloaded at startup, and no update is looked for. With the setting `mirror` of the row `bundsh-vm` in your profile, the setup gets all files from another address, by the names that `/vm setup` shows. They must be the same files: each is compared with a hash in [`src/pins.ts`](src/pins.ts), and the kernel and its system again at every start.
@@ -92,4 +118,4 @@ Everything is in `~/.bundsh/vm`. A new version of bundsh can need another VM. `/
 
 `src` is ours, under the MIT license. `lib/vm-runner.js` is built from it by `bun scripts/build-vm.ts`, together with the SDK of [unkernel](https://github.com/pithings/unkernel) 0.3.0-261211-8c60aa6, which is also under MIT. Its notices are in [`lib/vm-runner.LICENSES.txt`](lib/vm-runner.LICENSES.txt).
 
-The Linux kernel (`unkernel.wasm`) is under the GPL-2.0, and the system beside it holds packages of Debian under their own licenses. bundsh ships neither. You download them from the releases of unkernel, where their source is too.
+The Linux kernel (`unkernel.wasm`) is under the GPL-2.0, and the system beside it holds packages of Debian under their own licenses. bundsh ships neither. You download them from the releases of unkernel, where their source is too. Git (GPL-2.0) and three libraries that it needs come as Debian's own packages from [its archive](https://snapshot.debian.org), which has their sources. The hashes in `pins.ts` are those that Debian signs.

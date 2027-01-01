@@ -42759,15 +42759,21 @@ function guestPath(host) {
 
 // packages/vm/src/pins.ts
 var UNKERNEL = "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6";
+var DEBIAN = "https://snapshot.debian.org/archive/debian/20261231T000000Z/pool/main";
 var KERNEL = "unkernel.wasm";
 var DISTRO = "debian.erofs";
 var NODE = "node.tar.gz";
 var UV = "uv.tar.gz";
+var GIT = ["git.deb", "libcurl3t64-gnutls.deb", "libngtcp2-16.deb", "libngtcp2-crypto-gnutls8.deb"];
 var PINS = {
   [KERNEL]: { url: `${UNKERNEL}/unkernel.wasm`, sha256: "462be42ae29e3b0797dbb49fd55bf1a092d8b7f31c4dcd781c42038edd52d61b", bytes: 13346400 },
   [DISTRO]: { url: `${UNKERNEL}/debian.erofs`, sha256: "15c80aff5089bf6cbcd82964bcecafa1bea5086aa526170bcbd4974b947cdf78", bytes: 77791232 },
   [NODE]: { url: "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz", sha256: "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5", bytes: 63387939 },
-  [UV]: { url: "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-unknown-linux-gnu.tar.gz", sha256: "8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef", bytes: 16372297 }
+  [UV]: { url: "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-unknown-linux-gnu.tar.gz", sha256: "8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef", bytes: 16372297 },
+  [GIT[0]]: { url: `${DEBIAN}/g/git/git_2.47.3-0%2Bdeb13u1_arm64.deb`, sha256: "8c6b1e96b226211260d7814472215a8a1ed38ee37400c421d454391c1807cb5a", bytes: 8665568 },
+  [GIT[1]]: { url: `${DEBIAN}/c/curl/libcurl3t64-gnutls_8.14.1-2%2Bdeb13u7_arm64.deb`, sha256: "313b1cc327ea0233b15e601f267c13a4922839fed8758eb0283553d335e4a0aa", bytes: 354256 },
+  [GIT[2]]: { url: `${DEBIAN}/n/ngtcp2/libngtcp2-16_1.11.0-1%2Bdeb13u1_arm64.deb`, sha256: "1ced2874229e4a503060c244730baf75e61b1d5444472b10e5022f1594f4ab88", bytes: 121080 },
+  [GIT[3]]: { url: `${DEBIAN}/n/ngtcp2/libngtcp2-crypto-gnutls8_1.11.0-1%2Bdeb13u1_arm64.deb`, sha256: "4a220245385ec7222f4a20e444532808b90139b70ea9c7eeab179c927a27b37f", bytes: 28404 }
 };
 var TEMPLATE = "template.img";
 var SERVERS = "servers";
@@ -42817,7 +42823,9 @@ for lib in ~/.local/share/uv/python/cpython-*.*.*-*/lib/python3.*; do
   "$lib/../../bin/python3" -m compileall -q -x '/(test|idlelib|tkinter|turtledemo|ensurepip|site-packages)/' "$lib" || true
 done`;
 var UVX = `set -e
-uv tool install --quiet --compile-bytecode "$@"${COMPILE}`;
+uv tool install --quiet --compile-bytecode "$@"
+mkdir -p "$SERVER"
+ln -s ~/.local/bin/"$(ls "$(uv tool dir)" | head -n 1)" "$SERVER/start"${COMPILE}`;
 var PYTHON_VERSION = "3.13";
 var PYTHON = `set -e
 uv python install --quiet --default "$1"${COMPILE}`;
@@ -42842,12 +42850,6 @@ function ofProject(cwd) {
   };
 }
 var isSource = (variable) => /^(?:npm_config_(?:registry|userconfig)|uv_(?:(?:default_|extra_)?index(?:_url)?|index_\w+|config_file)|pip_(?:extra_)?index_url)$/iu.test(variable);
-var GIT = /^(?:git[+:@]|(?:github|gitlab|bitbucket|gist):)|(?:^|[\s@])git\+/iu;
-function checkSource(specs, shorthand) {
-  const found = specs.find((spec) => GIT.test(spec) || shorthand && /^\w[\w.-]*\/[\w.-]+(?:#|$)/u.test(spec));
-  if (found !== undefined)
-    throw new Error(`${found} comes from a Git server, and the VM has no Git`);
-}
 function plan(command, args, local = () => false, sourced = false) {
   if (/^cmd(?:\.exe)?$/iu.test(command) && /^\/c$/iu.test(args[0] ?? "") && args[1] !== undefined)
     return plan(args[1], args.slice(2), local, sourced);
@@ -42858,7 +42860,6 @@ function plan(command, args, local = () => false, sourced = false) {
       const { values: { package: named }, word, rest } = found;
       const packages = named ?? [word];
       const bin = named === undefined ? "" : word;
-      checkSource(packages, true);
       const names = [...packages.map(nameOf), ...bin === "" ? [] : [bin]].filter((name) => name !== undefined);
       if (packages.every(isPackage) && /^[\w.-]*$/u.test(bin) && !sourced && !local(names)) {
         return {
@@ -42874,13 +42875,13 @@ function plan(command, args, local = () => false, sourced = false) {
     if (found?.word !== undefined) {
       const { values: { from, with: extra = [], python }, word, rest } = found;
       const spec = from?.at(-1) ?? word;
-      checkSource([spec, ...extra], false);
+      const address = /^(?:git\+|https?:)/iu.test(word);
       const name = /^[a-z\d][\w.-]*/iu.exec(word)?.[0];
       if (name !== undefined && !sourced && [spec, ...extra].every(isPackage)) {
         const options = [...extra.flatMap((item) => ["--with", item]), ...python === undefined ? [] : ["--python", python.at(-1)]];
         return {
           install: { disk: diskOf("uvx", spec, options, UVX), what: [spec, ...extra].join(" "), script: UVX, args: [...options, "--", spec] },
-          file: `${GUEST_HOME}/.local/bin/${name}`,
+          file: address ? `${SERVER}/start` : `${GUEST_HOME}/.local/bin/${name}`,
           args: rest
         };
       }
@@ -42891,7 +42892,82 @@ function plan(command, args, local = () => false, sourced = false) {
   }
   return { file: command, args };
 }
-var INSTALL_ENV = { FIND_BIN };
+var INSTALL_ENV = { FIND_BIN, SERVER };
+
+// packages/vm/src/git-token.sh
+var git_token_default = `#!/bin/sh
+# Git in the VM asks this for a password. It answers with a token that the server declared, and only for the host that the
+# token belongs to: any other host would get the secret of that one. Without a clear answer it says nothing. The rules
+# are those of \`envHostOf()\` in the plugin \`git\`, with the names that MCP servers use.
+[ "$1" = get ] || exit 0
+while IFS='=' read -r key value; do
+  case $key in
+    protocol) protocol=$value ;;
+    host) host=$value ;;
+  esac
+done
+[ "$protocol" = https ] && [ -n "$host" ] || exit 0
+
+# The host of an address, or nothing for what is no plain host.
+host_of() {
+  name=\${1#https://}
+  name=$(printf '%s' "\${name%%/*}" | tr '[:upper:]' '[:lower:]')
+  case $name in *[!a-z0-9.:-]*) ;; *) printf '%s' "$name" ;; esac
+}
+give() {
+  [ -n "$1" ] && [ "$2" = "$host" ] || return 0
+  printf 'username=%s\\npassword=%s\\n' "$3" "$1"
+  exit 0
+}
+
+enterprise=$(host_of "$GH_HOST")
+if [ -n "$GITHUB_HOST$GITHUB_API_URL" ]; then
+  github=$(host_of "\${GITHUB_HOST:-$GITHUB_API_URL}")
+  case $github in api.github.com | api.*.ghe.com) github=\${github#api.} ;; esac
+else
+  case $enterprise in *.ghe.com) github=$enterprise ;; *) github=github.com ;; esac
+fi
+give "$GH_TOKEN" "$github" x-access-token
+give "$GITHUB_TOKEN" "$github" x-access-token
+give "$GITHUB_PERSONAL_ACCESS_TOKEN" "$github" x-access-token
+case $enterprise in github.com | *.ghe.com) ;; *) give "$GH_ENTERPRISE_TOKEN" "$enterprise" x-access-token ;; esac
+
+gitlab=$(host_of "\${GITLAB_HOST:-\${GITLAB_URI:-\${GL_HOST:-\${GITLAB_URL:-\${GITLAB_API_URL:-gitlab.com}}}}}")
+give "$GITLAB_TOKEN" "$gitlab" oauth2
+give "$GLAB_TOKEN" "$gitlab" oauth2
+give "$GITLAB_PERSONAL_ACCESS_TOKEN" "$gitlab" oauth2
+
+gitea=$(host_of "\${GITEA_CLI_HOST:-\${GITEA_INSTANCE_URL:-$GITEA_HOST}}")
+give "$GITEA_TOKEN" "$gitea" oauth2
+give "$GITEA_ACCESS_TOKEN" "$gitea" oauth2
+`;
+
+// packages/vm/src/prepare.ts
+var PREPARE = `set -e
+tar -xzf "/setup/$1" -C /usr/local --strip-components=1 --no-same-owner
+tar -xzf "/setup/$2" -C /usr/local/bin --strip-components=1 --no-same-owner
+rm -f /usr/local/CHANGELOG.md /usr/local/README.md
+shift 2
+for package; do dpkg-deb -x "/setup/$package" /; done
+ldconfig
+mkdir -p /usr/local/lib/bundsh
+printf '%s' "$GIT_TOKEN" > /usr/local/lib/bundsh/git-token
+chmod 755 /usr/local/lib/bundsh/git-token
+printf '%s' "$GIT_CONFIG_TEXT" > /etc/gitconfig`;
+var overHttps = (host) => `[url "https://${host}/"]
+	insteadOf = git@${host}:
+	insteadOf = ssh://git@${host}/
+`;
+var PREPARE_ENV = {
+  GIT_TOKEN: git_token_default,
+  GIT_CONFIG_TEXT: `[credential]
+	helper = /usr/local/lib/bundsh/git-token
+${["github.com", "gitlab.com"].map(overHttps).join("")}`
+};
+var CHECK = `set -e
+[ "$(command -v node)" = /usr/local/bin/node ]
+node --version; npm --version; uv --version; git --version
+! ldd /usr/lib/git-core/git-remote-https | grep 'not found'`;
 
 // packages/vm/src/probe.ts
 import { createHash as createHash3 } from "crypto";
@@ -43115,11 +43191,8 @@ async function prepare(root) {
       throw new Error("the kernel has no empty disk");
     await createImageFromKwsparse(partial, datadisk);
     const vm = await boot(root, kernel, await openDisk(partial), { "/setup": { fs: nodeFs(root), readOnly: true } });
-    await run(vm, `set -e
-tar -xzf "/setup/$1" -C /usr/local --strip-components=1 --no-same-owner
-tar -xzf "/setup/$2" -C /usr/local/bin --strip-components=1 --no-same-owner
-rm -f /usr/local/CHANGELOG.md /usr/local/README.md`, [NODE, UV], { user: "root" });
-    await run(vm, 'set -e; [ "$(command -v node)" = /usr/local/bin/node ]; node --version; npm --version; uv --version', []);
+    await run(vm, PREPARE, [NODE, UV, ...GIT], { user: "root", env: PREPARE_ENV });
+    await run(vm, CHECK, []);
     await shutDown(vm);
   });
 }

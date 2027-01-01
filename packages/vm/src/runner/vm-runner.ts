@@ -16,8 +16,9 @@ import { parseArgs } from 'node:util'
 import { bundledBoot, createImageFromKwsparse, createKernel, directBackend, loadKernelModule, nodeFs, openDisk, policyBackend } from 'unkernel/node'
 import { mayReach } from '../address.ts'
 import { guestPath } from '../paths.ts'
-import { DISTRO, KERNEL, NODE, PINS, SERVERS, TEMPLATE, UV } from '../pins.ts'
+import { DISTRO, GIT, KERNEL, NODE, PINS, SERVERS, TEMPLATE, UV } from '../pins.ts'
 import { INSTALL_ENV, isSource, ofProject, plan, type Plan } from '../plan.ts'
+import { CHECK, PREPARE, PREPARE_ENV } from '../prepare.ts'
 import { answerFrom, firstLine, idOf, probeOf, refusalOf } from '../probe.ts'
 import { ENV_PREFIX } from '../shared.ts'
 import { folderFs } from './folder.ts'
@@ -123,12 +124,8 @@ async function prepare(root: string): Promise<void> {
     if (datadisk === undefined) throw new Error('the kernel has no empty disk')
     await createImageFromKwsparse(partial, datadisk)
     const vm = await boot(root, kernel, await openDisk(partial), { '/setup': { fs: nodeFs(root), readOnly: true } })
-    await run(vm, `set -e
-tar -xzf "/setup/$1" -C /usr/local --strip-components=1 --no-same-owner
-tar -xzf "/setup/$2" -C /usr/local/bin --strip-components=1 --no-same-owner
-rm -f /usr/local/CHANGELOG.md /usr/local/README.md`, [NODE, UV], { user: 'root' })
-    // As the normal user, which the servers run as.
-    await run(vm, 'set -e; [ "$(command -v node)" = /usr/local/bin/node ]; node --version; npm --version; uv --version', [])
+    await run(vm, PREPARE, [NODE, UV, ...GIT], { user: 'root', env: PREPARE_ENV })
+    await run(vm, CHECK, [])
     await shutDown(vm)
   })
 }

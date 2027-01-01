@@ -1,4 +1,4 @@
-/** Download the files of the Linux VM (171 MB) into dist/vm-files, for the test of tests/vm.test.ts that starts a real one. */
+/** Download the files of the Linux VM (180 MB) into dist/vm-files, for the test of tests/vm.test.ts that starts a real one. */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
