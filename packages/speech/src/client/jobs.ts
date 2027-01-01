@@ -19,7 +19,8 @@ export function serveJobs(load: (path: string, signal: AbortSignal) => Promise<A
     running.set(id, job)
     let answer: Answer
     try {
-      if (language === undefined && store.getSnapshot().state === undefined) await store.refresh()
+      // Another window may have changed it a moment ago.
+      if (language === undefined) await store.refresh()
       const samples = await readMedia(new Blob([await load(`job/${id}`, job.signal)]), job.signal)
       const text = await transcriber.transcribe(samples, language ?? store.getSnapshot().language, { signal: job.signal })
       answer = text === '' ? { error: 'empty' } : { text }

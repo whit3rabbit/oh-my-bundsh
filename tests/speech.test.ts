@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { serveJobs } from '../packages/speech/src/client/jobs.ts'
+import { SpeechStore } from '../packages/speech/src/client/store.ts'
+import type { Transcriber } from '../packages/speech/src/client/transcriber.ts'
 import { Models } from '../packages/speech/src/models.ts'
 import type { ModelFile } from '../packages/speech/src/models.generated.ts'
 import { languageOf, modelOf, MODELS, type SpeechState } from '../packages/speech/src/shared.ts'
@@ -228,3 +231,47 @@ test.skipIf(process.platform === 'win32')('the agent gets the text of a file in 
     'What was said', 'cannot read the sound of this file', 'was closed'].entries()) expect(results[at + 1]).toContain(text)
   expect(results[8]).toBe('What was said')
 }, 60_000)
+
+test('a file of the agent is heard in the language that is chosen now, also when another window changed it', async () => {
+  let chosen = 'en'
+  let job: ((event: { data: string }) => void) | undefined
+  const heard: string[] = []
+  const answers: unknown[] = []
+  const globals = globalThis as Record<string, unknown>
+  const stand = {
+    EventSource: class { addEventListener(name: string, listener: typeof job): void { if (name === 'job') job = listener } close(): void {} },
+    OfflineAudioContext: class { decodeAudioData = async () => ({ numberOfChannels: 1, length: 1, getChannelData: () => new Float32Array(1) }) },
+    document: { createElement: () => {
+      const media = { duration: 1, onloadedmetadata: undefined as (() => void) | undefined, removeAttribute() {}, load() {}, set src(_: string) { queueMicrotask(() => media.onloadedmetadata?.()) } }
+      return media
+    } },
+    fetch: async (url: string, init: RequestInit) => {
+      if (url.includes('/answer/')) answers.push(JSON.parse(init.body as string))
+      return Response.json({ host: 'models.example', language: chosen, models: {} })
+    },
+  }
+  const before = Object.keys(stand).map(name => [name, globals[name]] as const)
+  Object.assign(globals, stand)
+  const store = new SpeechStore({ settings: { mutate: async () => ({ ok: true }) } }, { getSnapshot: () => ({ active: 'en' }), subscribe: () => () => {} })
+  const transcriber = { transcribe: async (_: unknown, language: string) => { heard.push(language); return language } } as unknown as Transcriber
+  const stop = serveJobs(async () => new ArrayBuffer(8), store, transcriber)
+  const answered = async (count: number): Promise<void> => { for (let tries = 0; answers.length < count && tries < 200; tries++) await Bun.sleep(5) }
+  try {
+    await store.refresh()
+    chosen = 'ja'
+    job!({ data: JSON.stringify({ id: 'a' }) })
+    await answered(1)
+    // What the agent names still counts more.
+    job!({ data: JSON.stringify({ id: 'b', language: 'fr' }) })
+    await answered(2)
+    expect(answers).toEqual([{ text: 'ja' }, { text: 'fr' }])
+    expect(heard).toEqual(['ja', 'fr'])
+  } finally {
+    stop()
+    store.close()
+    for (const [name, old] of before) {
+      if (old === undefined) delete globals[name]
+      else globals[name] = old
+    }
+  }
+})
