@@ -34,7 +34,7 @@ It lists everything that the sidebar can show, each with the key that opens it f
 | New terminal | Ctrl+Backquote | Ctrl+Backquote |
 | Session info | Shift+Cmd+S | Shift+Cmd+S |
 
-Change them under **Settings > General > Keyboard shortcuts**. A tab that is switched off has no key. In a browser on Linux, none of these have a key, because almost all of them belong to the browser there.
+Change them under **Settings > General > Keyboard shortcuts**. **Git** and **Tasks** have no key while they are switched off. Another link keeps its key when you hide it. In a browser on Linux, none of these have a key, because almost all of them belong to the browser there.
 
 ### Files, Git, Tasks and Timeline
 

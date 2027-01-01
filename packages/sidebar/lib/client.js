@@ -31141,6 +31141,10 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		function registerTabShortcut(ctx, descriptor, kind, failed) {
 			const code = descriptor.shortcut;
 			if (code === void 0) return () => {};
+			if (!/^[a-z][a-z0-9-]*$/iu.test(descriptor.id)) {
+				failed(/* @__PURE__ */ new Error(`a tab with a shortcut needs an id of letters, digits and hyphens: ${descriptor.id}`));
+				return () => {};
+			}
 			const title = () => typeof descriptor.title === "function" ? descriptor.title() : descriptor.title;
 			const seat = ctx.inject(["shortcuts", "sidebarRight"], (scope) => {
 				const shortcuts = scope.get("shortcuts");

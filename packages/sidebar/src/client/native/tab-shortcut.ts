@@ -30,6 +30,11 @@ export function registerTabShortcut(ctx: Context, descriptor: TabDescriptor, kin
   const code = descriptor.shortcut
   if (code === undefined)
     return () => {}
+  // The desktop window drops every shortcut of the app when one id has another form.
+  if (!/^[a-z][a-z0-9-]*$/iu.test(descriptor.id)) {
+    failed(new Error(`a tab with a shortcut needs an id of letters, digits and hyphens: ${descriptor.id}`))
+    return () => {}
+  }
   const title = (): string => typeof descriptor.title === 'function' ? descriptor.title() : descriptor.title
   const seat = ctx.inject(['shortcuts', 'sidebarRight'] as never, (scope) => {
     const shortcuts = scope.get('shortcuts') as unknown as { register: (command: Command) => () => void }
