@@ -66,7 +66,8 @@ async function inChrome({ installed, source, locale = 'en-US', language, microph
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale })
     await context.addInitScript(fakeMicrophone, microphone === undefined ? undefined : readFileSync(microphone).toString('base64'))
     const page = await context.newPage()
-    page.setDefaultTimeout(10_000)
+    // These tests run at once, each with a Chrome and a model. On GitHub's computers, a sentence then takes over 10 seconds.
+    page.setDefaultTimeout(30_000)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(url)
@@ -183,7 +184,7 @@ test.concurrent.skipIf(!ready)('understands Chinese on a Chinese page', async ()
     expect(await page.evaluate(([tags, locales]) => locales!.flatMap(locale => tags!.filter(tag => new Intl.DisplayNames([locale], { type: 'language' }).of(tag) === tag && tag !== 'ba')),
       [Object.values(MODELS).flatMap(model => Object.keys(model.languages)), ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']])).toEqual([])
   })
-}, 60_000)
+}, 90_000)
 
 test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites what the user typed meanwhile', async () => {
   await inChrome({ installed: ['en-ru-uk'], microphone: join(clips, 'en.wav') }, async (page) => {
@@ -219,7 +220,7 @@ test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites 
     await page.getByRole('button', { name: 'Skills', exact: true }).first().click()
     await page.waitForFunction(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.every(track => track.readyState === 'ended'))
   })
-}, 60_000)
+}, 90_000)
 
 test.concurrent.skipIf(!ready)('gives the agent the text of a file, and the next tab takes over when one is closed', async () => {
   const cwd = temp()
