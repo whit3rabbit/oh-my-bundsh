@@ -434,7 +434,7 @@ export function PluginApprovalModal({
   preview: PluginPreview | null
   upgrade?: boolean
   onClose: () => void
-  onDecide: (mode: 'all' | 'text-only') => void
+  onDecide: (mode: 'all' | 'vm' | 'text-only') => void
 }) {
   // A composition without a `t` seat (the tests) reads English.
   const tr = useMemo(() => trOf(t), [t])
@@ -454,6 +454,7 @@ export function PluginApprovalModal({
           {preview.skills.length > 0 && (
             <ui.Button variant="outline" onClick={() => onDecide('text-only')}>{tr('skillsOnly')}</ui.Button>
           )}
+          {preview.vmOffered && <ui.Button variant="outline" onClick={() => onDecide('vm')}>{tr('vmServers')}</ui.Button>}
           <ui.Button variant="primary" onClick={() => onDecide('all')}>{tr('allowEverything')}</ui.Button>
         </div>
       )}
@@ -462,6 +463,7 @@ export function PluginApprovalModal({
         <span className="bsm-label">{tr('programsToApprove')}</span>
         <pre className="bsm-pre">{preview.programs.join('\n')}</pre>
       </div>
+      {preview.vmOffered && <p className="bsm-settings-desc" style={{ margin: '10px 0 0' }}>{tr('vmAbout')}</p>}
       {preview.leftOut.length > 0 && (
         <div className="bsm-detail-meta" style={{ marginTop: 10 }}>
           {tr('notLoaded', { list: preview.leftOut.join('; ') })}

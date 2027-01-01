@@ -41,6 +41,8 @@ export interface Plugin {
   hooks: HookPart[]
   /** These are the files of a project that the user opened, not of an installed plugin. */
   project?: true
+  /** Its local servers may run only in the Linux VM. */
+  vm?: true
   /** What bundsh does not run, for the user to know. */
   leftOut: string[]
 }
@@ -281,12 +283,12 @@ export function renderSkill(part: SkillPart, name: string, plugin: Plugin): stri
 }
 
 /** Everything of a plugin that runs on this computer or connects to a server, in full, for the user to judge. */
-export function describePrograms({ servers, hooks }: Plugin, say: Say = inEnglish): string[] {
+export function describePrograms({ servers, hooks, vm }: Plugin, say: Say = inEnglish): string[] {
   const table = (key: 'programSends' | 'programWith', values: Record<string, string>): string => Object.keys(values).length === 0 ? '' : `\n    ${say(key, { values: Object.entries(values).map(([name, value]) => `${plain(name)}=${plain(value)}`).join(', ') })}`
   return [
     ...Object.entries(servers).map(([name, { command, args, env, url, headers }]) => command === undefined
       ? say('programConnects', { name: plain(name), address: plain(url ?? '') }) + table('programSends', headers)
-      : say('programRuns', { name: plain(name), command: [command, ...args].map(word => /^[\w@%+=:,./${}-]+$/u.test(word) ? word : JSON.stringify(plain(word))).join(' ') }) + table('programWith', env)),
+      : say('programRuns', { name: plain(name), command: [command, ...args].map(word => /^[\w@%+=:,./${}-]+$/u.test(word) ? word : JSON.stringify(plain(word))).join(' ') }) + (vm ? ' (in the Linux VM)' : '') + table('programWith', env)),
     ...hooks.map(({ event, matcher, command }) => say('programHook', { event: `${event}${matcher ? ` (${plain(matcher)})` : ''}`, command: plain(command) })),
   ]
 }

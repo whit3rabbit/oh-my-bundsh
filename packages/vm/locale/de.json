@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Linux-VM",
+    "description": "Führt MCP-Server von Plugins und Projekten in einer kleinen Linux-VM aus, getrennt von deinen Dateien und deinem lokalen Netzwerk. /vm setup zeigt, was es lädt (171 MB). Eine zusätzliche Schutzschicht, keine Garantie."
+  }
+}
