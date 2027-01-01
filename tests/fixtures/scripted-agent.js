@@ -6,7 +6,7 @@
  * `Archive this` makes it name itself, and the user archives it after that. The engine does not accept `Refuse this`.
  * With `commands`, the user types slash commands, not a message. The outcome goes to the file named by config.output.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 
@@ -120,7 +120,9 @@ export function apply(ctx, config) {
     })
   }
   void run().catch(error => ({ error: String(error?.stack ?? error) })).then((outcomes) => {
-    writeFileSync(config.output, JSON.stringify(outcomes))
+    // Tests read the file as soon as it exists, so it must never be there without its text.
+    writeFileSync(`${config.output}.tmp`, JSON.stringify(outcomes))
+    renameSync(`${config.output}.tmp`, config.output)
     process.stderr.write('scripted agents finished\n')
   })
 
