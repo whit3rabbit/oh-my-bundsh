@@ -33,8 +33,9 @@ let listeners: (() => void)[]
 let effects: (() => void)[]
 /** The plugin's English dictionary, which the engine's locale service would read. */
 let texts: Record<string, string>
-/** While this is set, the answers to `inspect` wait for it. */
+/** While this is set, the answers to `inspect` and `choose` wait for it. */
 let hold: Promise<void> | undefined
+let held: number
 
 const mine = { format: 'bundsh-theme/v1', name: 'Mine', author: 'Someone', colors: { dark: { bg: '#101418', surface: '#181e24', accent: '#7cc4ff' } } }
 const background = (): string | undefined => layers.get('bundsh-themes')?.['--dsw-alias-bg-base']?.[scheme]
@@ -43,7 +44,7 @@ async function engine(url: string, init?: RequestInit): Promise<Response> {
   const path = new URL(url).pathname.replace('/api/bundsh-themes/', '')
   const body = (init?.body ? JSON.parse(init.body as string) : {}) as { id: string; files: ThemeFile[]; format: ExportFormat; choice: unknown }
   try {
-    if (path === 'inspect') await hold
+    if (hold && (path === 'inspect' || path === 'choose')) { held++; await hold }
     const data = path === 'state' ? library.state()
       : path === 'select' ? await library.select(body.id)
         : path === 'choose' ? await library.choose(body.choice)
@@ -112,6 +113,7 @@ beforeEach(() => {
   library = new ThemeLibrary(new ThemeStore(temp()))
   scheme = 'dark'
   hold = undefined
+  held = 0
   openPage()
 })
 afterEach(closePage)
@@ -291,6 +293,21 @@ test('a background is off until it is chosen, and stays when the theme changes',
   ;(await button('Reset')).click()
   await until(() => library.state().choice.page === 'theme')
   expect(library.state().choice).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
+})
+
+test('the last of two quick choices is the one that is kept, also if the first takes longer to save', async () => {
+  const slow = Promise.withResolvers<void>()
+  hold = slow.promise
+  ;(await option('Page', 'None')).click()
+  await until(() => held === 1)
+  hold = undefined
+  ;(await button('Reset')).click()
+  await until(() => pressed('Page')[0] === 'From the theme')
+  // Time in which a request that does not wait for the first one would be done.
+  await Bun.sleep(100)
+  slow.resolve()
+  await Bun.sleep(100)
+  await until(() => library.state().choice.page === 'theme')
 })
 
 test("a theme's background is shown before it is kept, and the user can turn it off", async () => {
