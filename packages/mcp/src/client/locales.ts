@@ -692,7 +692,7 @@ export const ru: Record<Key, string> = {
   confirmSaveStart: 'Сохранить и запустить',
   confirmTitle: 'Запустить {name}?',
   confirmBody: 'Эта программа работает с вашими разрешениями и вне песочницы: сейчас и при каждом запуске bundsh.',
-  confirmHidden: 'Страница не может показать, что он запускает. Сначала посмотрите этот сервер в cordis.patch.yml.',
+  confirmHidden: 'Страница не может показать, что запускает этот сервер. Сначала посмотрите его в cordis.patch.yml.',
   labelCommand: 'Команда',
   labelProgram: 'Программа',
   labelFolder: 'Папка',

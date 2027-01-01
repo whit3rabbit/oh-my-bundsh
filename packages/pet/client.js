@@ -413,6 +413,8 @@ window.__ModuleLoader__.load({
    listen(document, 'visibilitychange', play)
    listen(still, 'change', restart)
    stops.push(status.subscribe(update), memory.subscribe(() => { place(); load() }))
+   // React draws the rest again when the language changes or its words arrive. The bubble is not a part of it.
+   if (ctx.locale) stops.push(ctx.locale.subscribe(describe))
 
    describe()
    place()

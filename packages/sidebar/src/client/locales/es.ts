@@ -319,7 +319,7 @@ export const es: Record<string, string> = {
   gitStashDropTitle: 'Eliminar stash',
   gitStashDropDesc: 'Esto elimina el stash «{message}» y los cambios que contiene (no se pueden recuperar).',
   gitHooks: 'Hooks del repositorio',
-  gitHooksDesc: 'Programas que Git inicia en un commit o un push. bundsh solo los ejecuta cuando los permites, y vuelve a preguntar si cambia un archivo de aquí.',
+  gitHooksDesc: 'Programas que Git inicia en un commit o un push. bundsh solo los ejecuta después de que los permitas, y vuelve a preguntar si cambia un archivo de aquí.',
   gitHooksWarning: 'Los hooks inician otros scripts, como los de node_modules, que pueden cambiar sin volver a preguntarte. Pueden leer tus archivos y conectarse a la red. Permítelos solo si confías en este repositorio.',
   gitHooksUnconfined: 'bundsh tiene acceso completo, así que estos hooks se ejecutarían sin el sandbox y podrían cambiar cualquiera de tus archivos.',
   gitHooksNone: 'Aquí no hay hooks que Git ejecutaría.',

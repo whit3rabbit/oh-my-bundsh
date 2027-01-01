@@ -938,7 +938,7 @@ export const es: Record<Key, string> = {
   autoUpdate: 'Actualizarlos por mí',
   autoUpdateHint: 'Cuando abres la información de sesión y los precios tienen más de un día. Contacta con models.dev, y no le dice qué modelos usas.',
   ownPrices: 'Tus propios precios',
-  ownHint: 'Para un modelo sin precio, o con otro precio para ti. Van antes de la lista. En dólares estadounidenses por un millón de tokens. Copia el modelo de Uso por modelo en la información de sesión. Sin precios de caché, esos tokens cuentan como entrada.',
+  ownHint: 'Para un modelo sin precio, o con otro precio para ti. Tienen prioridad sobre la lista. En dólares estadounidenses por un millón de tokens. Copia el modelo de Uso por modelo en la información de sesión. Sin precios de caché, esos tokens cuentan como entrada.',
   setPrice: 'Fijar precio',
   ownPriceHint: 'Entrada {input}, salida {output}, lectura de caché {cacheRead}, escritura de caché {cacheWrite}',
   removePrice: 'Quitar el precio de {model}',

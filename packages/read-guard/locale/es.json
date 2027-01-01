@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Leer antes de editar",
-    "description": "Evita que el agente sobrescriba un archivo que no ha leído, o que tú cambiaste desde entonces. El agente lee el archivo y lo intenta de nuevo, así que no tienes que hacer nada."
+    "description": "Evita que el agente sobrescriba un archivo que no ha leído, o que tú cambiaste después de que lo leyera. El agente lee el archivo y lo intenta de nuevo, así que no tienes que hacer nada."
   }
 }

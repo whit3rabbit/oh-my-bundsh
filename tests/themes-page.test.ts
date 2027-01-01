@@ -86,7 +86,7 @@ function openPage(): void {
   factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
     effect: (run: () => (() => void) | undefined) => { const end = run(); if (end) effects.push(end) },
     on: (_event: string, listener: () => void) => { listeners.push(listener) },
-    locale: { register: (_ns: string, dicts: Record<string, Record<string, string>>) => { texts = dicts.en! }, bind: () => (key: string) => texts[key] ?? key },
+    locale: { register: (_ns: string, dicts: Record<string, Record<string, string>>) => { texts = dicts.en! }, bind: () => (key: string, params: Record<string, string | number> = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/gu, (whole, name: string) => String(params[name] ?? whole)) },
     slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: Component) => { if (name === 'settings.section') page = component } },
     theme: {
       getTheme: () => ({ active: { colorScheme: scheme } }),

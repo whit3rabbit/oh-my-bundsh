@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Modo automático",
-    "description": "Um modelo de IA verifica as ações antes da execução e pergunta a você antes que uma exclua ou sobrescreva algo. Experimental. Escolha em Configurações > Modo automático: um pequeno na sua placa de vídeo (278 MB) ou um hospedado."
+    "description": "Um modelo de IA verifica as ações antes da execução e pergunta a você antes que uma exclua ou sobrescreva algo. Experimental. Escolha o modelo em Configurações > Modo automático: um pequeno na sua placa de vídeo (278 MB) ou um hospedado."
   }
 }

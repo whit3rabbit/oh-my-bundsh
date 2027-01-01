@@ -283,8 +283,8 @@ export function Sidebar(props: { ctx: Context, store: SidebarStore }) {
     // state is the whole session state — every field it wraps is fair game
     // for the descriptors' available() callbacks. (The render's own guard
     // sits below every hook; this memo must handle the no-session case
-    // itself.)
-    [state, ctx, shellScope],
+    // itself.) The options hold their titles, so a new language needs new ones.
+    [state, ctx, shellScope, localeRevision],
   )
 
   // Host feeds (sidebar/use-host-feeds.ts): the agent-opens WebSocket push
