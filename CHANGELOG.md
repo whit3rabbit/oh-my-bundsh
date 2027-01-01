@@ -21,6 +21,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Sidebar: windows and cards take the keyboard when they open and give it back when they close. Shift+F10 opens the menu of a tab, a changed file and a commit, also on a Mac. Escape in the message box no longer cancels an upload
 - Files: saving a file without a preview, such as code, keeps the cursor and the undo history. Before, the editor was loaded again after each save
 - Screen readers hear that a file was saved, could not be saved or changed on disk, more results on the pages of the plugins, and which field an error belongs to
+- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
+- Thinking effort: "Provider default" no longer covers the next step below the slider
 
 ## [0.0.8] - 2027-01-01
 

@@ -471,6 +471,7 @@ export function EffortControl({
                     title={choice.description}
                     data-current={index === valueIndex ? '' : undefined}
                     data-edge={edge}
+                    data-below={choice.effort === undefined && choices.length > 4 ? '' : undefined}
                     style={{ '--bundsh-tick': tickT } as CSSProperties}
                     disabled={choices.length <= 1}
                     onClick={() => { commitIndex(index) }}
