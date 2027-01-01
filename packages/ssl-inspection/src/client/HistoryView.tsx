@@ -113,7 +113,7 @@ function Inside({ exchange, close, again, form, tr }: { exchange: Exchange; clos
             : part === 'request'
               ? <><Rows title={tr('headersTitle')} rows={detail.requestHeaders} />{detail.sent && <Content body={detail.sent} tr={tr} />}</>
               : detail.responseHeaders
-                ? <><Rows title={tr('headersTitle')} rows={detail.responseHeaders} />{detail.received && <Content body={detail.received} tr={tr} />}</>
+                ? <><Rows title={tr('headersTitle')} rows={detail.responseHeaders} />{exchange.answer === 'paused' && state === 'open' ? <p>{tr('waitsHint')}</p> : detail.received && <Content body={detail.received} tr={tr} />}</>
                 : <p>{tr('noAnswer')}</p>}
       </div>
       </>}
@@ -125,10 +125,10 @@ interface RowProps { exchange: Exchange; chosen: boolean; bypass: ((host: string
 
 /** Only rows that changed are drawn again. The engine sends the others as the same objects. */
 const Row = memo(function Row({ exchange, chosen, bypass, choose, showPaused, tr }: RowProps) {
-  const { id, method, path = '', intercept, received } = exchange
+  const { id, method, path = '', intercept, answer, received } = exchange
   const { tone } = outcomeOf(exchange)
   const target = targetOf(exchange)
-  const waits = exchange.state === 'open' && intercept === 'paused'
+  const waits = exchange.state === 'open' && (intercept === 'paused' || answer === 'paused')
   return (
     <>
       <tr data-chosen={chosen || undefined} onClick={method === undefined ? undefined : () => { choose(id) }}>
@@ -142,6 +142,7 @@ const Row = memo(function Row({ exchange, chosen, bypass, choose, showPaused, tr
         <td>
           <span className={css.outcome} data-tone={tone}><span className={css.dot} data-tone={tone} aria-hidden="true" />{outcomeText(exchange, tr)}</span>
           {(intercept === 'changed' || intercept === 'forwarded') && <Tag tone="neutral">{tr(intercept === 'changed' ? 'tagChanged' : 'tagForwarded')}</Tag>}
+          {answer === 'changed' && <Tag tone="neutral">{tr('tagAnswerChanged')}</Tag>}
           {exchange.repeated && <Tag tone="neutral">{tr('tagRepeated')}</Tag>}
         </td>
         <td className={css.type} title={exchange.type}>{exchange.type}</td>

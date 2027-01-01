@@ -25,6 +25,7 @@ interface ApiRouteHost {
 }
 
 const headers = { 'cache-control': 'no-store' }
+const NOT_WAITING = 'This does not wait any more.'
 const NOT_KEPT = 'This request cannot be sent again. Either it is not kept any more, or it was too long or not complete.'
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers })
 
@@ -34,7 +35,7 @@ function wrongIn(change: Record<string, unknown>): string | undefined {
   if (mode !== undefined && mode !== 'memory' && mode !== 'saved') return 'mode must be memory or saved.'
   if (port !== undefined && !isPort(port)) return 'The port must be 0, or between 1024 and 65535.'
   for (const [key, value] of Object.entries(rest)) {
-    if (['running', 'autoStart', 'intercepting'].includes(key)) {
+    if (['running', 'autoStart', 'intercepting', 'interceptingAnswers'].includes(key)) {
       if (typeof value !== 'boolean') return `${key} must be true or false.`
     } else if (['passthrough', 'interceptHosts'].includes(key)) {
       if (!Array.isArray(value) || !value.every(host => typeof host === 'string')) return `${key} must be a list of hosts.`
@@ -45,8 +46,8 @@ function wrongIn(change: Record<string, unknown>): string | undefined {
 
 function isEdit(edit: unknown): edit is Edit {
   if (typeof edit !== 'object' || edit === null) return false
-  const { method, path, headers: rows, body } = edit as Record<string, unknown>
-  return [method, path, body].every(value => value === undefined || typeof value === 'string') && (rows === undefined || (Array.isArray(rows) && rows.every((row: unknown) => {
+  const { method, path, status, headers: rows, body } = edit as Record<string, unknown>
+  return (status === undefined || typeof status === 'number') && [method, path, body].every(value => value === undefined || typeof value === 'string') && (rows === undefined || (Array.isArray(rows) && rows.every((row: unknown) => {
     const { name: key, value, from } = (row ?? {}) as Record<string, unknown>
     return typeof key === 'string' && typeof value === 'string' && (from === undefined || Number.isInteger(from))
   })))
@@ -71,7 +72,7 @@ export function apply(ctx: Context): void {
     const { autoStart, port, mode, passthrough, interceptHosts } = settings.saved
     return {
       ...brief(), revision: log.revision, ...proxy.port !== undefined && { port: proxy.port }, platform: process.platform, shell: shellOf(process.platform, process.env.SHELL), wantedPort: port, autoStart, mode, passthrough,
-      intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
+      intercepting: intercept.on, interceptingAnswers: intercept.answers, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
       ...log.since(since), queue: intercept.list(),
     }
   }
@@ -113,7 +114,7 @@ export function apply(ctx: Context): void {
     }
   })
 
-  async function change({ running, intercepting, ...saved }: SettingsChange): Promise<void> {
+  async function change({ running, intercepting, interceptingAnswers, ...saved }: SettingsChange): Promise<void> {
     const before = settings.saved
     settings.set(saved)
     if (settings.saved.mode !== before.mode) {
@@ -123,7 +124,11 @@ export function apply(ctx: Context): void {
     }
     if (intercepting !== undefined) {
       intercept.on = intercepting
-      if (!intercepting) intercept.forwardAll()
+      if (!intercepting) intercept.forwardAll('request')
+    }
+    if (interceptingAnswers !== undefined) {
+      intercept.answers = interceptingAnswers
+      if (!interceptingAnswers) intercept.forwardAll('answer')
     }
     if (running === false) await stop()
     else if (running === true || (proxy.port !== undefined && (settings.saved.mode !== before.mode || settings.saved.port !== before.port))) {
@@ -172,8 +177,9 @@ export function apply(ctx: Context): void {
       return since === log.revision ? new Response(null, { status: 204, headers }) : reply(200, state(since))
     })
     route('GET', PAUSED_ROUTE, (request) => {
-      const paused = intercept.shown(Number(new URL(request.url).searchParams.get('id')))
-      return paused ? reply(200, paused) : reply(404, { error: 'This request does not wait any more.' })
+      const { searchParams } = new URL(request.url)
+      const paused = intercept.shown(Number(searchParams.get('id')), searchParams.get('kind') === 'answer' ? 'answer' : 'request')
+      return paused ? reply(200, paused) : reply(404, { error: NOT_WAITING })
     })
     route('GET', DETAIL_ROUTE, (request) => {
       const { searchParams } = new URL(request.url)
@@ -206,17 +212,18 @@ export function apply(ctx: Context): void {
         settings.set({}, true)
       })
     })
-    post(DECIDE_ROUTE, ({ action, id, edit = {} }) => {
+    // Without a kind it is a request, so that no answer goes that the user did not see.
+    post(DECIDE_ROUTE, ({ action, id, kind = 'request', edit = {} }) => {
       if (action === 'forward-all') intercept.forwardAll()
       else if (action === 'drop-all') intercept.dropAll()
-      else if ((action !== 'forward' && action !== 'drop') || !Number.isInteger(id) || !isEdit(edit)) return reply(400, { error: 'Expected an action and the number of a request.' })
+      else if ((action !== 'forward' && action !== 'drop') || (kind !== 'request' && kind !== 'answer') || !Number.isInteger(id) || !isEdit(edit)) return reply(400, { error: 'Expected an action and the number of a request.' })
       else {
         let found: boolean
-        try { found = action === 'drop' ? intercept.drop(id as number) : intercept.forward(id as number, edit) } catch (reason) {
+        try { found = action === 'drop' ? intercept.drop(id as number, kind) : intercept.forward(id as number, edit, kind) } catch (reason) {
           // It still waits, so the user can correct it.
           return reply(400, { error: (reason as Error).message })
         }
-        if (!found) return reply(404, { error: 'This request does not wait any more.' })
+        if (!found) return reply(404, { error: NOT_WAITING })
       }
       return reply(200, state())
     })

@@ -13,7 +13,7 @@ import net, { type AddressInfo, type Socket } from 'node:net'
 import { TLSSocket } from 'node:tls'
 import type { CertificateAuthority } from './ca.ts'
 import { pairs } from './capture.ts'
-import { apply, MAX_BODY, show, type Intercept, type Outgoing } from './intercept.ts'
+import { apply, MAX_BODY, show, type Answer, type Intercept, type Outgoing } from './intercept.ts'
 import type { Log } from './log.ts'
 import type { Target } from './originals.ts'
 import type { Edit, Exchange, Paused, TlsInfo } from './shared.ts'
@@ -32,6 +32,8 @@ export interface ProxyOptions {
   connectMs?: number
   /** How long a request that the user sent again may take. No program is there that could give up. */
   repeatMs?: number
+  /** How long the body of an answer may take until it is shown without the rest. */
+  answerMs?: number
 }
 
 /** The program that asks. None when the user sends a request again. */
@@ -76,12 +78,14 @@ function tlsOf(socket: TLSSocket, sni: string | undefined): TlsInfo {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === 'string' && value !== '')) as TlsInfo
 }
 
-/** The start of a body, up to `MAX_BODY`. A longer one is stopped there. Undefined when the program gave up. */
-function startOf(request: IncomingMessage, gone: AbortSignal): Promise<{ body: Buffer; whole: boolean } | undefined> {
+/** The start of a body, up to `MAX_BODY` or as much as comes in time. It is stopped there. Undefined when the other side gave up. */
+function startOf(request: IncomingMessage, gone: AbortSignal, ms?: number): Promise<{ body: Buffer; whole: boolean } | undefined> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
     let length = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
     const finish = (whole?: boolean): void => {
+      clearTimeout(timer)
       request.off('data', take).off('end', end).off('error', leave)
       gone.removeEventListener('abort', leave)
       resolve(whole === undefined ? undefined : { body: Buffer.concat(chunks), whole })
@@ -89,13 +93,16 @@ function startOf(request: IncomingMessage, gone: AbortSignal): Promise<{ body: B
     const take = (chunk: Buffer): void => {
       chunks.push(chunk)
       length += chunk.length
-      if (length <= MAX_BODY) return
+      if (length > MAX_BODY) stop()
+    }
+    const stop = (): void => {
       request.pause()
       finish(false)
     }
     const end = (): void => { finish(true) }
     const leave = (): void => { finish() }
     gone.addEventListener('abort', leave, { once: true })
+    if (ms !== undefined) timer = setTimeout(stop, ms)
     request.on('data', take).once('end', end).once('error', leave)
   })
 }
@@ -365,6 +372,8 @@ export class InspectionProxy {
 
   /** Tells the program, too, unless it already has a part of the answer. */
   private fail(exchange: Exchange, response: ServerResponse | undefined, error: string, status = 502, text = `The server cannot be reached: ${error}`): void {
+    // It has its answer, whole or not. Closing the connection now could cut that off.
+    if (exchange.state !== 'open') return
     this.options.log.update(exchange, { state: 'failed', error })
     if (!response) return
     if (response.headersSent) response.destroy()
@@ -436,7 +445,7 @@ export class InspectionProxy {
         this.fail(exchange, response, 'DROPPED', 403, 'Dropped in SSL inspection of bundsh.')
       }
       if (decision.action !== 'forward') return
-      request = decision.request
+      request = decision.value
       log.update(exchange, { method: request.method, intercept: decision.changed ? 'changed' : 'forwarded' })
       log.describe(exchange, request.path, request.headers)
     }
@@ -469,12 +478,17 @@ export class InspectionProxy {
     const server = secure
       ? https.request({ ...options, servername: net.isIP(name) ? '' : name, rejectUnauthorized: true, ...serverCa !== undefined && { ca: serverCa } })
       : http.request(options)
+    /** The server left, so that what it sent does not wait any more. */
+    const lost = new AbortController()
     const failed = (error: unknown): void => {
       this.fail(exchange, response, codeOf(error))
       server.destroy()
+      lost.abort()
     }
     const attempt = <A extends unknown[]>(run: (...args: A) => void) => (...args: A): void => { try { run(...args) } catch (error) { failed(error) } }
-    server.on('error', failed)
+    let coming: IncomingMessage | undefined
+    // A server can close badly after it sent everything, which may still wait for the user.
+    server.on('error', (error) => { if (!coming?.complete) failed(error) })
     // Nobody asked the server for this, and without a listener the request would never end.
     server.on('upgrade', (_, socket) => {
       socket.destroy()
@@ -495,18 +509,21 @@ export class InspectionProxy {
     }
     this.follow(server, exchange, secure ? name : undefined, failed)
     server.on('response', attempt((answer: IncomingMessage) => {
+      coming = answer
       answer.on('error', failed)
+      answer.once('close', () => { if (!answer.complete) failed({ code: 'ECONNRESET' }) })
       const answered = pairs(answer.rawHeaders)
       log.captures.respond(id, answered)
       log.describe(exchange, path, rows, answered)
       log.update(exchange, { status: answer.statusCode ?? 502 })
+      if (program && this.options.intercept.wants(host, 'answer')) {
+        this.pauseAnswer(answer, answered, program, exchange, request, lost.signal).catch(failed)
+        return
+      }
       response?.writeHead(answer.statusCode ?? 502, answer.statusMessage, outgoing(answered))
       // An event stream can start with nothing.
       response?.flushHeaders()
-      answer.on('data', (chunk: Buffer) => { log.add(exchange, 'received', chunk) })
-      answer.once('end', () => { log.update(exchange, { state: 'done' }) })
-      answer.once('close', () => { if (!answer.complete) failed({ code: 'ECONNRESET' }) })
-      if (response) answer.pipe(response)
+      this.passAnswer(answer, response, exchange)
     }))
     if (body.length > 0) {
       log.add(exchange, 'sent', body)
@@ -521,6 +538,54 @@ export class InspectionProxy {
       source.once('end', () => { log.originals.end(id) })
       source.pipe(server)
     }
+  }
+
+  /** The answer as it comes, or what is left of it. */
+  private passAnswer(answer: IncomingMessage, response: ServerResponse | undefined, exchange: Exchange): void {
+    const { log } = this.options
+    answer.on('data', (chunk: Buffer) => { log.add(exchange, 'received', chunk) })
+    answer.once('end', () => { log.update(exchange, { state: 'done' }) })
+    if (response) answer.pipe(response)
+  }
+
+  private async pauseAnswer(answer: IncomingMessage, headers: [string, string][], { response, gone }: Program, exchange: Exchange, request: Outgoing, lost: AbortSignal): Promise<void> {
+    const { log, intercept, answerMs = 10_000 } = this.options
+    const ended = AbortSignal.any([gone, lost])
+    // It goes on for as long as the program listens, so there is nothing to wait for.
+    const start = exchange.type === 'text/event-stream' ? { body: Buffer.alloc(0), whole: false } : await startOf(answer, ended, answerMs)
+    // Whoever ended it has told the other side and the list.
+    if (!start) return
+    log.update(exchange, { answer: 'paused' })
+    const decision = await intercept.holdAnswer(exchange, request, { status: answer.statusCode ?? 502, headers, ...start }, ended)
+    if (decision.action === 'gone') return
+    if (decision.action !== 'forward') {
+      // The program does not get it, but the user can still look.
+      log.captures.add(exchange.id, 'received', start.body)
+      if (decision.action === 'drop') log.update(exchange, { answer: 'dropped' })
+      if (decision.action === 'drop') this.fail(exchange, response, 'DROPPED', 403, 'Dropped in SSL inspection of bundsh.')
+      else this.fail(exchange, response, 'TOO_MANY_PAUSED', 503, 'Too many answers are paused in SSL inspection of bundsh.')
+      answer.destroy()
+      return
+    }
+    const { value, changed } = decision
+    log.update(exchange, { status: value.status, answer: changed ? 'changed' : 'forwarded' })
+    if (changed) {
+      // The details show what the program gets.
+      log.captures.respond(exchange.id, value.headers)
+      log.describe(exchange, request.path, request.headers, value.headers)
+    }
+    response.writeHead(value.status, value.status === answer.statusCode ? answer.statusMessage : http.STATUS_CODES[value.status] ?? '', outgoing(value.headers))
+    response.flushHeaders()
+    if (value.body.length > 0) {
+      log.add(exchange, 'received', value.body)
+      response.write(value.body)
+    }
+    if (!value.whole) {
+      this.passAnswer(answer, response, exchange)
+      return
+    }
+    log.update(exchange, { state: 'done' })
+    response.end()
   }
 
   /** What the connection to the server is, and that it does not take for ever. */

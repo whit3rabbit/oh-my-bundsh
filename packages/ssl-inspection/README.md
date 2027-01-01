@@ -1,6 +1,6 @@
 # @bundsh/ssl-inspection
 
-A proxy on your computer that shows what other programs send over HTTPS: an MCP server, a command, a script or a browser. You can also pause a request, change it or drop it. It is a tool for debugging, and the model gets no tool for it.
+A proxy on your computer that shows what other programs send over HTTPS: an MCP server, a command, a script or a browser. You can also pause a request or its answer, change or drop it, and send a request again. It is a tool for debugging, and the model gets no tool for it.
 
 It is off by default. To turn it on, run `bundsh plugin enable ssl-inspection` and restart `bundsh`. Even then nothing is opened until you turn the proxy on.
 
@@ -51,6 +51,16 @@ Git would save the password of the proxy where it saves yours, such as in the ke
 - A body that is longer than 512 KB, compressed, not text or with Windows line breaks cannot be changed. You can still change the rest.
 - Turning it off forwards what waits. Turning off the proxy, or stopping bundsh, drops it. After a restart it is always off.
 
+### Answers
+
+**Pause answers** does the same with what the servers answer, for the same hosts. It works on its own: requests need not be paused. You can change the status, the headers and the body, for example to see what a program does with an error 500.
+
+- An answer that you leave as it is arrives exactly as the server sent it. A body that you change goes out uncompressed, with its new length.
+- **The server has already handled the request.** Dropping the answer, which gives the program a 403, does not undo that.
+- An event stream waits before its first event. Other answers wait until they are complete, for at most 10 seconds or 512 KB. After that you can change the status and headers, and the rest follows when you press **Forward**.
+- Requests and answers share the list and its limit of 50. If the program or the server leaves, the entry disappears. Many programs give up after some seconds.
+- The answer to a request that you sent again does not wait.
+
 ## Who can use the proxy
 
 It listens only on `127.0.0.1` and asks for a password, which is in the variables on the page. Other users of this computer and websites in your browser do not have it. Requests without it are refused with 407 and do not appear on the page.
@@ -89,4 +99,4 @@ It contacts only the servers that programs ask it for.
 
 ## For developers
 
-`src/proxy.ts` is the proxy, `src/ca.ts` the authority, and `src/intercept.ts` the queue. `src/originals.ts` has the requests with their keys, which must never reach a route. `src/capture.ts` is a copy of the file in `network`, because plugins cannot import each other. Change it there first; a test compares the two. After a change to the page, run `bun scripts/build-ssl-inspection.ts`.
+`src/proxy.ts` is the proxy, `src/ca.ts` the authority, and `src/intercept.ts` the queue of requests and answers. `src/originals.ts` has the requests with their keys, which must never reach a route. `src/capture.ts` is a copy of the file in `network`, because plugins cannot import each other. Change it there first; a test compares the two. After a change to the page, run `bun scripts/build-ssl-inspection.ts`.

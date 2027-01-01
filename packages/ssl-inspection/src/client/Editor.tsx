@@ -1,4 +1,4 @@
-/** The form for a request, whether it waits or is sent again. */
+/** The form for a request, whether it waits or is sent again, and for an answer. */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Edit, Paused } from '../shared.ts'
@@ -19,16 +19,28 @@ function Form({ paused, drafts, name: own, error, buttons, tr }: EditorProps & {
     keep(next)
   }
   const { headers } = draft
+  const isAnswer = paused.kind === 'answer'
   const change = (key: number, next: { name?: string; value?: string }): void => {
     setDraft({ ...draft, headers: headers.map(header => header.key === key ? { ...header, ...next } : header) })
   }
   return (
     <div className={css.inside}>
-      <p className={css.url}><strong>{paused.protocol}://{targetOf(paused)}</strong></p>
-      <div className={css.bar}>
-        <Input className={css.method!} value={draft.method} aria-label={tr('methodAria')} spellCheck={false} onChange={(event) => { setDraft({ ...draft, method: event.target.value }) }} />
-        <Input className={css.grow!} value={draft.path} aria-label={tr('pathAria')} spellCheck={false} onChange={(event) => { setDraft({ ...draft, path: event.target.value }) }} />
-      </div>
+      {isAnswer
+        ? (
+            <>
+              <p className={css.url}><strong>{paused.method}</strong> {paused.protocol}://{targetOf(paused)}{paused.path}</p>
+              <label className={css.bar}>{tr('statusLabel')}<Input className={css.method!} value={draft.status} inputMode="numeric" spellCheck={false} onChange={(event) => { setDraft({ ...draft, status: event.target.value }) }} /></label>
+            </>
+          )
+        : (
+            <>
+              <p className={css.url}><strong>{paused.protocol}://{targetOf(paused)}</strong></p>
+              <div className={css.bar}>
+                <Input className={css.method!} value={draft.method} aria-label={tr('methodAria')} spellCheck={false} onChange={(event) => { setDraft({ ...draft, method: event.target.value }) }} />
+                <Input className={css.grow!} value={draft.path} aria-label={tr('pathAria')} spellCheck={false} onChange={(event) => { setDraft({ ...draft, path: event.target.value }) }} />
+              </div>
+            </>
+          )}
       <section>
         <h3>{tr('headersTitle')}</h3>
         <div className={css.headers}>
@@ -47,9 +59,10 @@ function Form({ paused, drafts, name: own, error, buttons, tr }: EditorProps & {
         {paused.body.text === undefined && paused.body.bytes > 0
           ? <p>{tr('bytesNotText', { bytes: paused.body.bytes.toLocaleString() })}</p>
           : <textarea className={css.text} rows={8} value={draft.body} readOnly={!paused.editable} aria-label={tr('bodyAria')} spellCheck={false} onChange={(event) => { setDraft({ ...draft, body: event.target.value }) }} />}
-        {!paused.editable && <p>{tr('bodyLocked')}</p>}
+        {!paused.editable && <p>{tr(isAnswer ? 'answerLocked' : 'bodyLocked')}</p>}
       </section>
-      <p>{tr('maskedNote')}</p>
+      <p>{tr(isAnswer ? 'answerMasked' : 'maskedNote')}</p>
+      {isAnswer && <p>{tr('answerDrop')}</p>}
       {/* Here, because the top of the page can be out of sight. */}
       {error !== undefined && <p className={css.error} role="alert">{error}</p>}
       <div className={css.bar}>{buttons(() => editOf(draft, paused))}</div>

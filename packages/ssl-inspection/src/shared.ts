@@ -49,6 +49,8 @@ export interface Exchange {
   /** The user sent it from the page. */
   repeated?: true
   intercept?: 'paused' | 'forwarded' | 'changed' | 'dropped'
+  /** The same for the answer. */
+  answer?: 'paused' | 'forwarded' | 'changed' | 'dropped'
 }
 
 export interface Body {
@@ -70,21 +72,25 @@ export interface Detail {
   received?: Body
 }
 
-/** A request that waits, for the list of them. The path is masked. */
-export interface Waiting { id: number; at: number; protocol: 'http' | 'https'; host: string; port: number; method: string; path: string }
+export type Kind = 'request' | 'answer'
+
+/** What waits, for the list of it. The path is masked. */
+export interface Waiting { kind: Kind; id: number; at: number; protocol: 'http' | 'https'; host: string; port: number; method: string; path: string; /** Only of an answer. */ status?: number }
 
 /** All of it, masked like a `Detail`. */
 export interface Paused extends Waiting {
   headers: [string, string][]
   body: Body
-  /** Only text that is all here, and was not compressed, can be changed. */
+  /** Only text that is all here can be changed, and in a request only if it was not compressed. */
   editable: boolean
 }
 
-/** What the user changed. A part that is missing, or that is as it was shown, goes out as the program sent it. */
+/** What the user changed. A part that is missing, or that is as it was shown, goes out as it came. */
 export interface Edit {
   method?: string
   path?: string
+  /** Of an answer, which has no method and path. */
+  status?: number
   /** All headers in their order. `from` is the place of the one that this was in `Paused.headers`. */
   headers?: { name: string; value: string; from?: number }[]
   body?: string
@@ -115,6 +121,7 @@ export interface State extends Brief {
   mode: KeyMode
   passthrough: string[]
   intercepting: boolean
+  interceptingAnswers: boolean
   interceptHosts: string[]
   ca?: CaInfo
   /** The variables that send a program through the proxy. */
@@ -141,5 +148,6 @@ export interface SettingsChange {
   port?: number
   passthrough?: string[]
   intercepting?: boolean
+  interceptingAnswers?: boolean
   interceptHosts?: string[]
 }

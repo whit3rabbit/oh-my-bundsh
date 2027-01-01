@@ -20,7 +20,7 @@ const slots = new Map<string, { options: Registration; component: Component }>()
 const selected: string[] = []
 let window: Window & typeof globalThis
 
-const idle: State = { running: false, waiting: 0, revision: 1, platform: 'darwin', shell: 'posix', wantedPort: 0, autoStart: false, mode: 'memory', passthrough: [], intercepting: false, interceptHosts: [], exchanges: [], whole: true, oldest: 1, queue: [] }
+const idle: State = { running: false, waiting: 0, revision: 1, platform: 'darwin', shell: 'posix', wantedPort: 0, autoStart: false, mode: 'memory', passthrough: [], intercepting: false, interceptingAnswers: false, interceptHosts: [], exchanges: [], whole: true, oldest: 1, queue: [] }
 const running: State = {
   ...idle, running: true, port: 5_000, env: { HTTPS_PROXY: 'http://bundsh:word@127.0.0.1:5000' }, browserFlags: '--flags', login: { user: 'bundsh', password: 'word' },
   ca: { mode: 'memory', subject: 'CN=Test', fingerprint: 'AB:CD', notAfter: '2030-01-01T00:00:00.000Z', certificatePath: '/ca.pem', bundlePath: '/bundle.pem' },
@@ -44,7 +44,7 @@ beforeAll(() => {
     }
     if (route === 'detail') return Response.json(details[query!] ?? { error: 'Not kept.' }, { status: details[query!] ? 200 : 404 })
     if (route === 'paused' || route === 'repeat') {
-      const paused = waits.find(({ id, at }) => query === (route === 'paused' ? `id=${id}` : `id=${id}&at=${at}`))
+      const paused = waits.find(({ id, at, kind }) => query === (route === 'paused' ? `id=${id}&kind=${kind}` : `id=${id}&at=${at}`))
       return Response.json(paused ?? { error: 'Gone.' }, { status: paused ? 200 : 404 })
     }
     if (query === 'brief=1') return Response.json({ running: state.running, waiting: state.waiting })
@@ -181,7 +181,7 @@ test('copies nothing when the proxy does not start', async () => {
 })
 
 test('opens where a request waits, and keeps what was typed during a look at another tab', async () => {
-  const paused: Paused = { id: 7, at: 1, protocol: 'https', host: 'a.example', port: 443, method: 'POST', path: '/v1', headers: [['b', '2']], body: { text: '{}', bytes: 2 }, editable: true }
+  const paused: Paused = { kind: 'request', id: 7, at: 1, protocol: 'https', host: 'a.example', port: 443, method: 'POST', path: '/v1', headers: [['b', '2']], body: { text: '{}', bytes: 2 }, editable: true }
   const older: Paused = { ...paused, id: 6, headers: [['a', '1']] }
   state = { ...running, ...pause(older, paused), exchanges: [row(7, { at: 1, state: 'open', status: undefined, intercept: 'paused' })] }
   await page(async () => {
@@ -198,7 +198,7 @@ test('opens where a request waits, and keeps what was typed during a look at ano
 })
 
 test('sends only what the user changed in a request that waits, and keeps it while the engine is asked again', async () => {
-  const paused: Paused = { id: 7, at: 1, protocol: 'https', host: 'a.example', port: 443, method: 'POST', path: '/v1?key=[masked]', headers: [['x-token', '[masked]'], ['x-token', '[masked]'], ['b', '2']], body: { text: '{}', bytes: 2 }, editable: true }
+  const paused: Paused = { kind: 'request', id: 7, at: 1, protocol: 'https', host: 'a.example', port: 443, method: 'POST', path: '/v1?key=[masked]', headers: [['x-token', '[masked]'], ['x-token', '[masked]'], ['b', '2']], body: { text: '{}', bytes: 2 }, editable: true }
   state = { ...running, ...pause(paused) }
   await page(async () => {
     await click(button('Paused (1)'))
@@ -209,16 +209,16 @@ test('sends only what the user changed in a request that waits, and keeps it whi
     expect(labelled<HTMLInputElement>('Value of b').value).toBe('3')
     refuse = 'This cannot be sent.'
     await click(button('Forward'))
-    expect(sent).toEqual([{ route: 'decide', body: { action: 'forward', id: 7, edit: { headers: [{ name: 'x-token', value: '[masked]', from: 1 }, { name: 'b', value: '3', from: 2 }] } } }])
+    expect(sent).toEqual([{ route: 'decide', body: { action: 'forward', kind: 'request', id: 7, edit: { headers: [{ name: 'x-token', value: '[masked]', from: 1 }, { name: 'b', value: '3', from: 2 }] } } }])
     // It still waits, with what the user typed.
     expect([labelled<HTMLInputElement>('Value of b').value, all('[role=alert]').length]).toEqual(['3', 1])
     refuse = undefined
     state = { ...state, revision: 3, ...pause({ ...paused, id: 8 }) }
     await click(button('Drop'))
-    expect(sent.at(-1)).toEqual({ route: 'decide', body: { action: 'drop', id: 7 } })
+    expect(sent.at(-1)).toEqual({ route: 'decide', body: { action: 'drop', kind: 'request', id: 7 } })
     expect(labelled<HTMLInputElement>('Value of b').value).toBe('2')
     await click(button('Forward'))
-    expect(sent.at(-1)!.body).toEqual({ action: 'forward', id: 8, edit: {} })
+    expect(sent.at(-1)!.body).toEqual({ action: 'forward', kind: 'request', id: 8, edit: {} })
   })
 })
 
@@ -334,7 +334,7 @@ test('shows what is inside beside the list, for the keyboard too, and copies it 
 
 test('sends a request again after the user changed it, once, and opens the new one', async () => {
   state = { ...running, exchanges: [row(3)] }
-  waits = [{ id: 3, at: 3, protocol: 'https', host: 'a.example', port: 443, method: 'GET', path: '/3?key=[masked]', headers: [['b', '2']], body: { text: '', bytes: 0 }, editable: true }]
+  waits = [{ kind: 'request', id: 3, at: 3, protocol: 'https', host: 'a.example', port: 443, method: 'GET', path: '/3?key=[masked]', headers: [['b', '2']], body: { text: '', bytes: 0 }, editable: true }]
   await page(async () => {
     await click(all<HTMLElement>('[data-row]')[0])
     await click(button('Edit and send again'))
@@ -359,5 +359,30 @@ test('sends a request again after the user changed it, once, and opens the new o
     state = { ...state, revision: 3, running: false }
     await settle(1_200)
     expect(button('Edit and send again')).toBeUndefined()
+  })
+})
+
+test('shows an answer that waits as a form of its own, and sends only what the user changed', async () => {
+  const request: Paused = { kind: 'request', id: 5, at: 1, protocol: 'https', host: 'a.example', port: 443, method: 'GET', path: '/v1', headers: [['a', '1']], body: { text: '', bytes: 0 }, editable: true }
+  const answer: Paused = { ...request, kind: 'answer', status: 200, headers: [['content-type', 'text/plain']], body: { text: 'hello', bytes: 5 } }
+  state = { ...running, ...pause(request) }
+  await page(async () => {
+    await click(labelled('Pause answers'))
+    expect(sent).toEqual([{ route: 'settings', body: { interceptingAnswers: true } }])
+    expect(labelled<HTMLInputElement>('Path').value).toBe('/v1')
+    // The answer has the same number as the request that the form was for.
+    state = { ...state, revision: 2, ...pause(answer), interceptingAnswers: true }
+    await click(button('Forward'))
+    expect([labelled('Path'), labelled<HTMLInputElement>('Value of content-type').value]).toEqual([undefined, 'text/plain'] as never)
+    expect(window.document.body.textContent).toContain('The server has already handled the request.')
+    const status = all<HTMLLabelElement>('label').find(({ textContent }) => textContent === 'Status code')!.querySelector('input')!
+    await type(status, '5o3')
+    await type(labelled<HTMLInputElement>('Body'), 'bye')
+    await click(button('Forward'))
+    expect(sent.at(-1)).toEqual({ route: 'decide', body: { action: 'forward', kind: 'answer', id: 5, edit: { status: 0, body: 'bye' } } })
+    state = { ...state, revision: 3, exchanges: [row(5, { state: 'open', answer: 'paused' }), row(4, { answer: 'changed' })] }
+    await settle(1_200)
+    await click(button('Requests'))
+    expect(all('tbody tr').map(({ textContent }) => /paused|This waits|answer changed/u.exec(textContent!)?.[0])).toEqual(['paused', 'This waits', 'answer changed'])
   })
 })
