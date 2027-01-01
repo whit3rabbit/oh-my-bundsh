@@ -562,7 +562,8 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
             role="tab"
             className={`${css.tab} ${tab === id ? css.tabActive : ''}`}
             aria-selected={tab === id}
-            aria-controls={`bundsh-git-panel-${id}`}
+            // The panel may not be there: see below.
+            aria-controls={(id === 'forge' || id === 'worktrees' ? tab === id : state !== null) ? `bundsh-git-panel-${id}` : undefined}
             tabIndex={tab === id ? 0 : -1}
             onClick={() => { setTab(id) }}
           >
