@@ -133,9 +133,9 @@ All 12 bundled pets are generated and packed as multi-view HD `q85` WebP sheets 
 
 ### Skills to use
 
-- **`generate2dsprite`** — master still specs, multi-take generation, targeted edits, chroma-keying, sheet slicing, spill QC, and approval (`master_still.py`, `sheet_qc.py`, `generate2dsprite.py`).
-- **`generate2dmedia`** — capability check (`forge_doctor.py`) and unified image routing (`route_media.py`), which tries configured API keys first and falls back to local CLIs (`Codex (local CLI)`, `Antigravity (local CLI)`, `Grok (local CLI)`).
-- **`video2dsprite`** *(optional)* — use only if animating a character from image-to-video clips instead of anchor-template sprite sheets.
+- **`generate2dsprite`**: master still specs, multi-take generation, targeted edits, chroma-keying, sheet slicing, spill QC, and approval (`master_still.py`, `sheet_qc.py`, `generate2dsprite.py`).
+- **`generate2dmedia`**: capability check (`forge_doctor.py`) and unified image routing (`route_media.py`), which tries configured API keys first and falls back to local CLIs (`Codex (local CLI)`, `Antigravity (local CLI)`, `Grok (local CLI)`).
+- **`video2dsprite`** *(optional)*: use only if animating a character from image-to-video clips instead of anchor-template sprite sheets.
 
 `art/anim/build_pet_sheets.py` looks for those skills under `$FORGE_SKILLS_DIR` if set, otherwise `~/.agents/skills`, `~/.claude/skills`, or `~/.codex/skills`.
 
@@ -165,7 +165,7 @@ Raw candidate runs (`*-gen/`, `*-edit*/`, `raw/`), intermediate slices (`proc/`)
    - Approve with `master_still.py approve --run art/master/<id>-gen --take <N> --output-dir art/master/<id>` and verify `master.json` has `warnings: []`, `opaque_key_px: 0`, `outer_ring_spill_fraction: 0.0`, and `enclosed_key_pockets: 0`.
 3. **Generate and approve the front-view master (`facing: front`)**:
    - Write `art/specs/<id>-front.json` referencing `../master/<id>/master.png` as `identity_ref` so both views share identical colors, markings, and shading.
-   - Generate 1–2 takes, visually verify identity lock, and approve into `art/master/<id>-front`.
+   - Generate 1 or 2 takes, visually verify identity lock, and approve into `art/master/<id>-front`.
 4. **Generate, QC, and pack all 9 animation rows**:
    - Add `<id>` to `PET_META` in `art/anim/build_pet_sheets.py` (all 8 source sheets pack into 9 rows, with row 3 `running-left` mirrored horizontally from row 2 `running-right`).
    - Run `python3 art/anim/build_pet_sheets.py --pets <id> --jobs 2`.
@@ -181,9 +181,9 @@ Raw candidate runs (`*-gen/`, `*-edit*/`, `raw/`), intermediate slices (`proc/`)
 
 - **Pick the right chroma-key color:** use `#00FF00` green for red, pink, crimson, purple, or warm-flame pets (`biscuit`, `ember`, `pinch`, `squish`, `fire-goat`, `neko-princess`); use `#FF00FF` magenta for green, blue, or dark/neutral pets (`rex`, `chomp`, `otto`, `waddle`, `zoom`, `whale`). `make_anchor_layout.py` only supports `#FF00FF`, so `build_pet_sheets.py` generates key-aware anchor templates directly in Pillow.
 - **`style_ref` uses `do_not_copy`**, not `dont_copy` (`master_still.py` rejects unknown keys).
-- **Characters with built-in flames or FX:** `build_pet_sheets.py` includes `NO fire, NO flames` by default. Set `"allow_body_flames": True` in `PET_META` (as `fire-goat` does) and describe flames as crisp, solid, opaque cel-shaded shapes inside dark outlines — banning translucent glow, smoke wisps, and detached sparks so keying stays clean.
+- **Characters with built-in flames or FX:** `build_pet_sheets.py` includes `NO fire, NO flames` by default. Set `"allow_body_flames": True` in `PET_META` (as `fire-goat` does) and describe flames as crisp, solid, opaque cel-shaded shapes inside dark outlines, and ban translucent glow, smoke wisps, and detached sparks so keying stays clean.
 - **Un-anchored `jumping` row can draw larger:** `jumping` runs without an anchor template so it has vertical leap freedom. `build_pet_sheets.py` normalizes its scale from its own frame 0 height and clamps placed frames within `[4, 204]` px so ears, horns, and fins never clip. Use `--pack-only` to repack after tuning without regenerating raw art.
-- **Rate limits and resume safety:** keep `--jobs 2` with `Codex (local CLI)`. If a run hits `RATE_LIMIT`, leave `art/anim/<id>/raw/` in place — rerunning skips existing raw and processed sheets automatically.
+- **Rate limits and resume safety:** keep `--jobs 2` with `Codex (local CLI)`. If a run hits `RATE_LIMIT`, leave `art/anim/<id>/raw/` in place. Rerunning skips existing raw and processed sheets automatically.
 - **No local paths or scratch dumps in Git:** never commit `.forge/`, `raw/`, `proc/`, `templates/`, or `*-gen/`, and check that tracked files contain no local absolute paths (`/Users/...`).
 - **Keep docs and tests in sync:** do not alter the 9-row table format above (`tests/pet.test.ts` parses it against `packages/pet/client.js`). Always update `README.md` and `README.zh.md` together. In a fresh worktree, `tests/pet.test.ts` needs `git submodule update --init --depth 1` and `bun run engine:build` before running end-to-end.
 

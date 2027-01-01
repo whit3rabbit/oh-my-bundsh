@@ -77,9 +77,9 @@ test('the engine lists and serves the pets on this computer, and no other file',
 
 test('Petdex is asked only while it is connected, and what it sends is not trusted', async () => {
   const good = readFileSync(sheetOf('otto'))
-  const preview = Buffer.from(good)
-  // The size in the header of a lossless WebP: 1152x208.
-  preview.writeUInt32LE((1152 - 1 | 208 - 1 << 14 | preview.readUInt32LE(21) & 0xF0000000) >>> 0, 21)
+  // The header of a lossless WebP of 1152x208. The bundled sheets are lossy, so they do not cover this format.
+  const preview = Buffer.concat([Buffer.from('RIFF0000WEBPVP8L0000/', 'latin1'), Buffer.alloc(64)])
+  preview.writeUInt32LE(1152 - 1 | 208 - 1 << 14, 21)
   const asked: string[] = []
   const other = Bun.serve({ port: 0, fetch: ({ url }) => { asked.push(`other ${url}`); return new Response(good) } })
   const petdex = Bun.serve({
