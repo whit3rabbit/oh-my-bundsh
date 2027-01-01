@@ -17,7 +17,7 @@ export const inject = ['webServer']
 
 export function apply(ctx: Context, config: Live): void {
   const models = new Models(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'speech'), config.source)
-  const routes = new Routes(models)
+  const routes = new Routes(models, () => config.language.get())
   ctx.effect(() => () => { models.close() }, 'bundsh-speech: downloads')
   ctx.effect(() => (ctx as unknown as { webServer: WebServer }).webServer.register({
     kind: 'prefix', auth: 'required', path: ROUTE,

@@ -31,7 +31,7 @@ export const MODELS: Readonly<Record<string, ModelFile>> = {
   "ja": { sha256: 'a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7', bytes: 38764152, languages: { "ja": "ja" } },
   "yue": { sha256: '8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e', bytes: 39728127, languages: { "yue": "yue" } },
   "ko": { sha256: '90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0', bytes: 37771646, languages: { "ko": "ko" } },
-  "ar": { sha256: 'ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3', bytes: 31288180, languages: { "ar": "ar", "ar-EG": "ar-EG", "apc": "ar-Levantine", "afb": "ar-Gulf", "ar-IQ": "ar-IQ", "ar-MA": "ar-MA", "ar-DZ": "ar-DZ", "ar-TN": "ar-TN", "ar-LY": "ar-LY", "ar-SD": "ar-SD", "ar-YE": "ar-YE", "ar-MR": "ar-MR" } },
+  "ar": { sha256: 'ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3', bytes: 31288180, languages: { "ar": "ar", "ar-EG": "ar-EG", "ar-LB": "ar-Levantine", "ar-AE": "ar-Gulf", "ar-IQ": "ar-IQ", "ar-MA": "ar-MA", "ar-DZ": "ar-DZ", "ar-TN": "ar-TN", "ar-LY": "ar-LY", "ar-SD": "ar-SD", "ar-YE": "ar-YE", "ar-MR": "ar-MR" } },
   "fa": { sha256: '88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f', bytes: 35815690, languages: { "fa": "fa" } },
   "am": { sha256: '51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827', bytes: 36730123, languages: { "am": "am" } },
   "ku": { sha256: '142e1985f19571e75761fecd7d40d27d67f6c21090e4245cdebbb28205b08ae8', bytes: 36787158, languages: { "kmr": "ku-Kurmanji", "ckb": "ku-Sorani" } },

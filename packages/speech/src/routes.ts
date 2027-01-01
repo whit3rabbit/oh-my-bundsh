@@ -15,7 +15,7 @@ export interface WebServer {
 }
 
 export class Routes {
-  constructor(private readonly models: Models) {}
+  constructor(private readonly models: Models, private readonly language: () => string) {}
 
   /** Only the user may use this: a guest of a shared session must not start downloads. */
   async handle(req: IncomingMessage, res: ServerResponse, peer?: { principal: { kind: string } }): Promise<void> {
@@ -51,7 +51,7 @@ export class Routes {
   }
 
   #state(res: ServerResponse): void {
-    const state: SpeechState = { host: this.models.host, models: this.models.list() }
+    const state: SpeechState = { host: this.models.host, language: this.language(), models: this.models.list() }
     end(res, 200, JSON.stringify(state), 'application/json')
   }
 }

@@ -28,6 +28,8 @@ export interface ModelState {
 export interface SpeechState {
   /** Where a download comes from, such as `huggingface.co`. */
   readonly host: string
+  /** The language that the user chose. Empty is that of the page. */
+  readonly language: string
   readonly models: Readonly<Record<string, ModelState>>
 }
 

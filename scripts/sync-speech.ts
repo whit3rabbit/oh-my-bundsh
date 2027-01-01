@@ -14,7 +14,7 @@ const MODELS = '688bb321efd4609a4ff1378647faba0a6ce4e48e'
 
 /** Names that no browser knows, as language tags that it does. Null leaves one out: it is a spelling of another. */
 const TAGS: Record<string, string | null> = {
-  'no-Bokmål': 'nb', 'no-Nynorsk': 'nn', 'ku-Kurmanji': 'kmr', 'ku-Sorani': 'ckb', 'ar-Levantine': 'apc', 'ar-Gulf': 'afb',
+  'no-Bokmål': 'nb', 'no-Nynorsk': 'nn', 'ku-Kurmanji': 'kmr', 'ku-Sorani': 'ckb', 'ar-Levantine': 'ar-LB', 'ar-Gulf': 'ar-AE',
   'hi-Deva': null, 'mr-Deva': null, 'ja-Hira': null, 'ja-Kana': null, 'uz-Latin-Russian': null,
 }
 

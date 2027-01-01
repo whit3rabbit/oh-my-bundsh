@@ -1,0 +1,210 @@
+/** Speech in a real Chrome, with the real models: the microphone, files, and the download before both. Needs `bun scripts/speech-models.ts`. */
+import { expect, test } from 'bun:test'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium, type Page } from 'playwright-core'
+import { MODELS } from '../packages/speech/src/models.generated.ts'
+import { INCLUDED, MODELS_DIR } from '../scripts/speech-models.ts'
+import { freshEnv, launch, temp } from './helpers.ts'
+
+const clips = join(import.meta.dir, 'fixtures/speech')
+const ready = INCLUDED.every(id => existsSync(join(MODELS_DIR, `${id}.tzf.gz`)))
+// A computer without the models skips this file, but not our checks on GitHub.
+if (!ready && process.env.CI) throw new Error('Run: bun scripts/speech-models.ts')
+
+interface Setup {
+  /** Models that are there from the start. The others come from `source`. */
+  installed: string[]
+  source?: string
+  locale?: string
+  /** What the microphone hears. Without it, the user refuses. */
+  microphone?: string
+}
+
+/**
+ * Chrome's own fake microphone never answers without a window on a Mac. So this replaces the one call that opens the
+ * microphone, in the page. `window.tracks` tells whether it was let go.
+ */
+function fakeMicrophone(recording: string | undefined): void {
+  const tracks: MediaStreamTrack[] = []
+  Object.assign(window, { tracks })
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (recording === undefined) throw new DOMException('Permission denied', 'NotAllowedError')
+    const context = new AudioContext()
+    const source = context.createBufferSource()
+    source.buffer = await context.decodeAudioData(Uint8Array.fromBase64(recording).buffer)
+    source.loop = true
+    const { stream } = source.connect(context.createMediaStreamDestination())
+    source.start()
+    tracks.push(...stream.getTracks())
+    return stream
+  }
+}
+
+/** Opens the app in the host's Chrome with a new session in a project. */
+async function inChrome({ installed, source, locale = 'en-US', microphone }: Setup, work: (page: Page) => Promise<void>): Promise<void> {
+  const executablePath = process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : Bun.which('google-chrome') ?? Bun.which('chromium') ?? Bun.which('chromium-browser') ?? undefined
+  const browser = await chromium.launch({ executablePath })
+  const env = freshEnv({ HOME: temp() })
+  const models = join(env.BUNDSH_HOME!, 'speech')
+  mkdirSync(models, { recursive: true })
+  for (const id of installed) copyFileSync(join(MODELS_DIR, `${id}.tzf.gz`), join(models, `${id}.${MODELS[id]!.sha256.slice(0, 12)}.tzf.gz`))
+  const patch = join(temp(), 'patch.yml')
+  writeFileSync(patch, JSON.stringify(source === undefined ? [] : [{ id: 'bundsh-speech', config: { source } }]))
+  const app = launch({ env, args: ['--patch', patch] })
+  try {
+    await app.until('dsh web: http')
+    const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())![1]!
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale })
+    await page.addInitScript(fakeMicrophone, microphone === undefined ? undefined : readFileSync(microphone).toString('base64'))
+    page.setDefaultTimeout(10_000)
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto(url)
+    await page.getByRole('button', { name: locale === 'en-US' ? 'Later' : '稍后', exact: true }).click()
+    await work(page).catch(async (error: unknown) => { throw new Error(`The page shows: ${await page.locator('[data-speech]').allInnerTexts()}. It reported: ${errors}`, { cause: error }) })
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all([browser.close(), app.stop()])
+  }
+}
+
+const row = (page: Page, phase: string) => page.locator(`[data-speech=${phase}]`)
+const box = (page: Page) => page.locator('[contenteditable=true], textarea').last()
+const text = (page: Page): Promise<string> => box(page).innerText()
+
+test.concurrent.skipIf(!ready)('dictates into the message, after the model was downloaded on a click', async () => {
+  const requests: string[] = []
+  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (request) => {
+    const { pathname } = new URL(request.url)
+    requests.push(pathname)
+    return new Response(Bun.file(join(MODELS_DIR, pathname)))
+  } })
+  try {
+    await inChrome({ installed: [], source: `http://127.0.0.1:${server.port}`, microphone: join(clips, 'en.wav') }, async (page) => {
+      const record = page.getByRole('button', { name: 'Record speech' })
+      await box(page).click()
+      await page.keyboard.type('Quote: ')
+      await record.click()
+      // It names the size and the host, and waits.
+      await page.getByText(`English needs a download: 33 MB from 127.0.0.1:${server.port}.`).waitFor()
+      expect(requests).toEqual([])
+      await row(page, 'model').getByRole('button', { name: 'Download' }).click()
+      await record.waitFor()
+      expect(requests).toEqual(['/en-ru-uk.tzf.gz'])
+
+      // The microphone is the recording, over and over.
+      await record.click()
+      await row(page, 'recording').waitFor()
+      await Bun.sleep(9000)
+      await page.getByRole('button', { name: 'Stop and insert the text' }).click()
+      await record.waitFor()
+      expect(await text(page)).toMatch(/^Quote: .*your country can do for you/su)
+    })
+  } finally { await server.stop(true) }
+}, 90_000)
+
+/** Whether a track of the microphone is still on. */
+const listening = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.some(track => track.readyState === 'live'))
+
+/** Chooses it with the + menu, as a user does. */
+async function transcribe(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }, menu = 'Transcribe a file'): Promise<void> {
+  await page.getByRole('button', { name: menu === 'Transcribe a file' ? 'Add files or run commands' : '添加文件或调用指令' }).click()
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByText(menu, { exact: true }).click()])
+  await chooser.setFiles(file)
+}
+
+/** A WAV file of `seconds`, which repeats `samples` of 16 bits. */
+function wave(samples: Buffer, seconds: number, rate = 16_000): Buffer {
+  const data = Buffer.alloc(seconds * rate * 2, samples)
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(data.length + 36, 4)
+  header.write('WAVEfmt ', 8)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(data.length, 40)
+  return Buffer.concat([header, data])
+}
+const named = (name: string, buffer: Buffer) => ({ name, mimeType: 'audio/wav', buffer })
+
+test.concurrent.skipIf(!ready)('turns files into text, and says why it cannot', async () => {
+  await inChrome({ installed: ['en-ru-uk'] }, async (page) => {
+    const says = (words: string) => row(page, 'message').getByText(words).waitFor()
+    await transcribe(page, join(clips, 'en.mp4'))
+    await page.getByRole('button', { name: 'Record speech' }).waitFor()
+    expect(await text(page)).toContain('your country can do for you')
+
+    await transcribe(page, named('broken.wav', Buffer.from('not a recording')))
+    await says('The browser cannot read the sound of this file.')
+    await page.keyboard.press('Escape')
+    await transcribe(page, named('quiet.wav', wave(Buffer.alloc(2), 3)))
+    await says('No speech was heard.')
+    await page.keyboard.press('Escape')
+    await transcribe(page, named('long.wav', wave(Buffer.alloc(2), 1801, 3000)))
+    await says('The file is longer than 30 minutes.')
+    await page.keyboard.press('Escape')
+    // Without a microphone, the row says so, and the next try starts from there.
+    await page.getByRole('button', { name: 'Record speech' }).click()
+    await says('The microphone is not allowed.')
+    await page.keyboard.press('Escape')
+
+    // A long text would hide the message, so it becomes a file.
+    const speech = readFileSync(join(clips, 'en.wav')).subarray(44)
+    const before = await text(page)
+    await transcribe(page, named('A speech.wav', wave(speech, 430)))
+    await row(page, 'working').getByText('Transcribing A speech.wav…').waitFor()
+    await page.getByText('A speech.txt').waitFor({ timeout: 90_000 })
+    expect(await text(page)).toBe(before)
+  })
+}, 150_000)
+
+test.concurrent.skipIf(!ready)('understands Chinese on a Chinese page', async () => {
+  await inChrome({ installed: INCLUDED, locale: 'zh-CN' }, async (page) => {
+    await transcribe(page, join(clips, 'zh.webm'), '转写文件')
+    await page.getByRole('button', { name: '录制语音' }).waitFor()
+    expect(await text(page)).toMatch(/大多数单词的发音与拼写完全相同/u)
+    // The browser knows every language by name, in each language of the page. Only `ba` has its name from names.ts.
+    expect(await page.evaluate(([tags, locales]) => locales!.flatMap(locale => tags!.filter(tag => new Intl.DisplayNames([locale], { type: 'language' }).of(tag) === tag && tag !== 'ba')),
+      [Object.values(MODELS).flatMap(model => Object.keys(model.languages)), ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']])).toEqual([])
+  })
+}, 60_000)
+
+test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites what the user typed meanwhile', async () => {
+  await inChrome({ installed: ['en-ru-uk'], microphone: join(clips, 'en.wav') }, async (page) => {
+    const record = page.getByRole('button', { name: 'Record speech' })
+    expect(await listening(page)).toBe(false)
+    await record.click()
+    await row(page, 'recording').waitFor()
+    expect(await listening(page)).toBe(true)
+    await page.keyboard.press('Escape')
+    await record.waitFor()
+    expect(await listening(page)).toBe(false)
+
+    await record.click()
+    await row(page, 'recording').waitFor()
+    await box(page).click()
+    await page.keyboard.type('Typed meanwhile. ')
+    await Bun.sleep(8000)
+    await page.getByRole('button', { name: 'Stop and insert the text' }).click()
+    await row(page, 'message').getByText('The message changed meanwhile.').waitFor()
+    expect(await listening(page)).toBe(false)
+    expect((await text(page)).trim()).toBe('Typed meanwhile.')
+    await page.getByRole('button', { name: 'Insert', exact: true }).click()
+    await record.waitFor()
+    expect(await text(page)).toMatch(/^Typed meanwhile\. .*your country/su)
+
+    // On another page, nobody would see that it still records.
+    await record.click()
+    await row(page, 'recording').waitFor()
+    await page.getByRole('button', { name: 'Skills', exact: true }).first().click()
+    await page.waitForFunction(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.every(track => track.readyState === 'ended'))
+  })
+}, 60_000)
