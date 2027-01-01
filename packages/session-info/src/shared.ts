@@ -136,7 +136,13 @@ export interface PromptEntry extends Base {
   contentChars: number
 }
 export interface ToolsEntry extends Base { kind: 'tools'; added: readonly string[]; removed: readonly string[] }
-export interface CompactionEntry extends Base { kind: 'compaction'; shadowedTokens: number }
+export interface CompactionEntry extends Base {
+  kind: 'compaction'
+  shadowedTokens: number
+  /** What writing the summary used, with the requests that failed first. */
+  usage: Usage
+  cost: number | null
+}
 export interface RetryEntry extends Base { kind: 'retry'; retry: number }
 export interface OtherEntry extends Base { kind: 'other' }
 
@@ -153,7 +159,7 @@ export interface Page { entries: readonly Entry[]; more: boolean }
 
 /** What a marker row says happened between the calls. */
 export type Marker =
-  | { kind: 'compaction'; shadowedTokens: number }
+  | { kind: 'compaction'; shadowedTokens: number; usage: Usage; cost: number | null }
   | { kind: 'prompt'; set: readonly string[]; retired: readonly string[]; chars: number }
   | { kind: 'tools'; added: readonly string[]; removed: readonly string[] }
   | { kind: 'retry'; retry: number }
