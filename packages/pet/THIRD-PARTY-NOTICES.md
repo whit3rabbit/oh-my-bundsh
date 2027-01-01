@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-The code of this package and the pets **whale** and **fire-goat** are ours, under the MIT license in `LICENSE`. The bundled **whale** is our high-resolution multi-view WebP sheet; `scripts/draw-whale.ts` holds the original pixel whale generator.
+The code of this package and the pets **whale**, **fire-goat** and **neko-princess** are ours, under the MIT license in `LICENSE`. The bundled **whale** is our high-resolution multi-view WebP sheet; `scripts/draw-whale.ts` holds the original pixel whale generator.
 
 ## Nine pets by devkancheti4-design
 

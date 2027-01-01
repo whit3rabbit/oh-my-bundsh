@@ -6,6 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - **Pet:** high-resolution HD sprite sheets are now rendered smoothly (`image-rendering: auto`), while pixel-art sheets keep crisp edges (`image-rendering: pixelated`). Upgraded all ten original bundled pets (`whale`, `biscuit`, `chomp`, `ember`, `otto`, `pinch`, `rex`, `squish`, `waddle`, and `zoom`) to multi-view HD WebP sheets (front view for `idle`, `waving`, `waiting`, and `review`; side view for movement and actions).
 - **Pet:** added **Fire Goat** (`fire-goat`) for the 2027 Year of the Fire Goat.
+- **Pet:** added **Neko Princess** (`neko-princess`).
 
 ## [0.0.8] - 2026-12-31
 

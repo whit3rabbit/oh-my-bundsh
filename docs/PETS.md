@@ -129,7 +129,7 @@ Each has a `spritesheet.webp` or `spritesheet.png`, and may have a `pet.json`. A
 
 ## Generating pets with an LLM
 
-All 11 bundled pets are generated and packed as multi-view HD `q85` WebP sheets (`1536 x 1872`). If another LLM or contributor adds a new pet or re-illustrates an existing one, use these skills and workflow.
+All 12 bundled pets are generated and packed as multi-view HD `q85` WebP sheets (`1536 x 1872`). If another LLM or contributor adds a new pet or re-illustrates an existing one, use these skills and workflow.
 
 ### Skills to use
 
@@ -179,7 +179,7 @@ Raw candidate runs (`*-gen/`, `*-edit*/`, `raw/`), intermediate slices (`proc/`)
 
 ### Gotchas and pitfalls
 
-- **Pick the right chroma-key color:** use `#00FF00` green for red, pink, crimson, purple, or warm-flame pets (`biscuit`, `ember`, `pinch`, `squish`, `fire-goat`); use `#FF00FF` magenta for green, blue, or dark/neutral pets (`rex`, `chomp`, `otto`, `waddle`, `zoom`, `whale`). `make_anchor_layout.py` only supports `#FF00FF`, so `build_pet_sheets.py` generates key-aware anchor templates directly in Pillow.
+- **Pick the right chroma-key color:** use `#00FF00` green for red, pink, crimson, purple, or warm-flame pets (`biscuit`, `ember`, `pinch`, `squish`, `fire-goat`, `neko-princess`); use `#FF00FF` magenta for green, blue, or dark/neutral pets (`rex`, `chomp`, `otto`, `waddle`, `zoom`, `whale`). `make_anchor_layout.py` only supports `#FF00FF`, so `build_pet_sheets.py` generates key-aware anchor templates directly in Pillow.
 - **`style_ref` uses `do_not_copy`**, not `dont_copy` (`master_still.py` rejects unknown keys).
 - **Characters with built-in flames or FX:** `build_pet_sheets.py` includes `NO fire, NO flames` by default. Set `"allow_body_flames": True` in `PET_META` (as `fire-goat` does) and describe flames as crisp, solid, opaque cel-shaded shapes inside dark outlines — banning translucent glow, smoke wisps, and detached sparks so keying stays clean.
 - **Un-anchored `jumping` row can draw larger:** `jumping` runs without an anchor template so it has vertical leap freedom. `build_pet_sheets.py` normalizes its scale from its own frame 0 height and clamps placed frames within `[4, 204]` px so ears, horns, and fins never clip. Use `--pack-only` to repack after tuning without regenerating raw art.

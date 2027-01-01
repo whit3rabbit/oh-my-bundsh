@@ -301,7 +301,7 @@ describe('the pets that come with it', () => {
     for (const id of bundled) {
       const pet = JSON.parse(readFileSync(join(root, 'pets', id, 'pet.json'), 'utf8')) as Record<string, string>
       expect(pet.id).toBe(id)
-      if (id === 'whale' || id === 'fire-goat') {
+      if (id === 'whale' || id === 'fire-goat' || id === 'neko-princess') {
         expect(pet.license).toBe('MIT')
         continue
       }

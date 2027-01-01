@@ -195,6 +195,21 @@ PET_META: dict[str, dict[str, Any]] = {
         "extra_part": "curved golden horns, floppy ears, solid outlined flame mane and flaming tail",
         "target_h": 144,
     },
+    "neko-princess": {
+        "display": "Neko Princess",
+        "key_hex": "#00FF00",
+        "key_name": "green",
+        "key_rgb": (0, 255, 0),
+        "author": "whit3rabbit",
+        "license": "MIT",
+        "description": "A kawaii chibi anime princess with fluffy cat ears, a golden tiara, and a layered pastel-pink dress.",
+        "desc_front": "a cute chibi kawaii anime princess with cat ears facing STRAIGHT FORWARD looking warmly at the viewer, about two heads tall, with soft pastel sakura-pink anime hair, tidy front bangs and bouncy shoulder-length curls, clean dark plum-brown outline, smooth cel shading, two fluffy pastel-pink cat ears with cream tufts and coral-pink inner lining, tiny golden princess tiara with a sky-blue heart gem centered between the ears, huge glossy sparkling rosy-violet anime eyes, soft rosy blush cheeks, sweet cheerful smile, puffy layered pastel-pink and pearl-cream royal princess dress with tiny puffed sleeves, bold gold-trimmed bodice, crimson-rose ribbon bow centered at the collar, small cute hands, tiny pastel-pink Mary-Jane slippers facing forward, and a fluffy pastel-pink cat tail curving behind her left side",
+        "desc_side": "a cute chibi kawaii anime princess with cat ears facing RIGHT, about two heads tall, with soft pastel sakura-pink anime hair, tidy front bangs and bouncy shoulder-length curls, clean dark plum-brown outline, smooth cel shading, two fluffy pastel-pink cat ears with cream tufts and coral-pink inner lining, tiny golden princess tiara with a sky-blue heart gem nestled between the ears, huge glossy sparkling rosy-violet anime eyes, soft rosy blush cheeks, sweet cheerful smile, puffy layered pastel-pink and pearl-cream royal princess dress with tiny puffed sleeves, bold gold-trimmed bodice, crimson-rose ribbon bow at the collar, small cute hands, tiny pastel-pink Mary-Jane slippers, and a fluffy pastel-pink cat tail curving behind her on the left",
+        "limb": "hand",
+        "loco": "lively cheerful chibi princess skip-jog cycle in place facing RIGHT — alternating little Mary-Jane slippered feet (NEAR forward / FAR back, then swapped), puffy layered pink-and-cream princess skirt bouncing rhythmically, sakura-pink curls and cat tail swaying playfully behind, arms swinging lightly",
+        "extra_part": "fluffy pink cat ears, golden tiara, bouncy curls and pink cat tail",
+        "target_h": 148,
+    },
 }
 
 ACTIONS = [
@@ -513,8 +528,8 @@ def process_and_pack(pet: str) -> dict[str, Any]:
     sheet.save(webp_path, "WEBP", quality=85, alpha_quality=100, method=6)
 
     pet_json = {
-        "id": pet if pet == "fire-goat" else f"{pet}-hd",
-        "displayName": m["display"] if pet == "fire-goat" else f"{m['display']} HD",
+        "id": pet if m.get("license") == "MIT" else f"{pet}-hd",
+        "displayName": m["display"] if m.get("license") == "MIT" else f"{m['display']} HD",
         "description": m.get("description", f"High-resolution multi-view {m['display']} desktop pet."),
         "spriteVersionNumber": 1,
         "spritesheetPath": "spritesheet.webp",
