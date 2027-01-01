@@ -48,9 +48,11 @@ function goNear({ root, trail }: Spot): void {
   for (const index of [gone.index, gone.index - 1]) {
     const row = home.children[index]
     if (row?.tagName !== gone.node.tagName || row.className !== gone.node.className) continue
-    const control = [row, ...row.querySelectorAll(CONTROL)].find(element => element.matches(CONTROL) && visible(element))
-    if (control instanceof HTMLElement) {
-      control.focus({ preventScroll: true })
+    const [control, more] = [row, ...row.querySelectorAll(CONTROL)].filter(element => element.matches(CONTROL) && visible(element))
+    if (control instanceof HTMLElement && row instanceof HTMLElement) {
+      // The only control of a row is often what deletes it. A second Enter must not delete this one too.
+      if (more) control.focus({ preventScroll: true })
+      else rest(row)
       return
     }
   }
@@ -95,7 +97,8 @@ export function keepFocus(document: Document): () => void {
     const before = [page?.root, dialog?.root]
     const over = target.closest(DIALOG)
     const own = target.closest(OURS)
-    if (over && page) dialog = spot(target, over)
+    // Not the dialog that the page itself is in: that is the engine's Settings, which has pages of the engine too.
+    if (over && page?.root.isConnected && !over.contains(page.root)) dialog = spot(target, over)
     else if (own) {
       page = spot(target, own)
       dialog = undefined
@@ -113,11 +116,19 @@ export function keepFocus(document: Document): () => void {
       }
     })
   }
+  // No event tells that the focus left when it was already lost, such as with a click on text while a button is busy.
+  const pointerdown = (): void => {
+    if (!lost() || !page) return
+    page = dialog = undefined
+    watch()
+  }
+  document.addEventListener('pointerdown', pointerdown, true)
   document.addEventListener('focusin', focusin)
   document.addEventListener('focusout', focusout)
   return () => {
     clearTimeout(timer)
     observer.disconnect()
+    document.removeEventListener('pointerdown', pointerdown, true)
     document.removeEventListener('focusin', focusin)
     document.removeEventListener('focusout', focusout)
   }

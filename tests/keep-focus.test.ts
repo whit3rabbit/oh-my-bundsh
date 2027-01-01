@@ -76,6 +76,48 @@ describe.skipIf(process.platform === 'win32')('the focus', () => {
     expect(await at()).toBe('Yes, delete')
   })
 
+  run('goes to the next row itself if all it has is the button that deletes it', async (page, at) => {
+    await page.evaluate(() => { document.querySelector('ul')!.innerHTML = ['a', 'b'].map(name => `<li class="row" id="${name}"><button onclick="this.closest('li').remove()">Delete ${name}</button></li>`).join('') })
+    await page.getByRole('button', { name: 'Delete a' }).focus()
+    await page.keyboard.press('Enter')
+    expect(await at()).toBe('b')
+    await page.keyboard.press('Enter')
+    expect(await at()).toBe('b')
+    await page.keyboard.press('Tab')
+    expect(await at()).toBe('Delete b')
+  })
+
+  run('leaves the other pages alone in a dialog that has a page of ours', async (page, at) => {
+    await page.evaluate(() => {
+      const settings = document.createElement('div')
+      settings.setAttribute('role', 'dialog')
+      settings.setAttribute('aria-modal', 'true')
+      settings.append(...document.body.children)
+      document.body.append(settings)
+    })
+    await page.focus('#save')
+    await page.focus('#text + ul button')
+    await page.focus('#engine')
+    await disable(page, 'engine', true)
+    expect(await at()).toBe('body')
+    await disable(page, 'engine', false)
+    expect(await at()).toBe('body')
+    await page.focus('#save')
+    await disable(page, 'save', true)
+    expect(await at()).toBe('body')
+    await disable(page, 'save', false)
+    expect(await at()).toBe('save')
+  })
+
+  run('stays away after a click beside a button that is busy', async (page, at) => {
+    await page.focus('#save')
+    await disable(page, 'save', true)
+    expect(await at()).toBe('body')
+    await page.click('#text')
+    await disable(page, 'save', false)
+    expect(await at()).toBe('body')
+  })
+
   run('comes back from a dialog whose row is gone, and inside of one', async (page, at) => {
     await page.getByRole('button', { name: 'Delete a' }).focus()
     await page.evaluate(() => {
