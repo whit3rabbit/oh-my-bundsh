@@ -13,7 +13,7 @@ import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
 import { shortRef } from '../shell/state.ts'
 import { usePolling } from '../shell/use-polling.ts'
-import { Notice, SelectMenu, StatusBadge } from '../ui/index.ts'
+import { gitToneLabel, Notice, SelectMenu, StatusBadge, Tip } from '../ui/index.ts'
 import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-parts.tsx'
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
 import css from './changes.module.css'
@@ -126,13 +126,15 @@ export function ReviewList(props: ReviewListProps): ReactNode {
       data-selected={props.selectedRef?.kind === view && props.selectedRef.path === node.path ? 'true' : undefined}
     >
       <IndentGuides depth={depth} />
-      <button type="button" className={css.rowMain} data-path={node.path} title={node.path} onClick={() => { open(node.path) }}>
-        <span className={css.rowIcon} aria-hidden="true">{props.fileGlyph(node.path)}</span>
-        <span className={css.rowName}>{node.name}</span>
-        {/* The engine does not say whether a turn added a file or changed it. */}
-        {view === 'branch' && <StatusBadge tone={BADGE_TONE[node.status.tone]} title={node.path}>{node.status.letter}</StatusBadge>}
-        <LineCounts counts={node.counts} />
-      </button>
+      <Tip row label={view === 'branch' ? `${node.path}\n${gitToneLabel(node.status.tone)}` : node.path}>
+        <button type="button" className={css.rowMain} data-path={node.path} onClick={() => { open(node.path) }}>
+          <span className={css.rowIcon} aria-hidden="true">{props.fileGlyph(node.path)}</span>
+          <span className={css.rowName}>{node.name}</span>
+          {/* The engine does not say whether a turn added a file or changed it. */}
+          {view === 'branch' && <StatusBadge tone={BADGE_TONE[node.status.tone]} word={gitToneLabel(node.status.tone)}>{node.status.letter}</StatusBadge>}
+          <LineCounts counts={node.counts} />
+        </button>
+      </Tip>
     </div>
   )
   const renderDir = (node: ChangeDir, depth: number): ReactNode => {
@@ -141,27 +143,28 @@ export function ReviewList(props: ReviewListProps): ReactNode {
       <div key={`dir:${node.path}`}>
         <div className={css.row} style={{ paddingLeft: depth * 12 + 8 }} data-row={node.path}>
           <IndentGuides depth={depth} />
-          <button
-            type="button"
-            className={css.dirRow}
-            data-dir={node.path}
-            aria-expanded={expanded}
-            title={node.path}
-            onClick={() => {
-              setClosed((before) => {
-                const next = new Set(before)
-                if (!next.delete(node.path))
-                  next.add(node.path)
-                return next
-              })
-            }}
-          >
-            <span className={css.chevron} data-open={expanded ? 'true' : undefined} aria-hidden="true">
-              <IconChevronRightOutlineRegular size={12} />
-            </span>
-            <span className={css.rowIcon} aria-hidden="true">{props.folderGlyph(node.path, expanded)}</span>
-            <span className={css.dirLabel}><span className={css.dirName}>{node.name}</span></span>
-          </button>
+          <Tip row label={node.path}>
+            <button
+              type="button"
+              className={css.dirRow}
+              data-dir={node.path}
+              aria-expanded={expanded}
+              onClick={() => {
+                setClosed((before) => {
+                  const next = new Set(before)
+                  if (!next.delete(node.path))
+                    next.add(node.path)
+                  return next
+                })
+              }}
+            >
+              <span className={css.chevron} data-open={expanded ? 'true' : undefined} aria-hidden="true">
+                <IconChevronRightOutlineRegular size={12} />
+              </span>
+              <span className={css.rowIcon} aria-hidden="true">{props.folderGlyph(node.path, expanded)}</span>
+              <span className={css.dirLabel}><span className={css.dirName}>{node.name}</span></span>
+            </button>
+          </Tip>
         </div>
         {expanded && node.children.map(child => renderNode(child, depth + 1))}
       </div>

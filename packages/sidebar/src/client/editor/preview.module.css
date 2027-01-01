@@ -121,7 +121,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mermaidPendingBar {
+  .mermaidPendingBar,
+  .tocFlash {
     animation: none;
   }
 }

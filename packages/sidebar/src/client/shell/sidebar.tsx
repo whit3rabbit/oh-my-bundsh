@@ -41,7 +41,7 @@ import { mountedSessions } from '../native/surface.ts'
 import { appendPathToConversation } from '../sidechat/path-in-chat.ts'
 import { referenceInChat as referenceInChatShared } from '../sidechat/reference-in-chat.ts'
 import design from '../ui/design.module.css'
-import { IconButton } from '../ui/index.ts'
+import { arrowStep, IconButton } from '../ui/index.ts'
 import { useViewportSize } from './breakpoints.ts'
 import { DockFallback } from './dock-fallback.tsx'
 import { IconPanelBottomOutline16 } from './icons.tsx'
@@ -785,6 +785,18 @@ export function Sidebar(props: { ctx: Context, store: SidebarStore }) {
       >
         <div
           className={clsx(css.bottomResize, draggingBottom && css.bottomResizeActive)}
+          role="separator"
+          tabIndex={0}
+          aria-orientation="horizontal"
+          aria-label={t('resizeBottomPanel')}
+          aria-valuemin={BOTTOM_MIN}
+          aria-valuemax={clampHeight(Number.MAX_SAFE_INTEGER)}
+          aria-valuenow={clampHeight(state.bottomHeight)}
+          onKeyDown={(event) => {
+            const step = arrowStep(event, 'y')
+            if (step !== undefined)
+              commitDrag(clampHeight(state.bottomHeight - step * 24))
+          }}
           onPointerDown={(event) => {
             event.preventDefault()
             event.currentTarget.setPointerCapture(event.pointerId)

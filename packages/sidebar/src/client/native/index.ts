@@ -39,6 +39,7 @@ import { parseFileAddress } from '../shell/resource-address.ts'
 import { webTerminals } from '../terminal/terminal-client.ts'
 import { EDITOR_KIND, FILES_KIND, nativeId } from './guide-ids.ts'
 import { NativeGuide } from './guide.tsx'
+import { registerTabShortcut, tabCommandId } from './tab-shortcut.ts'
 import { mountedSessionId } from './surface.ts'
 import {
 
@@ -158,7 +159,7 @@ interface NativeTabRegistry {
     priority?: 'extension' | 'builtin' | 'fallback'
     canOpen?: (address: string) => boolean
     title: (address: string) => string
-    guide?: readonly { id: string, order: number, title: () => string, description?: () => string, icon?: unknown }[]
+    guide?: readonly { id: string, order: number, title: () => string, description?: () => string, icon?: unknown, commandId?: string }[]
   }) => () => void
   /** The registration currently holding one host tab kind, when the host exposes it. */
   get?: (kind: string) => { id: string, kind: string } | undefined
@@ -656,6 +657,7 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
                   title: () => titleOf(descriptor),
                   ...guideDescriptionOf(descriptor),
                   ...guideIconOf(icon),
+                  ...(descriptor.shortcut === undefined ? {} : { commandId: tabCommandId(descriptor) }),
                 },
               ],
             }),
@@ -664,6 +666,7 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       // `excalidraw` type): keep the descriptor in `live` with a no-op.
       if (disposeType === undefined)
         return () => {}
+      const disposeShortcut = registerTabShortcut(ctx, descriptor, kind, (error) => { reportFailure?.(`register the key of ${descriptor.id}`, error) })
       // The type is in the host's registry the moment `tabs.register`
       // returns; a slot failure must release it here, or the id stays taken
       // for the rest of the page's life (the host refuses a second
@@ -691,11 +694,13 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         )
       }
       catch (error) {
+        disposeSafely(disposeShortcut, `key of "${id}"`)
         disposeSafely(disposeType, `native tab type "${id}"`)
         throw error
       }
       return () => {
         for (const dispose of slots.reverse()) disposeSafely(dispose, `native tab slot "${id}"`)
+        disposeSafely(disposeShortcut, `key of "${id}"`)
         disposeSafely(disposeType, `native tab type "${id}"`)
       }
     }
@@ -722,6 +727,8 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
             // the only guide entry with a blank icon slot and no description.
             ...guideDescriptionOf(editor),
             ...guideIconOf(editor?.icon),
+            // The engine's own key for its file page opens this one.
+            commandId: 'workspace.files',
           },
         ],
       })

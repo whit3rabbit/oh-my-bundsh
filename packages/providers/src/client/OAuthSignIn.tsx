@@ -1,6 +1,6 @@
 /** The sign-in panel for a provider that signs in with a subscription. */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ProviderCatalogEntry } from '../types.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { hostText, termsText } from './host-text.ts'
@@ -27,12 +27,14 @@ export interface OAuthSignInProps {
   readonly saved: boolean
   /** Called after a sign-in or sign-out, so the page reloads its state. */
   readonly onChanged: () => void
+  /** Whether a sign-in is under way, which ends when this panel goes away. */
+  readonly onActive?: (active: boolean) => void
 }
 
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause)
 
 /** Nothing starts, and nothing is stored, before the terms note is accepted. */
-export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSignInProps) {
+export function OAuthSignIn({ ui, t, entry, status, saved, onChanged, onActive }: OAuthSignInProps) {
   // A composition without a `t` seat (the tests) reads English.
   const tr = useMemo(() => trOf(t), [t])
   const oauth = entry.oauth
@@ -52,6 +54,10 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
     gone.current = controller
     return () => controller.abort()
   }, [])
+
+  const promptId = useId()
+  const active = starting || attempt?.outcome === 'running'
+  useEffect(() => { onActive?.(active) }, [active, onActive])
 
   if (oauth === undefined) return null
   const grant = status[entry.provider]
@@ -187,6 +193,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
                 <input
                   className="bpv-input bpv-input-sm"
                   type="password"
+                  aria-label={tr('tokenAria')}
                   placeholder={tr('pastePlaceholder')}
                   value={pasted}
                   autoComplete="off"
@@ -219,7 +226,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
           ))}
           {attempt.prompt !== undefined && (
             <div className="bpv-oauth-prompt">
-              <p className="bpv-hint">{hostText(attempt.prompt.message, tr)}</p>
+              <p className="bpv-hint" id={promptId}>{hostText(attempt.prompt.message, tr)}</p>
               {attempt.prompt.kind === 'select' && attempt.prompt.options !== undefined ? (
                 attempt.prompt.options.map(option => (
                   <ui.Button key={option.id} variant="outline" size="sm" type="button" onClick={() => void reply(attempt.id, option.id)}>
@@ -231,6 +238,7 @@ export function OAuthSignIn({ ui, t, entry, status, saved, onChanged }: OAuthSig
                   <input
                     className="bpv-input bpv-input-sm"
                     type={attempt.prompt.kind === 'secret' ? 'password' : 'text'}
+                    aria-labelledby={promptId}
                     placeholder={attempt.prompt.placeholder ?? ''}
                     value={answer}
                     autoComplete="off"

@@ -69,7 +69,8 @@
 
 .pillAction:focus-visible {
   background: var(--dsw-alias-button-floating-hover);
-  outline: none;
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
 }
 
 @media (pointer: coarse) {
@@ -183,7 +184,7 @@
 }
 
 .diffAdd {
-  color: var(--dsw-alias-state-success-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));
   background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent);
 }
 
@@ -195,10 +196,6 @@
   gap: 6px;
   padding: 6px 8px;
   border-top: 1px solid var(--dsw-alias-border-l1);
-}
-
-.pillLoading {
-  flex: none;
 }
 
 .editPanel .error {

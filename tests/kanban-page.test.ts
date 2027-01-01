@@ -60,7 +60,7 @@ beforeAll(() => {
         if (refusal) return Response.json({ error: refusal.message }, { status: refusal.status })
         const change = JSON.parse(init.body) as Change
         changes.push(change)
-        if (change.action === 'edit') return Response.json({ revision: change.revision + 1 })
+        if (change.action === 'edit' || change.action === 'move') return Response.json({ revision: change.revision + 1 })
         return Response.json(change.action === 'mcp-on' ? { token: `token-${changes.length}` } : {})
       }
       const id = Number(new URL(url, 'http://127.0.0.1/').searchParams.get('id'))
@@ -242,6 +242,54 @@ test('dropping a card moves it, except on Running, which asks first, and plain t
   await drop(1, 'Running')
   await until(() => dialog().includes('Start this card?'))
   expect(changes).toHaveLength(1)
+})
+
+test('a card is moved in its column with buttons, which count all cards of it', async () => {
+  snapshot = { ...snapshot, cards: [card(1), card(2), card(3), card(4, { archived: true }), card(5, { status: 'done' })] }
+  show()
+  await press('Card 1')
+  const buttons = () => ['Move up', 'Move down'].map(label => all<HTMLButtonElement>('[role=dialog] button').find(button => button.textContent === label)!.getAttribute('aria-disabled'))
+  await until(() => dialog().includes('1 of 3 in its column'))
+  expect(buttons()).toEqual(['true', 'false'])
+  await press('Move up')
+  await press('Move down')
+  await until(() => changes.length === 1)
+  await press('Card 2')
+  await until(() => dialog().includes('2 of 3 in its column'))
+  expect(buttons()).toEqual(['false', 'false'])
+  await press('Move down')
+  await until(() => changes.length === 2)
+  await until(() => buttons()[0] === 'true')
+  // As if another card was moved as well, so that this one has its place again.
+  snapshot = { ...snapshot, cards: snapshot.cards.map(entry => entry.id === 2 ? { ...entry, revision: 2 } : entry) }
+  for (const stream of Stream.open) stream.send()
+  await until(() => buttons()[0] === 'false')
+  await press('Move up')
+  await until(() => changes.length === 3)
+  expect(changes.map(change => 'before' in change ? change.before : undefined)).toEqual([3, undefined, 1])
+  await press('Card 3')
+  await until(() => dialog().includes('3 of 3 in its column'))
+  expect(buttons()).toEqual(['false', 'true'])
+})
+
+test('a card is moved again only once the page knows where it is', async () => {
+  snapshot = { ...snapshot, cards: [card(1), card(2), card(3)] }
+  show()
+  await press('Card 3')
+  await until(() => dialog().includes('3 of 3 in its column'))
+  await press('Move up')
+  await until(() => changes.length === 1)
+  await Bun.sleep(20)
+  // The server would refuse a second move that names the old revision.
+  await press('Move up')
+  await Bun.sleep(20)
+  expect(changes).toHaveLength(1)
+  snapshot = { ...snapshot, cards: [card(1), card(3, { revision: 2 }), card(2)] }
+  for (const stream of Stream.open) stream.send()
+  await until(() => dialog().includes('2 of 3 in its column'))
+  await press('Move up')
+  await until(() => changes.length === 2)
+  expect(changes[1]).toEqual({ action: 'move', id: 3, revision: 2, status: 'todo', before: 1 })
 })
 
 test('says why a card waits, and leads to its session from both tile and dialog', async () => {

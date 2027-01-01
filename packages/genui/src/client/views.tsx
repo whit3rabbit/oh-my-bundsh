@@ -3,7 +3,7 @@
  * text as text, take colors and sizes only from the lists below, and treat a value of the wrong type as missing.
  */
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, Checkbox, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Checkbox, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { isAction, isBinding, isComponent, type Json } from '../vendor/types.ts'
 import css from './Card.module.css'
 import { Chart } from './chart.tsx'
@@ -165,14 +165,17 @@ function ButtonView({ props, path, card }: ViewProps): ReactNode {
   const label = str(props.label)
   const action = props.action !== undefined && isAction(props.action) ? props.action : undefined
   const opens = action?.actions.flatMap(step => step !== null && typeof step === 'object' && !Array.isArray(step) && step.action === 'OpenUrl' ? webAddress(list(step.args)[0]) ?? [] : [])
+  const leads = opens?.join('\n') ?? ''
   return (
+    // Where it leads, before the click.
+    <Tooltip label={leads} disabled={leads === ''} side="top" portal>
     <Button size="sm" variant={one(props.variant, ['solid', 'outline', 'soft', 'ghost'], 'outline') === 'solid' ? 'primary' : 'outline'}
       disabled={card.waiting || props.disabled === true || label === ''}
-      // Where it leads, before the click.
-      title={opens?.join('\n') || undefined}
+      aria-description={leads || undefined}
       onClick={() => { card.click(action === undefined ? null : `${path}/action`, label) }}>
       {label}
     </Button>
+    </Tooltip>
   )
 }
 
@@ -202,7 +205,7 @@ function Link({ props, card }: ViewProps): ReactNode {
   const url = webAddress(props.url)
   const text = str(props.text)
   if (url === undefined) return <span>{text}</span>
-  return <a className={css.link} href={url} title={url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); card.open(url) }}>{text || url}</a>
+  return <Tooltip label={url} side="top" portal><a className={css.link} href={url} aria-description={url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); card.open(url) }}>{text || url}</a></Tooltip>
 }
 
 const VIEWS: Record<string, (view: ViewProps) => ReactNode> = {

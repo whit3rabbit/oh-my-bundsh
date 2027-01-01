@@ -696,8 +696,7 @@ export function TimelinePanel({
                                   <ActionButton
                                     variant="outline"
                                     size="sm"
-                                    disabled={running}
-                                    title={running
+                                    unavailable={running
                                       ? t('timelineIdleRequired')
                                       : undefined}
                                     onClick={() => { setTransferMode('import') }}

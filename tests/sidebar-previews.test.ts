@@ -170,6 +170,8 @@ describe('files that are open while they change', () => {
       } }],
     })
     const engine: Record<string, unknown> = new Proxy({
+      // One component, as the engine's is: a new one for each access would draw its child anew.
+      Tooltip: ({ children }: Record<string, unknown>) => children,
       Modal: ({ open, children, footer }: Record<string, unknown>) => open ? React.createElement('div', { role: 'dialog' }, children, footer) : null,
     } as Record<string, unknown>, { get: (known, name: string) => known[name] ?? (/^[A-Z]/.test(name) ? ({ children }: { children?: unknown }) => children ?? null : undefined) })
     const module = { exports: {} }
@@ -254,6 +256,31 @@ describe('files that are open while they change', () => {
     await until(() => asked.length > 0)
     expect(asked).toEqual([{ method: 'write', path: '/w/b.ts', body: 'MORE ORIGINAL\n' }])
     expect(drafts()).toEqual({})
+  })
+
+  test('a save keeps the editor and its cursor, and says so', async () => {
+    files['/w/a.txt'] = { content: 'ORIGINAL\n', mtimeMs: 100 }
+    const tab = await openTab('/w/a.txt')
+    const spoken = (): string => page.document.querySelector('.editorSpoken').textContent
+    const status = page.document.querySelector('.editorSpoken')
+    const editor = view()
+    editor.focus()
+    expect(page.document.activeElement.getAttribute('aria-label')).toBe('a.txt')
+    type('NEW ')
+    await until(() => tab.state()?.dirty)
+    expect(spoken()).toBe('')
+    tab.save()
+    await until(() => files['/w/a.txt']!.content === 'NEW ORIGINAL\n' && tab.state()?.saveState !== 'saving')
+    // Compared here, because a failure would print the whole page.
+    expect([view() === editor, page.document.activeElement === editor.contentDOM, page.document.querySelector('.editorSpoken') === status]).toEqual([true, true, true])
+    expect(spoken()).not.toBe('')
+
+    // The next save is based on what this one wrote.
+    type('AND ')
+    await until(() => tab.state()?.dirty)
+    tab.save()
+    await until(() => files['/w/a.txt']!.content === 'AND NEW ORIGINAL\n')
+    expect(tab.state()?.dirty).toBe(false)
   })
 
   test('a rename of the folder keeps what was saved since the file was opened', async () => {
@@ -364,7 +391,7 @@ describe('files that are open while they change', () => {
       ...scope, expanded: ['/w/folder'], revealed: [], onToggle: () => {}, onOpenFile: () => {}, onReferenceFile: () => {},
       refreshTick: 0, onUploadRequest: () => {}, busy: false,
     }))
-    const row = (path: string): any => page.document.querySelector(`[title="${path}"]`)
+    const row = (path: string): any => page.document.querySelector(`[data-dsh-tree-path="${path}"]`)
     await until(() => row('/w/z.txt') && row('/w/folder/a.txt'))
     row('/w/folder').dispatchEvent(new page.MouseEvent('click', { bubbles: true, ctrlKey: true }))
     row('/w/z.txt').dispatchEvent(new page.MouseEvent('click', { bubbles: true, shiftKey: true }))

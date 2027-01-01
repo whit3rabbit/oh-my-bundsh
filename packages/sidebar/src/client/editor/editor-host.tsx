@@ -46,7 +46,7 @@ import { createFrameBatcher } from '../shell/frame-batcher.ts'
 import { fileOpKey, useFileOpStream } from '../shell/ops-stream.ts'
 import { updatePluginSettings } from '../shell/plugin-settings.ts'
 import { firstLeaf, insertLeafAt, leafWithTab, mintTabId } from '../shell/state.ts'
-import { ActionButton, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
+import { ActionButton, arrowStep, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
 import { BinaryDownload } from './binary-download.tsx'
 import { clearEditorDirty, isEditorDirty, setEditorDirty } from './editor-dirty.ts'
 import { clearDraftBackup, loadDraftBackup } from './editor-draft-backup.ts'
@@ -840,15 +840,16 @@ export function EditorHost(props: {
   // Save-then-refresh in preview mode (issue #167 part C): the edge into
   // 'saved' (never a lingering 'saved' state) triggers exactly one reload, so
   // a preview-mode Ctrl+S shows the fresh content immediately. Edit mode is
-  // left alone — reloading would remount the editor and drop the caret.
+  // left alone — reloading would remount the editor and drop the caret. So is
+  // a file without modes, which reports `preview` although it shows the editor.
   const prevSaveState = useRef<EditorToolbarState['saveState'] | undefined>(undefined)
   useEffect(() => {
     const current = toolbar?.saveState
-    if (prevSaveState.current !== 'saved' && current === 'saved' && toolbar?.mode === 'preview') {
+    if (prevSaveState.current !== 'saved' && current === 'saved' && toolbar?.modes === true && toolbar.mode === 'preview') {
       setReloadSeq(sequence => sequence + 1)
     }
     prevSaveState.current = current
-  }, [toolbar?.saveState, toolbar?.mode])
+  }, [toolbar?.saveState, toolbar?.modes, toolbar?.mode])
 
   // Model-write auto-refresh (issue #855): a `write` / `edit` tool call of THIS
   // session that settled without an error and named THIS file reloads the
@@ -1247,8 +1248,17 @@ export function EditorHost(props: {
             <div
               className={css.editorTreeResize}
               role="separator"
+              tabIndex={0}
               aria-orientation="vertical"
-              aria-label={t('editorTreeToggle')}
+              aria-label={t('resizeFileTree')}
+              aria-valuemin={TREE_WIDTH_MIN}
+              aria-valuemax={TREE_WIDTH_MAX}
+              aria-valuenow={treeWidth}
+              onKeyDown={(event) => {
+                const step = arrowStep(event, 'x')
+                if (step !== undefined)
+                  patchMeta(ctx, tab, scope.sessionId, { treeWidth: clampTreeWidth(treeWidth - step * 24) })
+              }}
               onPointerDown={onResizeStart}
               onPointerMove={onResizeMove}
               onPointerUp={onResizeEnd}

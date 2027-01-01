@@ -57,6 +57,7 @@ interface Tip { x: number; y: number; title: string; lines: { color: string; tex
 export function Chart({ props, t }: { props: Record<string, Json>; t: Translate }): ReactNode {
   const data = read(props)
   const [tip, setTip] = useState<Tip | null>(null)
+  const [table, setTable] = useState(false)
   // Drawn as wide as it is shown. A scaled picture would have text that is too small to read in a narrow column.
   const frame = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(WIDTH)
@@ -77,7 +78,7 @@ export function Chart({ props, t }: { props: Record<string, Json>; t: Translate 
         ? <Pie data={data} donut={type === 'donut'} format={format} t={t} />
         : (
             <>
-              {data.series.length > 1 && <Legend names={data.series} />}
+              {data.series.length > 1 && <Legend names={data.series} type={type} />}
               <div className={css.plot}>
                 <Plot type={type} data={data} format={format} stacked={props.stacked === true} width={width} height={height} onTip={setTip} t={t} />
                 {tip !== null && (
@@ -96,16 +97,41 @@ export function Chart({ props, t }: { props: Record<string, Json>; t: Translate 
             : data.cut.rows !== undefined ? t('cutRows', { count: data.cut.rows }) : t('cutSeries', { count: data.cut.series ?? 0 })}
         </div>
       )}
-      <table className={css.hidden}>
+      <button type="button" className={`${css.source} ${css.data}`} aria-expanded={table} onClick={() => { setTable(!table) }}>{t(table ? 'hideData' : 'showData')}</button>
+      {/* Screen readers always have it. */}
+      <div className={table ? css.scroll : css.hidden}>
+      <table className={css.table}>
         <thead><tr>{[data.x, ...data.series].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>{data.rows.map((row, index) => <tr key={index}>{[data.x, ...data.series].map(name => <td key={name}>{shown(row[name])}</td>)}</tr>)}</tbody>
       </table>
+      </div>
     </div>
   )
 }
 
-function Legend({ names }: { names: string[] }): ReactNode {
-  return <div className={css.legend}>{names.map((name, index) => <span key={name}><i className={css.key} style={{ background: color(index) }} />{clip(name, 40)}</span>)}</div>
+/** Color alone does not tell lines or points apart, so they also differ in their dashes and shapes. */
+const DASHES = [undefined, '7 4', '2 4', '10 4 2 4']
+const dash = (index: number): string | undefined => DASHES[index % DASHES.length]
+
+function Legend({ names, type }: { names: string[]; type: string }): ReactNode {
+  const lines = type === 'line' || type === 'area'
+  return (
+    <div className={css.legend}>
+      {names.map((name, index) => (
+        <span key={name}>
+          {lines || type === 'scatter'
+            ? (
+                <svg className={css.sign} viewBox="0 0 28 12" width={28} height={12} aria-hidden="true">
+                  {lines && <line x1={0} x2={28} y1={6} y2={6} stroke={color(index)} strokeWidth={2} strokeDasharray={dash(index)} />}
+                  <path d={shape(index, 14, 6)} fill={color(index)} className={css.dot} />
+                </svg>
+              )
+            : <i className={css.key} style={{ background: color(index) }} />}
+          {clip(name, 40)}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 function Plot({ type, data: { rows, x, series }, format, stacked: wanted, width: total, height, onTip, t }: { type: string; data: Data; format: string; stacked: boolean; width: number; height: number; onTip: (tip: Tip | null) => void; t: Translate }): ReactNode {
@@ -177,8 +203,8 @@ function Plot({ type, data: { rows, x, series }, format, stacked: wanted, width:
         return (
           <g key={name}>
             {type === 'area' && points.length > 0 && <path d={`M${line.join('L')}L${points.toReversed().map(point => `${point.x.toFixed(1)},${point.from.toFixed(1)}`).join('L')}Z`} fill={color(at)} opacity={0.14} />}
-            <polyline points={line.join(' ')} fill="none" stroke={color(at)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            {(points.length <= 12 ? points : points.slice(-1)).map(point => <circle key={point.x} cx={point.x} cy={point.to} r={4} fill={color(at)} className={css.dot} />)}
+            <polyline points={line.join(' ')} fill="none" stroke={color(at)} strokeWidth={2} strokeDasharray={dash(at)} strokeLinejoin="round" />
+            {(points.length <= 12 ? points : points.slice(-1)).map(point => <path key={point.x} d={shape(at, point.x, point.to)} fill={color(at)} className={css.dot} />)}
           </g>
         )
       })}

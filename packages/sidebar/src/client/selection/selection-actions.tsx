@@ -24,7 +24,7 @@ import { t } from '../locales/index.ts'
 import { call } from '../shell/api.ts'
 import { useViewportSize } from '../shell/breakpoints.ts'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
-import { Chip, LoadingIndicator, MenuSurface } from '../ui/index.ts'
+import { arrowStep, Chip, LoadingIndicator, MenuSurface } from '../ui/index.ts'
 import css from './selection-actions.module.css'
 
 /** One insert decision, for the page to carry out. */
@@ -447,37 +447,22 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
         </div>
       )
 
-  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => {
-    if (busy === id) {
-      return (
-        <Button
-          key={id}
-          variant="ghost"
-          size="sm"
-          className={css.pillLoading}
-          data-selection-action={id}
-          aria-busy={true}
-          aria-disabled={true}
-          onClick={onClick}
-        >
-          <LoadingIndicator inline size={12} label="" role="presentation" />
-          <span>{label}</span>
-        </Button>
-      )
-    }
-    return (
-      <button
-        key={id}
-        type="button"
-        className={css.pillAction}
-        data-selection-action={id}
-        disabled={busy !== null}
-        onClick={onClick}
-      >
-        <span>{label}</span>
-      </button>
-    )
-  }
+  // One element in all states: another one would lose the focus.
+  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => (
+    <button
+      key={id}
+      type="button"
+      className={css.pillAction}
+      data-selection-action={id}
+      disabled={busy !== null && busy !== id}
+      aria-busy={busy === id || undefined}
+      aria-disabled={busy === id || undefined}
+      onClick={onClick}
+    >
+      {busy === id && <LoadingIndicator inline size={12} label="" role="presentation" />}
+      <span>{label}</span>
+    </button>
+  )
 
   const editCanConfirm = (instruction.trim() !== '' || selectedChip !== null) && busy === null
 
@@ -508,7 +493,19 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
     >
       {panel === 'main' && (
         <>
-          <div ref={barRef} className={css.pillBar} role="toolbar" aria-label={t('selectionMenu')}>
+          <div
+            ref={barRef}
+            className={css.pillBar}
+            role="toolbar"
+            aria-label={t('selectionMenu')}
+            aria-keyshortcuts="Alt+F10"
+            onKeyDown={(event) => {
+              const step = arrowStep(event, 'x')
+              const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>('button')]
+              if (step !== undefined)
+                buttons[(buttons.indexOf(document.activeElement as HTMLElement) + step + buttons.length) % buttons.length]?.focus()
+            }}
+          >
             {hasInsertMain && pillButton('insertMain', t('selectionInsertMain'), () => { void runInsert('insertMain') })}
             {hasInsertSide && pillButton('insertSide', t('selectionInsertSide'), () => { void runInsert('insertSide') })}
             {settings.menuOrder.map(id => id === 'translate'

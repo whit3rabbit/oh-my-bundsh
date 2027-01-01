@@ -2,7 +2,7 @@
  * Sidebar terminal screen and connection recovery: the engine's `ui-sidebar-terminal/src/client/terminal.tsx`, with gespenst in
  * place of xterm.js. gespenst starts asynchronously, so all that needs a measured cell or the input element waits for it.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Terminal } from '@gespenst/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { Button, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -17,6 +17,7 @@ import { TerminalHandBack } from '../engine/TerminalHandBack.tsx'
 import { observeImeCommits } from '../engine/terminal-ime.ts'
 import { createTerminal, keepSize, setLabel, shareInput } from './emulator.ts'
 import emulatorCss from './emulator.module.css'
+import { screenReaderMode, TERMINAL, terminalLabel } from './terminal-access.ts'
 import type { GhosttyInjected } from './index.ts'
 
 /** Standard sidebar owner share plus terminal model and localized copy. */
@@ -27,11 +28,12 @@ export type TerminalBodyProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLo
  * @param props - sidebar occurrence, model lookup and translated copy.
  * @returns the terminal screen and any pending or exceptional state.
  */
-export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, failed, t }: TerminalBodyProps): ReactNode {
+export function TerminalBody({ useTabInfo, useTerminal, useTheme, useShortcuts, view, failed, t }: TerminalBodyProps): ReactNode {
   const { tab } = useTabInfo()
   const theme = useTheme(value => value)
   const model = view(tab.id)
   const state = useTerminal(tab.id)
+  const label = useShortcuts(rows => terminalLabel(t('title'), rows))
   useEffect(() => model.mount(), [model])
   const openTerminalTab = useCallback(() => {
     tab.actions.openTab('terminal', { replaceTab: true })
@@ -80,7 +82,7 @@ export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, failed, 
         {ended && newTerminal}
       </div>}
       {returnable && <TerminalHandBack model={model} t={t} />}
-      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} failed={failed} />}
+      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={label} theme={theme} failed={failed} />}
       {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
     </section>
   )
@@ -101,6 +103,7 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
   const lastRevision = useRef(0)
   /** The terminal that has started and is in the page. */
   const [started, setStarted] = useState<Terminal>()
+  const spoken = useSyncExternalStore(screenReaderMode.subscribe, screenReaderMode.getSnapshot)
   const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)
   const fontSize = theme.fontSizes.terminal
   const current = useRef({ state, visible, fontFamily, fontSize, label, failed })
@@ -144,6 +147,8 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
         // gespenst makes rows exactly this high, where xterm.js asks the font: this gives the same 15px at the default 13px.
         lineHeight: 1.15,
         scrollback: current.current.state.environment?.scrollback ?? 0,
+        // gespenst can turn this on later only if it was on at the start. Turned off below, unless the user wants it.
+        screenReaderMode: true,
       })
       const activeTerm = xterm
       const addon = new FitAddon()
@@ -246,9 +251,16 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
     terminal.current.options.disableStdin = !state.writable
     layout.current?.()
   }, [started, visible, state.writable, state.info?.cols, state.info?.rows, fontFamily, fontSize, model])
-  useEffect(() => { if (terminal.current !== undefined) setLabel(terminal.current, label) }, [label, model])
+  useEffect(() => {
+    if (started === undefined || started !== terminal.current) return
+    started.options.screenReaderMode = spoken
+    // gespenst fills in the text only when it draws, which an idle program does not cause. Terminals ignore this character.
+    if (spoken) started.write('\0')
+  }, [spoken, started, model])
+  // After the mode, because gespenst then writes its own label again.
+  useEffect(() => { if (terminal.current !== undefined) setLabel(terminal.current, label) }, [label, spoken, started, model])
   useEffect(() => { if (started !== undefined && started === terminal.current && visible && state.writable) started.focus() }, [started, visible, state.writable, model])
-  return <div className={`${css.screen} ${emulatorCss.terminal}`} ref={element} />
+  return <div className={`${css.screen} ${emulatorCss.terminal}`} {...{ [TERMINAL]: '' }} ref={element} />
 }
 
 /** Built-in terminal stack placed after the user's normalized list. */

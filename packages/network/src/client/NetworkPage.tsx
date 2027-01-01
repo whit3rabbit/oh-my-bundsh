@@ -1,7 +1,7 @@
 /** Live requests and what is inside them, name lookups and the saved log. */
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, Input, Modal, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, Modal, SegmentedControl, Switch, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Body, type Detail, type NetworkEvent, type Status, type StreamMessage, type TlsInfo } from '../shared.ts'
 import { curlOf, duration, hiddenIn, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf, type Filter } from '../view.ts'
 import { en, type Key } from './locales.ts'
@@ -190,7 +190,7 @@ function Row({ event, title, tr, time }: { event: NetworkEvent; title: Title; tr
       <span className={css.dot} data-tone={tone} aria-hidden="true" />
       {event.method === undefined
         ? <span className={css.name} title={target}>{target}</span>
-        : <button type="button" className={css.name} title={target} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button>}
+        : <Tooltip label={target} side="top" delayMs={500} onlyWhenClipped portal><button type="button" className={css.name} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button></Tooltip>}
       <span className={css.outcome} data-tone={tone}>{outcomeText(event, tr)}</span>
       <span className={css.details}>
         <span>{time(event.at)}</span>
@@ -377,7 +377,7 @@ function NetworkPage({ title, tr }: { title: Title; tr: Translate }) {
         <Input value={text} onChange={(event) => { setText(event.target.value) }} placeholder={tr('filterPlaceholder')} aria-label={tr('filterLabel')} />
         <label><input type="checkbox" checked={local} onChange={(event) => { setLocal(event.target.checked) }} /> {tr('thisComputer')}</label>
       </div>
-      {status && !live.connected && <p className={css.error} role="status">{tr('notConnected')}</p>}
+      <div role="status" style={{ display: 'contents' }}>{status && !live.connected && <p className={css.error}>{tr('notConnected')}</p>}</div>
       {status?.socketsError && <p className={css.error} role="alert">{tr('socketsError', { error: status.socketsError })}</p>}
       <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
         {view === 'live' && <LiveView live={live} filter={filter} title={title} tr={tr} />}

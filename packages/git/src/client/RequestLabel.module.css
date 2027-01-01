@@ -33,7 +33,7 @@
 }
 
 .trigger:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
 .dot {
@@ -142,4 +142,11 @@
 
 .menu .hint:empty {
   display: none;
+}
+
+/* These say something by their background only, which the system would replace. */
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+  }
 }

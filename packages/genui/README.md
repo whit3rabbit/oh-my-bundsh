@@ -12,7 +12,7 @@ Then ask for one ("compare these plans for my team size, as a card"), or start a
 
 ## What a card can do
 
-- **Show** text, badges, lists, tables, and bar, line, area, pie, donut and scatter charts.
+- **Show** text, badges, lists, tables, and bar, line, area, pie, donut and scatter charts. **Show data** below a chart opens its numbers as a table.
 - **Calculate.** Sliders, dropdowns, checkboxes and text fields change the numbers and charts on the card at once, on your computer, without asking the model again.
 - **Write to the message box.** A button can put a question there, after anything you have typed. Only you send it.
 

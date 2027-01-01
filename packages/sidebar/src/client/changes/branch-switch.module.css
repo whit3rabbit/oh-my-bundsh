@@ -2,7 +2,7 @@
 .root { display: inline-flex; min-width: 0; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 200px; height: 28px; padding: 0 6px 0 8px; border: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font-family: inherit; font-size: 13px; font-weight: 500; line-height: 20px; white-space: nowrap; cursor: pointer; }
 .chip:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
-.chip:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -1px; }
+.chip:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 .chip:disabled { cursor: progress; }
 .chip svg { flex: none; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

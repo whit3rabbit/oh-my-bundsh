@@ -18,6 +18,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/launcher` | The `bundsh` command. `programs.ts` says after `plugin enable` which programs of a plugin are missing. It only looks for them, and never starts or installs one. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `docs/THEMES.md`, `docs/PETS.md` | For users who make, share and import themes and pets. Tests compare them with the code |
+| `docs/ACCESSIBILITY.md` | For users: keys, screen readers, zoom, and what does not work yet. Update it with every change to one of these |
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
@@ -35,7 +36,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `auto` | `/auto`: a model scores tool calls: a local one, or a hosted one that the user chose. Off by default. It may only ask, never approve. `/auto setup` is its only download. It may send calls only to the approver chosen in the settings, never to another one after a failure |
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write. It reaches `git` (Forge) only through the optional service `bundshForge` |
-| `commands` | Slash commands that are too small for a plugin of their own. Put a new one here, unless it has settings, a tool or a service. `/init`: a message that has the agent write or improve `AGENTS.md`, never `CLAUDE.md` unless the user asks. The message counts as the user's own, because `router` and `auto` look for one. It must stay short: the chat shows it. `/undo`, `/redo` and a button below an answer: put the files of a turn back. Only the user may start it, after seeing the list. It may write a file only while it holds exactly what the turn left there, and never through a link or outside the session's folder. The model must hear of it, and must not count as having read the new content |
+| `commands` | Slash commands that are too small for a plugin of their own. Put a new one here, unless it has settings, a tool or a service. `/init`: a message that has the agent write or improve `AGENTS.md`, never `CLAUDE.md` unless the user asks. The message counts as the user's own, because `router` and `auto` look for one. It must stay short: the chat shows it. `/undo`, `/redo` and a button below an answer: put the files of a turn back. Only the user may start it, after seeing the list. It may write a file only while it holds exactly what the turn left there, and never through a link or outside the session's folder. The model must hear of it, and must not count as having read the new content. `keep-focus.ts` holds the keyboard in place on the pages of all our plugins, when a control is disabled or removed. It must leave all other pages alone, and never land on the answer of a question that replaced the button |
 | `compact` | `/compact` and `/autocompact` |
 | `context` | Two gauges beside the model picker. The popup of one says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service. The other shows tokens per second. An estimate must always show `~`. It must not subscribe to `useTrajectory`, which would keep that view up to date in every session |
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
@@ -75,6 +76,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `tests/plugins.test.ts` | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | What one plugin does. Every plugin must have one |
 | `tests/agent-mode.test.ts` | That our tools work from programs, and keep their limits, in the engine's default mode |
+| `tests/accessibility.test.ts` | Keyboard, motion and contrast: rules for every plugin's sources, and axe-core on our pages in Chrome. Its lists of what is still wrong may only get shorter |
 | `tests/locales.test.ts` | That every text of every plugin is there in all languages, with the same placeholders, commands and links |
 | `tests/translations.test.ts` | That the Chinese README and Docker guide have the same structure, commands and links as the English ones |
 | `tests/helpers.ts` | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model. Use it to test any tool, slash command or child agent |
@@ -132,6 +134,13 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 - **`ctx.fs.writeBytes()` takes `{ createMode, expected }`**, and refuses a bare guard. `createMode` counts only for a new file: `0o644` for one of the project, `0o600` for one that may hold a secret, such as a deleted file that `/undo` brings back.
 
+### Accessibility
+
+- **Everything works with the keyboard alone**, and each control shows an outline while it has the focus. What can be dragged also has keys or a button. Never put `contain: layout` or a `transform` around a `Menu` with an `anchorPoint`: it then opens off screen and is not painted. When a control disappears, the focus goes to what is next, not to the page. `keep-focus.ts` in `commands` does that for every page, but not for windows outside of it.
+- **Each control has a name for screen readers.** A native `title` never shows on keyboard focus or touch, so it may only repeat something, and a control uses the engine's `Tooltip` instead. A button that each row of a list has also names the row: its own text first, as in `Remove: notes`. What happens by itself is announced in a `role="status"` that is always there. Screen readers ignore one that appears together with its text. Put it around the text, with `display: contents`.
+- **Text is at least 11px and has a contrast of 4.5:1, and a target is at least 24px.** The engine's `label-tertiary` and its `state-*-primary` are too light for text in the light theme.
+- **Color is never the only sign**, and nothing moves for a user who asked for reduced motion.
+
 ### Packaging
 
 - **Dependencies point one way:** launcher to bundle to plugins. Plugins never import each other. They share engine services through `inject`.
@@ -154,6 +163,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
 | `src/engine` in `mcp` | `bun scripts/copy-mcp.ts` |
 | `src/capture.ts` in `ssl-inspection` | Copy the one of `network` |
+| `terminal-access.ts` and `locales.ts` in `src/client/terminal` of `sidebar` | Copy the ones of `ghostty` |
 | `src/zip.ts` in `themes` and `pet` | Copy the one of `skills-manager` |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |

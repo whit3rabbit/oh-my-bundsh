@@ -37,7 +37,7 @@ export function NoProjectButton({ sessionId, useWorkspaces, open, t }: Props) {
   return (
     <>
       <Tooltip label={label} side="bottom" portal delayMs={500}>
-        <button type="button" className={css.chip} aria-pressed={active} disabled={busy} onClick={start}>
+        <button type="button" className={css.chip} aria-pressed={active} aria-description={label} disabled={busy} onClick={start}>
           {active && <IconCheckOutlineRegular size={14} />}
           {tr('button')}
         </button>

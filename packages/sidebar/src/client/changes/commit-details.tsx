@@ -21,7 +21,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { markdownTextProps } from '../editor/markdown-labels.tsx'
 import { relativeTime, t } from '../locales/index.ts'
-import { IconButton } from '../ui/index.ts'
+import { IconButton, Tip } from '../ui/index.ts'
 import { RefPill, refPills } from './git-graph-section.tsx'
 import css from './graph.module.css'
 
@@ -189,17 +189,18 @@ export function CommitDetails({ entry, remotes = new Set<string>(), slot, files,
                       </span>
                     )
                   : (
-                      <button
-                        type="button"
-                        className={css.detailFileRow}
-                        aria-current={file.path === selectedPath
-                          ? 'true'
-                          : undefined}
-                        title={file.path}
-                        onClick={() => { onOpenFile(file.path) }}
-                      >
-                        <FileRow file={file} />
-                      </button>
+                      <Tip row label={file.path}>
+                        <button
+                          type="button"
+                          className={css.detailFileRow}
+                          aria-current={file.path === selectedPath
+                            ? 'true'
+                            : undefined}
+                          onClick={() => { onOpenFile(file.path) }}
+                        >
+                          <FileRow file={file} />
+                        </button>
+                      </Tip>
                     )}
               </li>
             ))}

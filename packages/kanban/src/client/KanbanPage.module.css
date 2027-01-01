@@ -64,7 +64,8 @@
   flex: 1 1 auto;
   grid-template-columns: repeat(5, minmax(200px, 1fr));
   gap: 12px;
-  min-height: 0;
+  /* When zoomed in, the page scrolls instead of the cards disappearing. */
+  min-height: 260px;
   overflow-x: auto;
 }
 
@@ -259,3 +260,6 @@
 .history summary {
   cursor: pointer;
 }
+
+/* At the end of a column the button stays, because a disabled one loses the keyboard. */
+.step[aria-disabled='true'] { opacity: .4; cursor: default; }

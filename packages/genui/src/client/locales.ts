@@ -36,6 +36,8 @@ export const zh = {
   otherSlices: '其他（{count}）',
   yes: '是',
   no: '否',
+  showData: '显示数据',
+  hideData: '隐藏数据',
 }
 
 export type Key = keyof typeof zh
@@ -65,6 +67,8 @@ export const en: Record<Key, string> = {
   otherSlices: 'Other ({count})',
   yes: 'Yes',
   no: 'No',
+  showData: 'Show data',
+  hideData: 'Hide data',
 }
 
 export const ja: Record<Key, string> = {
@@ -92,6 +96,8 @@ export const ja: Record<Key, string> = {
   otherSlices: 'その他（{count}）',
   yes: 'はい',
   no: 'いいえ',
+  showData: 'データを表示',
+  hideData: 'データを隠す',
 }
 
 export const es: Record<Key, string> = {
@@ -119,6 +125,8 @@ export const es: Record<Key, string> = {
   otherSlices: 'Otros ({count})',
   yes: 'Sí',
   no: 'No',
+  showData: 'Mostrar datos',
+  hideData: 'Ocultar datos',
 }
 
 export const fr: Record<Key, string> = {
@@ -146,6 +154,8 @@ export const fr: Record<Key, string> = {
   otherSlices: 'Autres ({count})',
   yes: 'Oui',
   no: 'Non',
+  showData: 'Afficher les données',
+  hideData: 'Masquer les données',
 }
 
 export const de: Record<Key, string> = {
@@ -173,6 +183,8 @@ export const de: Record<Key, string> = {
   otherSlices: 'Sonstige ({count})',
   yes: 'Ja',
   no: 'Nein',
+  showData: 'Daten anzeigen',
+  hideData: 'Daten ausblenden',
 }
 
 export const ru: Record<Key, string> = {
@@ -200,6 +212,8 @@ export const ru: Record<Key, string> = {
   otherSlices: 'Другие ({count})',
   yes: 'Да',
   no: 'Нет',
+  showData: 'Показать данные',
+  hideData: 'Скрыть данные',
 }
 
 export const pt: Record<Key, string> = {
@@ -227,6 +241,8 @@ export const pt: Record<Key, string> = {
   otherSlices: 'Outros ({count})',
   yes: 'Sim',
   no: 'Não',
+  showData: 'Mostrar dados',
+  hideData: 'Ocultar dados',
 }
 
 interface LocaleService {

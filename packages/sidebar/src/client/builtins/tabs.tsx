@@ -180,6 +180,7 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       description: () => t('guideDescGit'),
       icon: changesTabIcon,
       order: 16,
+      shortcut: 'KeyD',
       single: true,
       // Custom settings panel (not a declarative toggle row): the pinned
       // commit-message model is picked from the DISCOVERED catalog, so the
@@ -211,6 +212,7 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       description: () => t('guideDescSubagent'),
       icon: tasksTabIcon,
       order: 18,
+      shortcut: 'KeyM',
       single: true,
       // Declarative settings: auto-open, default view, task folding, and the
       // jobs drawer switches share the existing Tasks card's settings gear.

@@ -111,6 +111,7 @@ function Options<T extends string>({ legend, options, value, disabled, onPick }:
 /** Saves when it is left or on Enter, and only a value that `problem` accepts. */
 function Field({ label, value, placeholder, disabled, problem, onSave }: { label: string; value: string; placeholder?: string; disabled: boolean; problem?: (value: string) => string | undefined; onSave: (value: string) => void }) {
   const [wrong, setWrong] = useState<string | undefined>()
+  const id = useId()
   return (
     <label className={css.field}>
       <span>{label}</span>
@@ -119,6 +120,8 @@ function Field({ label, value, placeholder, disabled, problem, onSave }: { label
         key={value}
         className={css.input}
         aria-label={label}
+        aria-invalid={wrong !== undefined || undefined}
+        aria-describedby={wrong === undefined ? undefined : id}
         defaultValue={value}
         placeholder={placeholder}
         disabled={disabled}
@@ -131,7 +134,7 @@ function Field({ label, value, placeholder, disabled, problem, onSave }: { label
           if (why === undefined && next !== value) onSave(next)
         }}
       />
-      {wrong !== undefined && <span className={css.error} role="alert">{wrong}</span>}
+      {wrong !== undefined && <span id={id} className={css.error} role="alert">{wrong}</span>}
     </label>
   )
 }
@@ -425,7 +428,7 @@ export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.sectio
         )}
       </div>
       <p className={css.intro}>{tr('intro')}</p>
-      {status !== null && <p className={status.on && !status.ready ? css.warning : css.intro} role="status">{hostText(status.text, tr)}</p>}
+      <div role="status" style={{ display: 'contents' }}>{status !== null && <p className={status.on && !status.ready ? css.warning : css.intro}>{hostText(status.text, tr)}</p>}</div>
       {error !== null && <p className={css.error} role="alert">{error}</p>}
       {!writable && <p className={css.hint}>{tr('readOnly')}</p>}
 

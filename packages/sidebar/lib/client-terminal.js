@@ -7,8 +7,8 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 	//#endregion
 	let react = require("react");
-	let react_jsx_runtime = require("react/jsx-runtime");
 	let _deepseek_ai_dsh_client_ui_primitives_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
+	let react_jsx_runtime = require("react/jsx-runtime");
 	//#region ../../node_modules/.bun/@xterm+addon-fit@0.11.0/node_modules/@xterm/addon-fit/lib/addon-fit.js
 	var require_addon_fit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		(function(e, t) {
@@ -13046,7 +13046,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	//#region src/client/locales/index.ts
 	var import_addon_fit = require_addon_fit();
 	var import_xterm = require_xterm();
-	const zh = {
+	const zh$1 = {
 		selectionSettings: "划选操作",
 		selectionEnabled: "启用划选浮层",
 		selectionSettingsDesc: "配置划选菜单、编辑提示词与翻译。编辑会更新当前选区；引用只填写草稿。",
@@ -13207,6 +13207,17 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		tabUnread: "有未查看的新页面",
 		closeLeftTabs: "关闭左侧标签页",
 		closeRightTabs: "关闭右侧标签页",
+		resizePanes: "调整窗格大小",
+		resizeBottomPanel: "调整底部面板高度",
+		resizeFileTree: "调整文件树宽度",
+		moveTabLeft: "向左移动",
+		moveTabRight: "向右移动",
+		splitTabRight: "拆分到右侧",
+		splitTabDown: "拆分到下方",
+		moveTabNextPane: "移到下一个窗格",
+		windowKeys: "方向键移动窗口，按住 Shift 则调整大小。",
+		mermaidEnlarge: "放大查看",
+		imageArea: "图片。方向键可移动。",
 		closeAllTabs: "关闭全部标签页",
 		revealTabInFileManager: "在文件管理器中显示",
 		collapseBottomPanel: "折叠底部面板",
@@ -13229,7 +13240,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		mermaidZoomIn: "放大",
 		mermaidZoomOut: "缩小",
 		mermaidZoomReset: "重置",
-		mermaidZoomHint: "滚轮缩放 · 拖拽平移 · Esc 关闭",
+		mermaidZoomHint: "滚轮或 + 和 - 缩放 · 拖拽或方向键平移 · Esc 关闭",
 		refresh: "刷新",
 		refreshUnsavedConfirm: "文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？",
 		closeUnsavedConfirm: "该文件有未保存的编辑，关闭后将丢弃。继续吗？",
@@ -13536,13 +13547,12 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsHostTabsDesc: "这些页面由 DSH 或第三方插件提供，本插件无法在这里关闭",
 		settingsEditorFilesNote: "关闭后，文件页由 DSH 自带实现接管",
 		settingsStartPageTitle: "开始页",
-		settingsStartPageDesc: "设置开始页的卡片行数、显示内容与顺序；这里的开关只影响开始页入口",
-		settingsGuideRowsTitle: "最大行数",
-		settingsGuideRowsDesc: "宽屏每行两张、窄屏一张；超出行数的卡片收进「更多」。默认 6 行，最小 1 行",
+		settingsStartPageDesc: "选择开始页显示哪些链接以及它们的顺序；这里的开关只影响开始页入口",
 		settingsGuideTakeoverTitle: "接管开始页",
 		settingsGuideTakeoverDesc: "关闭后恢复 DSH 自带的开始页；其他插件功能不受影响",
 		settingsGuideAlignTitle: "垂直对齐",
-		settingsGuideAlignDesc: "卡片少于可视高度时的摆放位置；超出时始终从顶部滚动",
+		settingsGuideAlignDesc: "链接少于可视高度时的摆放位置；超出时始终从顶部滚动",
+		shortcutNoSession: "请先选择会话",
 		settingsGuideAlignCenter: "居中",
 		settingsGuideAlignTop: "靠上",
 		settingsGuideShow: "在开始页显示",
@@ -13948,7 +13958,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		jsonItems: "[{count} 项]",
 		timelineLabel: "{label}："
 	};
-	const en = {
+	const en$1 = {
 		selectionSettings: "Selection actions",
 		selectionEnabled: "Enable selection popup",
 		selectionSettingsDesc: "Configure selection actions, edit prompts and translation. Edits change the current selection; quotes only fill drafts.",
@@ -14109,6 +14119,17 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		tabUnread: "There is a new page you have not viewed",
 		closeLeftTabs: "Close Tabs to the Left",
 		closeRightTabs: "Close Tabs to the Right",
+		resizePanes: "Resize the panes",
+		resizeBottomPanel: "Resize the bottom panel",
+		resizeFileTree: "Resize the file tree",
+		moveTabLeft: "Move Left",
+		moveTabRight: "Move Right",
+		splitTabRight: "Split Right",
+		splitTabDown: "Split Down",
+		moveTabNextPane: "Move to the Next Pane",
+		windowKeys: "Arrow keys move the window, with Shift they resize it.",
+		mermaidEnlarge: "Enlarge",
+		imageArea: "Image. Arrow keys move it.",
 		closeAllTabs: "Close All Tabs",
 		revealTabInFileManager: "Reveal in File Manager",
 		collapseBottomPanel: "Collapse bottom panel",
@@ -14131,7 +14152,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		mermaidZoomIn: "Zoom in",
 		mermaidZoomOut: "Zoom out",
 		mermaidZoomReset: "Reset",
-		mermaidZoomHint: "Scroll to zoom · drag to pan · Esc to close",
+		mermaidZoomHint: "Scroll or + and - to zoom · drag or arrow keys to pan · Esc to close",
 		refresh: "Refresh",
 		refreshUnsavedConfirm: "The file changed on disk. Refreshing will discard unsaved edits. Continue?",
 		closeUnsavedConfirm: "This file has unsaved edits. Closing the tab will discard them. Continue?",
@@ -14438,13 +14459,12 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsHostTabsDesc: "These pages come from DSH or another plugin; this plugin cannot turn them off here",
 		settingsEditorFilesNote: "When off, DSH's built-in Files page takes over",
 		settingsStartPageTitle: "Start page",
-		settingsStartPageDesc: "Choose the start page card rows, visibility, and order; these switches only affect start page entries",
-		settingsGuideRowsTitle: "Maximum rows",
-		settingsGuideRowsDesc: "Two cards per row on a wide pane, one on a narrow one; cards beyond the row budget go under More. 6 rows by default, at least 1",
+		settingsStartPageDesc: "Choose which links the start page shows, and in which order; these switches only affect start page entries",
 		settingsGuideTakeoverTitle: "Take over the start page",
 		settingsGuideTakeoverDesc: "When off, the DSH start page returns; other plugin features are unaffected",
 		settingsGuideAlignTitle: "Vertical alignment",
-		settingsGuideAlignDesc: "Where the cards sit when they are shorter than the pane; taller content always scrolls from the top",
+		settingsGuideAlignDesc: "Where the links sit when they are shorter than the pane; taller content always scrolls from the top",
+		shortcutNoSession: "Select a session first",
 		settingsGuideAlignCenter: "Center",
 		settingsGuideAlignTop: "Top",
 		settingsGuideShow: "Show on the start page",
@@ -14855,13 +14875,13 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		return holder.service?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 	}
 	function t(key, params) {
-		const text = dictFor(activeLocale())[key] ?? en[key] ?? key;
+		const text = dictFor(activeLocale())[key] ?? en$1[key] ?? key;
 		return params === void 0 ? text : text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole);
 	}
 	function dictFor(locale) {
 		const id = locale.toLowerCase();
-		if (id.startsWith("zh")) return zh;
-		return holder.dicts[id] ?? holder.dicts[id.split("-")[0]] ?? en;
+		if (id.startsWith("zh")) return zh$1;
+		return holder.dicts[id] ?? holder.dicts[id.split("-")[0]] ?? en$1;
 	}
 	//#endregion
 	//#region src/client/shell/theme.ts
@@ -14900,7 +14920,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region \0bundsh-css:src/client/ui/kit.module.css.mjs
-	collectStyle("@bundsh/sidebar/kit.module.css", ".kh0qWW_button{appearance:none;box-sizing:border-box;justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);color:var(--dsw-alias-label-secondary);font:inherit;white-space:nowrap;cursor:pointer;background:0 0;padding:4px 12px;font-size:13px;line-height:20px;display:inline-flex;position:relative}.kh0qWW_buttonSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.kh0qWW_buttonXs{gap:var(--ds-sidebar-space-1);min-height:22px;padding:1px 6px;font-size:11px;line-height:16px}.kh0qWW_buttonLabel{justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);display:inline-flex}.kh0qWW_button:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_buttonPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:#0000;}.kh0qWW_buttonPrimary:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-foreground)}.kh0qWW_buttonGhost{border-color:#0000}.kh0qWW_buttonLink{min-height:0;color:var(--dsw-alias-link);background:0 0;border:0;border-radius:2px;padding:0;text-decoration:none}.kh0qWW_buttonLink:hover:not(:disabled):not([aria-disabled=true]){color:var(--dsw-alias-link);background:0 0;text-decoration:underline}.kh0qWW_button:disabled,.kh0qWW_button[aria-disabled=true]{opacity:.4;cursor:default}.kh0qWW_button:focus-visible,.kh0qWW_input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}.kh0qWW_button[aria-busy=true]>.kh0qWW_buttonLabel{opacity:0}.kh0qWW_buttonSpinner{justify-content:center;align-items:center;display:flex;position:absolute;inset:0}.kh0qWW_input{appearance:none;box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;padding:5px 8px;font-size:13px;line-height:20px}.kh0qWW_input:disabled{opacity:.4;cursor:default}.kh0qWW_input[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_button,.kh0qWW_input{min-height:44px}}.kh0qWW_iconButton{appearance:none;box-sizing:border-box;color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:var(--ds-sidebar-radius);background:0 0;border:none;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}.kh0qWW_iconButtonMd{width:var(--ds-sidebar-icon-size);height:var(--ds-sidebar-icon-size)}.kh0qWW_iconButtonSm{width:var(--ds-sidebar-control-sm);height:var(--ds-sidebar-control-sm);border-radius:var(--ds-sidebar-radius)}.kh0qWW_iconButtonXs{border-radius:4px;width:20px;height:20px}.kh0qWW_iconButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_iconButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}.kh0qWW_iconButton:disabled{opacity:.4;cursor:default}.kh0qWW_iconButtonActive{color:var(--dsw-alias-state-business-primary)}.kh0qWW_iconButtonDanger{color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_iconButton{width:44px;height:44px}}.kh0qWW_chip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);white-space:nowrap;cursor:pointer;background:0 0;align-items:center;gap:4px;padding:0 8px;display:inline-flex}.kh0qWW_chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_chip:disabled{opacity:.4;cursor:default}.kh0qWW_chipActive,.kh0qWW_chipActive:hover{background:var(--dsw-alias-interactive-bg-hover-accent);color:var(--dsw-alias-label-primary);border-width:0;padding:0 9px}.kh0qWW_chipLabel{text-overflow:ellipsis;min-width:0;overflow:hidden}.kh0qWW_chipCount{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}.kh0qWW_chipActive .kh0qWW_chipCount{color:var(--dsw-alias-label-secondary)}.kh0qWW_sectionHeader{box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1);width:100%;height:28px;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;padding:0 12px;display:flex}.kh0qWW_sectionLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}.kh0qWW_sectionCount{font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_sectionAction{flex:none;align-items:center;margin-left:auto;display:inline-flex}.kh0qWW_notice{box-sizing:border-box;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);white-space:pre-wrap}.kh0qWW_noticeWell{padding:4px 12px 8px}.kh0qWW_noticePage{text-align:center;padding:16px}.kh0qWW_noticeInline{padding:0;font-size:12px;line-height:1.45}.kh0qWW_noticeError{color:var(--dsw-alias-state-error-primary)}.kh0qWW_noticeWarn{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_noticeHint{color:var(--dsw-alias-label-tertiary)}.kh0qWW_confirmDialog.kh0qWW_confirmDialog{border:1px solid var(--dsw-alias-border-l2);box-shadow:none;gap:var(--ds-sidebar-space-4);border-radius:var(--ds-sidebar-window-radius);background:var(--dsw-alias-bg-layer-1);max-height:100%;padding-bottom:0}.kh0qWW_dialogSm.kh0qWW_dialogSm{width:min(420px,100vw - 32px);max-width:100%}.kh0qWW_dialogMd.kh0qWW_dialogMd{width:min(560px,100vw - 32px);max-width:100%}.kh0qWW_dialogLg.kh0qWW_dialogLg{width:min(calc(var(--ds-sidebar-content-width) + var(--ds-sidebar-gutter) * 2), 100%);max-width:100%}.kh0qWW_confirmContent{flex:auto;min-height:0;overflow-y:auto}.kh0qWW_confirmContent>div:first-child{padding:var(--ds-sidebar-gutter)}.kh0qWW_confirmContent>div:last-child{padding:0 var(--ds-sidebar-gutter);margin-top:0}.kh0qWW_confirmDialog>:last-child{padding:var(--ds-sidebar-space-3) var(--ds-sidebar-gutter);border-top:1px solid var(--dsw-alias-border-l1);flex:none}.kh0qWW_confirmAction{min-height:var(--ds-sidebar-control-height)}.kh0qWW_confirmDanger{--dsw-alias-button-primary-fill:var(--dsw-alias-state-error-primary);--dsw-alias-label-primary-foreground:light-dark(var(--dsw-alias-label-primary),var(--dsw-alias-bg-base));--dsw-alias-button-primary-hover:color-mix(in srgb, var(--dsw-alias-state-error-primary) 88%, light-dark(var(--dsw-alias-bg-base),var(--dsw-alias-label-primary)))}.kh0qWW_confirmDesc{overflow-wrap:anywhere;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);margin:0;font-size:13px;line-height:20px}.kh0qWW_dialogBody{gap:var(--ds-sidebar-space-3);flex-direction:column;min-width:0;display:flex}@media (pointer:coarse){.kh0qWW_confirmAction{min-height:44px}.kh0qWW_confirmContent>div:first-child>button{width:44px;height:44px}}.kh0qWW_statusBadge{font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);border-radius:2px;flex:none;align-items:center;gap:4px;padding:0 4px;display:inline-flex}.kh0qWW_statusBadgeLeading{flex:none;align-items:center;display:inline-flex}.kh0qWW_statusBadgeSoft{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);height:20px;padding:0 6px}.kh0qWW_statusBadge[data-tone=modified],.kh0qWW_statusBadge[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=added],.kh0qWW_statusBadge[data-tone=untracked],.kh0qWW_statusBadge[data-tone=success]{color:var(--ds-sidebar-success-ink)}.kh0qWW_statusBadge[data-tone=deleted],.kh0qWW_statusBadge[data-tone=conflict],.kh0qWW_statusBadge[data-tone=error]{color:var(--dsw-alias-state-error-primary)}.kh0qWW_statusBadge[data-tone=renamed],.kh0qWW_statusBadge[data-tone=write],.kh0qWW_statusBadge[data-tone=business]{color:var(--dsw-alias-state-business-primary)}.kh0qWW_statusBadge[data-tone=read]{color:var(--dsw-alias-state-success-primary)}.kh0qWW_statusBadge[data-tone=edit]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=neutral]{color:var(--dsw-alias-label-tertiary)}.kh0qWW_statusBadgeSoft[data-tone=business]{border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=success]{border-color:color-mix(in srgb, var(--ds-sidebar-success-ink) 28%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--ds-sidebar-success-fill) 9%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=warn]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=error]{border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_downloadLink{align-items:center;gap:var(--ds-sidebar-space-2);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;transition:background var(--ds-transition-duration-slow) var(--ds-ease-in-out), border-color var(--ds-transition-duration-slow) var(--ds-ease-in-out);border-radius:6px;padding:6px 14px;text-decoration:none;display:inline-flex}.kh0qWW_downloadLink:hover{background:var(--dsw-alias-interactive-bg-hover)}.kh0qWW_downloadLink:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.kh0qWW_downloadLinkInline{color:inherit;font:inherit;background:0 0;border:0;border-radius:0;padding:0;text-decoration:underline}.kh0qWW_downloadLinkInline:hover{background:0 0}.kh0qWW_fileChip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);min-width:0;max-width:100%;height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);align-items:center;gap:6px;padding:0 8px;display:inline-flex}.kh0qWW_fileChipIcon{flex:none;display:inline-flex}.kh0qWW_fileChipName{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.kh0qWW_fileChipSize{color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_fileChip[data-unavailable=true]{opacity:.4}");
+	collectStyle("@bundsh/sidebar/kit.module.css", ".kh0qWW_button{appearance:none;box-sizing:border-box;justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);color:var(--dsw-alias-label-secondary);font:inherit;white-space:nowrap;cursor:pointer;background:0 0;padding:4px 12px;font-size:13px;line-height:20px;display:inline-flex;position:relative}.kh0qWW_buttonSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.kh0qWW_buttonXs{gap:var(--ds-sidebar-space-1);min-height:24px;padding:1px 6px;font-size:11px;line-height:16px}.kh0qWW_buttonLabel{justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);display:inline-flex}.kh0qWW_button:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_buttonPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:#0000;}.kh0qWW_buttonPrimary:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-foreground)}.kh0qWW_buttonGhost{border-color:#0000}.kh0qWW_buttonLink{min-height:0;color:var(--dsw-alias-link);background:0 0;border:0;border-radius:2px;padding:0;text-decoration:none}.kh0qWW_buttonLink:hover:not(:disabled):not([aria-disabled=true]){color:var(--dsw-alias-link);background:0 0;text-decoration:underline}.kh0qWW_button:disabled,.kh0qWW_button[aria-disabled=true]{opacity:.4;cursor:default}.kh0qWW_button:focus-visible,.kh0qWW_input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}.kh0qWW_button[aria-busy=true]>.kh0qWW_buttonLabel{opacity:0}.kh0qWW_buttonSpinner{justify-content:center;align-items:center;display:flex;position:absolute;inset:0}.kh0qWW_input{appearance:none;box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;padding:5px 8px;font-size:13px;line-height:20px}.kh0qWW_input:disabled{opacity:.4;cursor:default}.kh0qWW_input[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_button,.kh0qWW_input{min-height:44px}}.kh0qWW_spoken{clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;position:absolute;overflow:hidden}.kh0qWW_iconButton{appearance:none;box-sizing:border-box;color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:var(--ds-sidebar-radius);background:0 0;border:none;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}.kh0qWW_iconButtonMd{width:var(--ds-sidebar-icon-size);height:var(--ds-sidebar-icon-size)}.kh0qWW_iconButtonSm{width:var(--ds-sidebar-control-sm);height:var(--ds-sidebar-control-sm);border-radius:var(--ds-sidebar-radius)}.kh0qWW_iconButtonXs{border-radius:4px;width:24px;height:24px}.kh0qWW_iconButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_iconButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}.kh0qWW_iconButton:disabled{opacity:.4;cursor:default}.kh0qWW_iconButtonActive{color:var(--dsw-alias-state-business-primary)}.kh0qWW_iconButtonDanger{color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_iconButton{width:44px;height:44px}}.kh0qWW_chip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);height:24px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);white-space:nowrap;cursor:pointer;background:0 0;align-items:center;gap:4px;padding:0 8px;display:inline-flex}.kh0qWW_chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_chip:disabled{opacity:.4;cursor:default}.kh0qWW_chipActive,.kh0qWW_chipActive:hover{background:var(--dsw-alias-interactive-bg-hover-accent);color:var(--dsw-alias-label-primary);border-width:0;padding:0 9px}.kh0qWW_chipLabel{text-overflow:ellipsis;min-width:0;overflow:hidden}.kh0qWW_chipCount{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}.kh0qWW_chipActive .kh0qWW_chipCount{color:var(--dsw-alias-label-secondary)}.kh0qWW_sectionHeader{box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1);width:100%;height:28px;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;padding:0 12px;display:flex}.kh0qWW_sectionLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}.kh0qWW_sectionCount{font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_sectionAction{flex:none;align-items:center;margin-left:auto;display:inline-flex}.kh0qWW_notice{box-sizing:border-box;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);white-space:pre-wrap}.kh0qWW_noticeWell{padding:4px 12px 8px}.kh0qWW_noticePage{text-align:center;padding:16px}.kh0qWW_noticeInline{padding:0;font-size:12px;line-height:1.45}.kh0qWW_noticeError{color:var(--dsw-alias-state-error-primary)}.kh0qWW_noticeWarn{color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 50%, var(--dsw-alias-label-primary))}.kh0qWW_noticeHint{color:var(--dsw-alias-label-tertiary)}.kh0qWW_confirmDialog.kh0qWW_confirmDialog{border:1px solid var(--dsw-alias-border-l2);box-shadow:none;gap:var(--ds-sidebar-space-4);border-radius:var(--ds-sidebar-window-radius);background:var(--dsw-alias-bg-layer-1);max-height:100%;padding-bottom:0}.kh0qWW_dialogSm.kh0qWW_dialogSm{width:min(420px,100vw - 32px);max-width:100%}.kh0qWW_dialogMd.kh0qWW_dialogMd{width:min(560px,100vw - 32px);max-width:100%}.kh0qWW_dialogLg.kh0qWW_dialogLg{width:min(calc(var(--ds-sidebar-content-width) + var(--ds-sidebar-gutter) * 2), 100%);max-width:100%}.kh0qWW_confirmContent{flex:auto;min-height:0;overflow-y:auto}.kh0qWW_confirmContent>div:first-child{padding:var(--ds-sidebar-gutter)}.kh0qWW_confirmContent>div:last-child{padding:0 var(--ds-sidebar-gutter);margin-top:0}.kh0qWW_confirmDialog>:last-child{padding:var(--ds-sidebar-space-3) var(--ds-sidebar-gutter);border-top:1px solid var(--dsw-alias-border-l1);flex:none}.kh0qWW_confirmAction{min-height:var(--ds-sidebar-control-height)}.kh0qWW_confirmDanger{--dsw-alias-button-primary-fill:var(--dsw-alias-state-error-primary);--dsw-alias-label-primary-foreground:light-dark(var(--dsw-alias-label-primary),var(--dsw-alias-bg-base));--dsw-alias-button-primary-hover:color-mix(in srgb, var(--dsw-alias-state-error-primary) 88%, light-dark(var(--dsw-alias-bg-base),var(--dsw-alias-label-primary)))}.kh0qWW_confirmDesc{overflow-wrap:anywhere;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);margin:0;font-size:13px;line-height:20px}.kh0qWW_dialogBody{gap:var(--ds-sidebar-space-3);flex-direction:column;min-width:0;display:flex}@media (pointer:coarse){.kh0qWW_confirmAction{min-height:44px}.kh0qWW_confirmContent>div:first-child>button{width:44px;height:44px}}.kh0qWW_statusBadge{font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);border-radius:2px;flex:none;align-items:center;gap:4px;padding:0 4px;display:inline-flex}.kh0qWW_statusBadgeLeading{flex:none;align-items:center;display:inline-flex}.kh0qWW_statusBadgeSoft{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);height:20px;padding:0 6px}.kh0qWW_statusBadge[data-tone=modified],.kh0qWW_statusBadge[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=added],.kh0qWW_statusBadge[data-tone=untracked],.kh0qWW_statusBadge[data-tone=success]{color:var(--ds-sidebar-success-ink)}.kh0qWW_statusBadge[data-tone=deleted],.kh0qWW_statusBadge[data-tone=conflict],.kh0qWW_statusBadge[data-tone=error]{color:var(--dsw-alias-state-error-primary)}.kh0qWW_statusBadge[data-tone=renamed],.kh0qWW_statusBadge[data-tone=write],.kh0qWW_statusBadge[data-tone=business]{color:var(--dsw-alias-state-business-primary)}.kh0qWW_statusBadge[data-tone=read]{color:var(--dsw-alias-state-success-primary)}.kh0qWW_statusBadge[data-tone=edit]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=neutral]{color:var(--dsw-alias-label-tertiary)}.kh0qWW_statusBadgeSoft[data-tone=business]{border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=success]{border-color:color-mix(in srgb, var(--ds-sidebar-success-ink) 28%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--ds-sidebar-success-fill) 9%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=warn]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=error]{border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_downloadLink{align-items:center;gap:var(--ds-sidebar-space-2);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;transition:background var(--ds-transition-duration-slow) var(--ds-ease-in-out), border-color var(--ds-transition-duration-slow) var(--ds-ease-in-out);border-radius:6px;padding:6px 14px;text-decoration:none;display:inline-flex}.kh0qWW_downloadLink:hover{background:var(--dsw-alias-interactive-bg-hover)}.kh0qWW_downloadLink:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}.kh0qWW_downloadLinkInline{color:inherit;font:inherit;background:0 0;border:0;border-radius:0;padding:0;text-decoration:underline}.kh0qWW_downloadLinkInline:hover{background:0 0}.kh0qWW_fileChip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);min-width:0;max-width:100%;height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);align-items:center;gap:6px;padding:0 8px;display:inline-flex}.kh0qWW_fileChipIcon{flex:none;display:inline-flex}.kh0qWW_fileChipName{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.kh0qWW_fileChipSize{color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_fileChip[data-unavailable=true]{opacity:.4}");
 	var kit_module_css_default = {
 		"button": ["kh0qWW_button"].join(" "),
 		"buttonGhost": ["kh0qWW_buttonGhost"].join(" "),
@@ -14947,13 +14967,14 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		"sectionCount": ["kh0qWW_sectionCount"].join(" "),
 		"sectionHeader": ["kh0qWW_sectionHeader"].join(" "),
 		"sectionLabel": ["kh0qWW_sectionLabel"].join(" "),
+		"spoken": ["kh0qWW_spoken"].join(" "),
 		"statusBadge": ["kh0qWW_statusBadge"].join(" "),
 		"statusBadgeLeading": ["kh0qWW_statusBadgeLeading"].join(" "),
 		"statusBadgeSoft": ["kh0qWW_statusBadgeSoft"].join(" ")
 	};
 	//#endregion
 	//#region \0bundsh-css:src/client/ui/controls.module.css.mjs
-	collectStyle("@bundsh/sidebar/controls.module.css", ".nfzfKW_inputSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.nfzfKW_number{font-variant-numeric:tabular-nums}.nfzfKW_textarea{resize:vertical;width:100%;min-height:80px;line-height:20px;display:block}.nfzfKW_checkbox{vertical-align:middle;flex:none;justify-content:center;align-items:center;width:20px;height:20px;display:inline-flex;position:relative}.nfzfKW_checkboxInput{opacity:0;cursor:pointer;width:100%;height:100%;margin:0;position:absolute;inset:0}.nfzfKW_checkboxBox{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-base);width:16px;height:16px;color:var(--dsw-alias-label-primary-foreground);pointer-events:none;border-radius:4px;justify-content:center;align-items:center;display:inline-flex}.nfzfKW_checkboxBox svg{visibility:hidden}.nfzfKW_checkboxInput:checked+.nfzfKW_checkboxBox{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill)}.nfzfKW_checkboxInput:checked+.nfzfKW_checkboxBox svg{visibility:visible}.nfzfKW_checkboxInput:indeterminate+.nfzfKW_checkboxBox{background:var(--dsw-alias-interactive-bg-active)}.nfzfKW_checkboxInput:indeterminate+.nfzfKW_checkboxBox:after{content:\"\";background:var(--dsw-alias-label-primary);width:8px;height:1px}.nfzfKW_checkboxInput:focus-visible+.nfzfKW_checkboxBox{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.nfzfKW_checkboxInput:disabled{cursor:default}.nfzfKW_checkboxInput:disabled+.nfzfKW_checkboxBox{opacity:.4}.nfzfKW_switch{cursor:pointer;background:0 0;border:0;flex:none;justify-content:center;align-items:center;width:36px;min-height:28px;padding:0;display:inline-flex}.nfzfKW_switchTrack{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-active);border-radius:12px;align-items:center;width:32px;height:18px;padding:2px;display:flex}.nfzfKW_switchThumb{background:var(--dsw-alias-label-secondary);border-radius:50%;width:12px;height:12px;transition:transform .1s}.nfzfKW_switch[aria-checked=true] .nfzfKW_switchTrack{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill)}.nfzfKW_switch[aria-checked=true] .nfzfKW_switchThumb{background:var(--dsw-alias-label-primary-foreground);transform:translate(14px)}.nfzfKW_switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:6px}.nfzfKW_switch:disabled{opacity:.4;cursor:default}.nfzfKW_tabs{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:4px;min-width:0;padding:4px;display:flex}.nfzfKW_tab{min-height:var(--ds-sidebar-control-sm);color:var(--dsw-alias-label-secondary);padding:2px 10px;}.nfzfKW_tab[aria-selected=true]{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:600}.nfzfKW_tabsSegmented{background:var(--dsw-alias-bg-module-platform);border:0;border-radius:8px;gap:2px;padding:3px}.nfzfKW_tabSegmented{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);white-space:nowrap;text-overflow:ellipsis;background:0 0;border:0;border-radius:6px;flex:1 1 0;padding:2px 6px;font-size:13px;font-weight:500;line-height:20px;overflow:hidden}.nfzfKW_tabSegmented[aria-selected=true]{background:var(--dsw-alias-bg-layer-3);border:.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}.nfzfKW_tabSegmented:disabled{opacity:.4}.nfzfKW_tabsUnderline{border-bottom:0;align-items:stretch;gap:24px;padding:0}.nfzfKW_tabUnderline{min-height:28px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xs-13);background:0 0;border:0;border-radius:0;padding:0;font-weight:500;position:relative}.nfzfKW_tabUnderline:hover:not(:disabled):not([aria-disabled=true]){color:var(--dsw-alias-label-primary);background:0 0}.nfzfKW_tabUnderline:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.nfzfKW_tabUnderline[aria-selected=true]{color:var(--dsw-alias-state-business-primary);background:0 0;font-weight:500}.nfzfKW_tabUnderline[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.nfzfKW_tabUnderline:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.nfzfKW_settingRow{border-bottom:1px solid var(--dsw-alias-border-l1);justify-content:space-between;align-items:center;gap:24px;min-width:0;padding:12px 0;display:flex}.nfzfKW_settingCopy{flex:1;min-width:0}.nfzfKW_settingLabel{color:var(--dsw-alias-label-primary);font:inherit}.nfzfKW_settingDescription{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere;margin-top:4px}.nfzfKW_settingControl{flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;min-width:0;max-width:60%;display:flex}@media (width<=480px){.nfzfKW_settingRow{flex-direction:column;align-items:flex-start;gap:8px}.nfzfKW_settingControl{justify-content:flex-start;width:100%;max-width:100%}}@media (pointer:coarse){.nfzfKW_checkbox,.nfzfKW_switch{min-width:44px;min-height:44px}.nfzfKW_tab,.nfzfKW_tabSegmented,.nfzfKW_tabUnderline{min-height:44px}}@media (prefers-reduced-motion:reduce){.nfzfKW_switchThumb{transition:none}}");
+	collectStyle("@bundsh/sidebar/controls.module.css", ".nfzfKW_inputSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.nfzfKW_number{font-variant-numeric:tabular-nums}.nfzfKW_textarea{resize:vertical;width:100%;min-height:80px;line-height:20px;display:block}.nfzfKW_checkbox{vertical-align:middle;flex:none;justify-content:center;align-items:center;width:20px;height:20px;display:inline-flex;position:relative}.nfzfKW_checkboxInput{opacity:0;cursor:pointer;width:100%;height:100%;margin:0;position:absolute;inset:0}.nfzfKW_checkboxBox{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-base);width:16px;height:16px;color:var(--dsw-alias-label-primary-foreground);pointer-events:none;border-radius:4px;justify-content:center;align-items:center;display:inline-flex}.nfzfKW_checkboxBox svg{visibility:hidden}.nfzfKW_checkboxInput:checked+.nfzfKW_checkboxBox{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill)}.nfzfKW_checkboxInput:checked+.nfzfKW_checkboxBox svg{visibility:visible}.nfzfKW_checkboxInput:indeterminate+.nfzfKW_checkboxBox{background:var(--dsw-alias-interactive-bg-active)}.nfzfKW_checkboxInput:indeterminate+.nfzfKW_checkboxBox:after{content:\"\";background:var(--dsw-alias-label-primary);width:8px;height:1px}.nfzfKW_checkboxInput:focus-visible+.nfzfKW_checkboxBox{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.nfzfKW_checkboxInput:disabled{cursor:default}.nfzfKW_checkboxInput:disabled+.nfzfKW_checkboxBox{opacity:.4}.nfzfKW_switch{cursor:pointer;background:0 0;border:0;flex:none;justify-content:center;align-items:center;width:36px;min-height:28px;padding:0;display:inline-flex}.nfzfKW_switchTrack{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-active);border-radius:12px;align-items:center;width:32px;height:18px;padding:2px;display:flex}.nfzfKW_switchThumb{background:var(--dsw-alias-label-secondary);border-radius:50%;width:12px;height:12px;transition:transform .1s}.nfzfKW_switch[aria-checked=true] .nfzfKW_switchTrack{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill)}.nfzfKW_switch[aria-checked=true] .nfzfKW_switchThumb{background:var(--dsw-alias-label-primary-foreground);transform:translate(14px)}.nfzfKW_switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:6px}.nfzfKW_switch:disabled{opacity:.4;cursor:default}.nfzfKW_tabs{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:4px;min-width:0;padding:4px;display:flex}.nfzfKW_tab{min-height:var(--ds-sidebar-control-sm);color:var(--dsw-alias-label-secondary);padding:2px 10px;}.nfzfKW_tab[aria-selected=true]{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-weight:600}.nfzfKW_tabsSegmented{background:var(--dsw-alias-bg-module-platform);border:0;border-radius:8px;gap:2px;padding:3px}.nfzfKW_tabSegmented{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);white-space:nowrap;text-overflow:ellipsis;background:0 0;border:0;border-radius:6px;flex:1 1 0;padding:2px 6px;font-size:13px;font-weight:500;line-height:20px;overflow:hidden}.nfzfKW_tabSegmented[aria-selected=true]{background:var(--dsw-alias-bg-layer-3);border:.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}.nfzfKW_tabSegmented:disabled{opacity:.4}.nfzfKW_tabsUnderline{border-bottom:0;align-items:stretch;gap:24px;padding:0}.nfzfKW_tabUnderline{min-height:28px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xs-13);background:0 0;border:0;border-radius:0;padding:0;font-weight:500;position:relative}.nfzfKW_tabUnderline:hover:not(:disabled):not([aria-disabled=true]){color:var(--dsw-alias-label-primary);background:0 0}.nfzfKW_tabUnderline:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.nfzfKW_tabUnderline[aria-selected=true]{color:var(--dsw-alias-state-business-primary);background:0 0;font-weight:500}.nfzfKW_tabUnderline[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.nfzfKW_tabUnderline:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}.nfzfKW_settingRow{border-bottom:1px solid var(--dsw-alias-border-l1);justify-content:space-between;align-items:center;gap:24px;min-width:0;padding:12px 0;display:flex}.nfzfKW_settingCopy{flex:1;min-width:0}.nfzfKW_settingLabel{color:var(--dsw-alias-label-primary);font:inherit}.nfzfKW_settingDescription{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere;margin-top:4px}.nfzfKW_settingControl{flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;min-width:0;max-width:60%;display:flex}@media (width<=480px){.nfzfKW_settingRow{flex-direction:column;align-items:flex-start;gap:8px}.nfzfKW_settingControl{justify-content:flex-start;width:100%;max-width:100%}}@media (pointer:coarse){.nfzfKW_checkbox,.nfzfKW_switch{min-width:44px;min-height:44px}.nfzfKW_tab,.nfzfKW_tabSegmented,.nfzfKW_tabUnderline{min-height:44px}}@media (prefers-reduced-motion:reduce){.nfzfKW_switchThumb{transition:none}}");
 	var controls_module_css_default = {
 		"checkbox": ["nfzfKW_checkbox"].join(" "),
 		"checkboxBox": ["nfzfKW_checkboxBox"].join(" "),
@@ -14980,6 +15001,131 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		"tabsUnderline": ["nfzfKW_tabsUnderline"].join(" "),
 		"textarea": ["nfzfKW_textarea"].join(" ")
 	};
+	//#endregion
+	//#region \0bundsh-css:src/client/ui/design.module.css.mjs
+	collectStyle("@bundsh/sidebar/design.module.css", ":root{--ds-sidebar-accent:var(--dsw-alias-state-business-primary);--ds-sidebar-success-ink:color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));--ds-sidebar-success-fill:color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));--ds-sidebar-space-1:4px;--ds-sidebar-space-2:8px;--ds-sidebar-space-3:12px;--ds-sidebar-space-4:16px;--ds-sidebar-space-6:24px;--ds-sidebar-gutter:12px;--ds-sidebar-control-height:32px;--ds-sidebar-control-sm:26px;--ds-workbench-bar:28px;--ds-sidebar-icon-size:32px;--ds-sidebar-radius:6px;--ds-sidebar-window-radius:12px;--ds-sidebar-content-width:800px;--ds-sidebar-shadow-floating:var(--dsw-shadow-lv2);--ds-sidebar-shadow-popover:var(--dsw-shadow-lv3)}.mxaUjW_surface{--ds-sidebar-accent:var(--dsw-alias-state-business-primary);--ds-sidebar-success-ink:color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));--ds-sidebar-success-fill:color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));--ds-sidebar-shadow-floating:var(--dsw-shadow-lv2);--ds-sidebar-shadow-popover:var(--dsw-shadow-lv3);--dsw-radius-sm:var(--ds-sidebar-radius);--dsw-radius-md:var(--ds-sidebar-radius);--dsw-radius-panel:var(--ds-sidebar-window-radius);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);accent-color:var(--ds-sidebar-accent);font-size:13px;line-height:20px}");
+	var design_module_css_default = { "surface": ["mxaUjW_surface"].join(" ") };
+	//#endregion
+	//#region \0bundsh-css:src/client/ui/loading-indicator.module.css.mjs
+	collectStyle("@bundsh/sidebar/loading-indicator.module.css", ".oQ-prW_root{justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);min-width:0;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);display:flex}.oQ-prW_inline{display:inline-flex}.oQ-prW_centered{box-sizing:border-box;text-align:center;flex-direction:column;flex:1;justify-content:center;align-self:stretch;min-height:96px;padding:24px}.oQ-prW_track{opacity:.18}.oQ-prW_glyph{color:var(--dsw-alias-brand-primary);flex:none;animation:1s linear infinite oQ-prW_loading-rotate;display:inline-flex}.oQ-prW_glyph>svg{display:block}.oQ-prW_label{overflow-wrap:anywhere;min-width:0}@keyframes oQ-prW_loading-rotate{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.oQ-prW_glyph{animation:none}}");
+	var loading_indicator_module_css_default = {
+		"centered": ["oQ-prW_centered"].join(" "),
+		"glyph": ["oQ-prW_glyph"].join(" "),
+		"inline": ["oQ-prW_inline"].join(" "),
+		"label": ["oQ-prW_label"].join(" "),
+		"loading-rotate": ["oQ-prW_loading-rotate"].join(" "),
+		"root": ["oQ-prW_root"].join(" "),
+		"track": ["oQ-prW_track"].join(" ")
+	};
+	//#endregion
+	//#region src/client/ui/loading-indicator.tsx
+	function LoadingIndicator({ label, inline = false, centered = false, size = centered ? 24 : 14, className, role = "status" }) {
+		const text = label === void 0 ? t("loading") : label;
+		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+			className: clsx(loading_indicator_module_css_default.root, inline && loading_indicator_module_css_default.inline, centered && loading_indicator_module_css_default.centered, className),
+			role,
+			"aria-live": role === "presentation" || role === "none" ? void 0 : "polite",
+			"aria-label": text === "" ? t("loading") : void 0,
+			"data-loading-indicator": true,
+			"data-kind": "loading",
+			"data-centered": centered || void 0,
+			children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+				className: loading_indicator_module_css_default.glyph,
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
+					width: size,
+					height: size,
+					viewBox: "0 0 24 24",
+					fill: "none",
+					focusable: "false",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+						className: loading_indicator_module_css_default.track,
+						cx: "12",
+						cy: "12",
+						r: "9",
+						stroke: "currentColor",
+						strokeWidth: "2"
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+						d: "M12 3a9 9 0 0 1 9 9",
+						stroke: "currentColor",
+						strokeWidth: "2",
+						strokeLinecap: "round"
+					})]
+				})
+			}), text === "" || text === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+				className: loading_indicator_module_css_default.label,
+				children: text
+			})]
+		});
+	}
+	//#endregion
+	//#region src/client/ui/kit.tsx
+	function Tip({ label, row, clipped, children }) {
+		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Tooltip, {
+			label: label ?? "",
+			disabled: label === void 0 || label === "",
+			side: row ? "left" : "bottom",
+			delayMs: 500,
+			focusDelayMs: row ? 500 : 0,
+			maxWidth: 420,
+			onlyWhenClipped: clipped === true,
+			portal: true,
+			children
+		});
+	}
+	const IconButton = (0, react.forwardRef)((props, ref) => {
+		const { icon, label, title, onClick, size = "md", active, disabled, danger, className, ...nativeProps } = props;
+		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tip, {
+			label: title ?? label,
+			children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+				...nativeProps,
+				ref,
+				type: "button",
+				"data-size": size,
+				className: clsx(kit_module_css_default.iconButton, size === "xs" ? kit_module_css_default.iconButtonXs : size === "sm" ? kit_module_css_default.iconButtonSm : kit_module_css_default.iconButtonMd, active === true && kit_module_css_default.iconButtonActive, danger === true && kit_module_css_default.iconButtonDanger, className),
+				"aria-label": label,
+				"aria-description": title === void 0 || label.includes(title) ? void 0 : title,
+				disabled,
+				"aria-pressed": active ?? nativeProps["aria-pressed"],
+				onClick: (event) => {
+					onClick(event);
+				},
+				children: icon
+			})
+		});
+	});
+	const ActionButton = (0, react.forwardRef)(({ variant = "outline", busy, disabled, className, children, type = "button", size = "md", danger, title, unavailable, onClick, ...props }, ref) => {
+		const tip = unavailable ?? title;
+		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tip, {
+			label: tip,
+			children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+				...props,
+				"aria-disabled": unavailable === void 0 ? props["aria-disabled"] : true,
+				"aria-description": tip === void 0 || props["aria-label"]?.includes(tip) ? props["aria-description"] : tip,
+				onClick: unavailable === void 0 ? onClick : void 0,
+				ref,
+				type,
+				disabled: disabled || busy,
+				"aria-busy": busy || void 0,
+				"data-variant": variant,
+				"data-size": size,
+				className: clsx(kit_module_css_default.button, variant === "primary" && kit_module_css_default.buttonPrimary, variant === "ghost" && kit_module_css_default.buttonGhost, variant === "link" && kit_module_css_default.buttonLink, size === "xs" && kit_module_css_default.buttonXs, size === "sm" && kit_module_css_default.buttonSm, danger && kit_module_css_default.confirmDanger, className),
+				children: [busy && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: kit_module_css_default.buttonSpinner,
+					"aria-hidden": true,
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LoadingIndicator, {
+						inline: true,
+						size: 14,
+						label: "",
+						role: "presentation"
+					})
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: kit_module_css_default.buttonLabel,
+					children
+				})]
+			})
+		});
+	});
 	//#endregion
 	//#region src/client/ui/controls.tsx
 	const TextInput = (0, react.forwardRef)(({ className, type = "text", size = "md", noDrag, ...props }, ref) => {
@@ -15052,108 +15198,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 				"aria-hidden": "true",
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: controls_module_css_default.switchThumb })
 			})
-		});
-	});
-	//#endregion
-	//#region \0bundsh-css:src/client/ui/design.module.css.mjs
-	collectStyle("@bundsh/sidebar/design.module.css", ":root{--ds-sidebar-accent:var(--dsw-alias-state-business-primary);--ds-sidebar-success-ink:color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));--ds-sidebar-success-fill:color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));--ds-sidebar-space-1:4px;--ds-sidebar-space-2:8px;--ds-sidebar-space-3:12px;--ds-sidebar-space-4:16px;--ds-sidebar-space-6:24px;--ds-sidebar-gutter:12px;--ds-sidebar-control-height:32px;--ds-sidebar-control-sm:26px;--ds-workbench-bar:28px;--ds-sidebar-icon-size:32px;--ds-sidebar-radius:6px;--ds-sidebar-window-radius:12px;--ds-sidebar-content-width:800px;--ds-sidebar-shadow-floating:var(--dsw-shadow-lv2);--ds-sidebar-shadow-popover:var(--dsw-shadow-lv3)}.mxaUjW_surface{--ds-sidebar-accent:var(--dsw-alias-state-business-primary);--ds-sidebar-success-ink:color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));--ds-sidebar-success-fill:color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));--ds-sidebar-shadow-floating:var(--dsw-shadow-lv2);--ds-sidebar-shadow-popover:var(--dsw-shadow-lv3);--dsw-radius-sm:var(--ds-sidebar-radius);--dsw-radius-md:var(--ds-sidebar-radius);--dsw-radius-panel:var(--ds-sidebar-window-radius);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);accent-color:var(--ds-sidebar-accent);font-size:13px;line-height:20px}");
-	var design_module_css_default = { "surface": ["mxaUjW_surface"].join(" ") };
-	//#endregion
-	//#region \0bundsh-css:src/client/ui/loading-indicator.module.css.mjs
-	collectStyle("@bundsh/sidebar/loading-indicator.module.css", ".oQ-prW_root{justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);min-width:0;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);display:flex}.oQ-prW_inline{display:inline-flex}.oQ-prW_centered{box-sizing:border-box;text-align:center;flex-direction:column;flex:1;justify-content:center;align-self:stretch;min-height:96px;padding:24px}.oQ-prW_track{opacity:.18}.oQ-prW_glyph{color:var(--dsw-alias-brand-primary);flex:none;animation:1s linear infinite oQ-prW_loading-rotate;display:inline-flex}.oQ-prW_glyph>svg{display:block}.oQ-prW_label{overflow-wrap:anywhere;min-width:0}@keyframes oQ-prW_loading-rotate{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.oQ-prW_glyph{animation:none}}");
-	var loading_indicator_module_css_default = {
-		"centered": ["oQ-prW_centered"].join(" "),
-		"glyph": ["oQ-prW_glyph"].join(" "),
-		"inline": ["oQ-prW_inline"].join(" "),
-		"label": ["oQ-prW_label"].join(" "),
-		"loading-rotate": ["oQ-prW_loading-rotate"].join(" "),
-		"root": ["oQ-prW_root"].join(" "),
-		"track": ["oQ-prW_track"].join(" ")
-	};
-	//#endregion
-	//#region src/client/ui/loading-indicator.tsx
-	function LoadingIndicator({ label, inline = false, centered = false, size = centered ? 24 : 14, className, role = "status" }) {
-		const text = label === void 0 ? t("loading") : label;
-		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-			className: clsx(loading_indicator_module_css_default.root, inline && loading_indicator_module_css_default.inline, centered && loading_indicator_module_css_default.centered, className),
-			role,
-			"aria-live": role === "presentation" || role === "none" ? void 0 : "polite",
-			"aria-label": text === "" ? t("loading") : void 0,
-			"data-loading-indicator": true,
-			"data-kind": "loading",
-			"data-centered": centered || void 0,
-			children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: loading_indicator_module_css_default.glyph,
-				"aria-hidden": "true",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
-					width: size,
-					height: size,
-					viewBox: "0 0 24 24",
-					fill: "none",
-					focusable: "false",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-						className: loading_indicator_module_css_default.track,
-						cx: "12",
-						cy: "12",
-						r: "9",
-						stroke: "currentColor",
-						strokeWidth: "2"
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-						d: "M12 3a9 9 0 0 1 9 9",
-						stroke: "currentColor",
-						strokeWidth: "2",
-						strokeLinecap: "round"
-					})]
-				})
-			}), text === "" || text === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: loading_indicator_module_css_default.label,
-				children: text
-			})]
-		});
-	}
-	//#endregion
-	//#region src/client/ui/kit.tsx
-	const IconButton = (0, react.forwardRef)((props, ref) => {
-		const { icon, label, title, onClick, size = "md", active, disabled, danger, className, ...nativeProps } = props;
-		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-			...nativeProps,
-			ref,
-			type: "button",
-			"data-size": size,
-			className: clsx(kit_module_css_default.iconButton, size === "xs" ? kit_module_css_default.iconButtonXs : size === "sm" ? kit_module_css_default.iconButtonSm : kit_module_css_default.iconButtonMd, active === true && kit_module_css_default.iconButtonActive, danger === true && kit_module_css_default.iconButtonDanger, className),
-			"aria-label": label,
-			title: title ?? label,
-			disabled,
-			"aria-pressed": active ?? nativeProps["aria-pressed"],
-			onClick: (event) => {
-				onClick(event);
-			},
-			children: icon
-		});
-	});
-	const ActionButton = (0, react.forwardRef)(({ variant = "outline", busy, disabled, className, children, type = "button", size = "md", danger, ...props }, ref) => {
-		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-			...props,
-			ref,
-			type,
-			disabled: disabled || busy,
-			"aria-busy": busy || void 0,
-			"data-variant": variant,
-			"data-size": size,
-			className: clsx(kit_module_css_default.button, variant === "primary" && kit_module_css_default.buttonPrimary, variant === "ghost" && kit_module_css_default.buttonGhost, variant === "link" && kit_module_css_default.buttonLink, size === "xs" && kit_module_css_default.buttonXs, size === "sm" && kit_module_css_default.buttonSm, danger && kit_module_css_default.confirmDanger, className),
-			children: [busy && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: kit_module_css_default.buttonSpinner,
-				"aria-hidden": true,
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LoadingIndicator, {
-					inline: true,
-					size: 14,
-					label: "",
-					role: "presentation"
-				})
-			}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: kit_module_css_default.buttonLabel,
-				children
-			})]
 		});
 	});
 	//#endregion
@@ -15330,7 +15374,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region \0bundsh-css:src/client/ui/search-field.module.css.mjs
-	collectStyle("@bundsh/sidebar/search-field.module.css", ".yl6_Ja_root{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);width:100%;min-width:0;min-height:32px;color:var(--dsw-alias-label-tertiary);border-radius:6px;align-items:center;gap:6px;padding:0 8px;display:flex}.yl6_Ja_root:focus-within{border-color:var(--dsw-alias-state-business-primary)}.yl6_Ja_icon{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);flex:none;justify-content:center;align-items:center;display:inline-flex}.yl6_Ja_input{width:100%;min-width:0;color:var(--dsw-alias-label-primary);font:inherit;background:0 0;border:0;outline:none;flex:1;padding:0;font-size:13px;line-height:20px}.yl6_Ja_input::placeholder{color:var(--dsw-alias-label-tertiary)}.yl6_Ja_input:focus-visible{outline:none}.yl6_Ja_trailing{flex:none;align-items:center;gap:2px;display:inline-flex}@media (pointer:coarse){.yl6_Ja_root{min-height:44px}.yl6_Ja_input{min-height:42px}}");
+	collectStyle("@bundsh/sidebar/search-field.module.css", ".yl6_Ja_root{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);width:100%;min-width:0;min-height:32px;color:var(--dsw-alias-label-tertiary);border-radius:6px;align-items:center;gap:6px;padding:0 8px;display:flex}.yl6_Ja_root:focus-within{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}.yl6_Ja_icon{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);flex:none;justify-content:center;align-items:center;display:inline-flex}.yl6_Ja_input{width:100%;min-width:0;color:var(--dsw-alias-label-primary);font:inherit;background:0 0;border:0;outline:none;flex:1;padding:0;font-size:13px;line-height:20px}.yl6_Ja_input::placeholder{color:var(--dsw-alias-label-tertiary)}.yl6_Ja_input:focus-visible{outline:none}.yl6_Ja_trailing{flex:none;align-items:center;gap:2px;display:inline-flex}@media (pointer:coarse){.yl6_Ja_root{min-height:44px}.yl6_Ja_input{min-height:42px}}");
 	var search_field_module_css_default = {
 		"icon": ["yl6_Ja_icon"].join(" "),
 		"input": ["yl6_Ja_input"].join(" "),
@@ -15387,7 +15431,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	["KPJdxW_actions"].join(" "), ["KPJdxW_body"].join(" "), ["KPJdxW_chevron"].join(" "), ["KPJdxW_count"].join(" "), ["KPJdxW_header"].join(" "), ["KPJdxW_heading"].join(" "), ["KPJdxW_icon"].join(" "), ["KPJdxW_root"].join(" "), ["KPJdxW_title"].join(" "), ["KPJdxW_toggle"].join(" ");
 	//#endregion
 	//#region \0bundsh-css:src/client/ui/workbench-stack.module.css.mjs
-	collectStyle("@bundsh/sidebar/workbench-stack.module.css", ".K66Joa_stack{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow-y:auto}.K66Joa_stackPane{flex:none;min-width:0;display:flex}.K66Joa_stackPane>*{width:100%;min-width:0}.K66Joa_stackPane[data-expanded=true]{flex:1 0 112px;min-height:112px}.K66Joa_stackPane[data-sizing=content][data-expanded=true]{flex:none;min-height:0}.K66Joa_sash{cursor:row-resize;touch-action:none;box-sizing:border-box;background:var(--dsw-alias-border-l2) content-box;outline:none;flex:0 0 7px;padding-block:3px;position:relative}.K66Joa_sash+.K66Joa_stackPane>div>div:first-child{border-top:0}.K66Joa_sash:hover,.K66Joa_sash:focus-visible,.K66Joa_sash:active{background-color:var(--ds-sidebar-accent)}@media (pointer:coarse){.K66Joa_stackPane[data-expanded=true]{flex-basis:156px;min-height:156px}.K66Joa_sash{flex-basis:14px;padding-block:6px 7px}}");
+	collectStyle("@bundsh/sidebar/workbench-stack.module.css", ".K66Joa_stack{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow-y:auto}.K66Joa_stackPane{flex:none;min-width:0;display:flex}.K66Joa_stackPane>*{width:100%;min-width:0}.K66Joa_stackPane[data-expanded=true]{flex:1 0 112px;min-height:112px}.K66Joa_stackPane[data-sizing=content][data-expanded=true]{flex:none;min-height:0}.K66Joa_sash{cursor:row-resize;touch-action:none;box-sizing:border-box;background:var(--dsw-alias-border-l2) content-box;outline:none;flex:0 0 7px;padding-block:3px;position:relative}.K66Joa_sash+.K66Joa_stackPane>div>div:first-child{border-top:0}.K66Joa_sash:hover,.K66Joa_sash:focus-visible,.K66Joa_sash:active{background-color:var(--ds-sidebar-accent)}.K66Joa_sash:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}@media (pointer:coarse){.K66Joa_stackPane[data-expanded=true]{flex-basis:156px;min-height:156px}.K66Joa_sash{flex-basis:14px;padding-block:6px 7px}}@media (forced-colors:active){.K66Joa_sash{background:canvastext content-box content-box}}");
 	["K66Joa_sash"].join(" "), ["K66Joa_stack"].join(" "), ["K66Joa_stackPane"].join(" ");
 	//#endregion
 	//#region src/client/terminal/terminal-client.ts
@@ -15420,6 +15464,133 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			[INSTANCE_FIELD]: instance,
 			...run
 		};
+	}
+	//#endregion
+	//#region src/client/terminal/locales.ts
+	const en = {
+		leave: "Leave the terminal",
+		reader: "Terminal: screen reader mode",
+		leaveWith: "Leave with {keys}",
+		readerWith: "Screen reader mode: {keys}",
+		readerOn: "Screen reader mode on",
+		readerOff: "Screen reader mode off",
+		period: "Period",
+		comma: "Comma"
+	};
+	const all = {
+		en,
+		zh: {
+			leave: "离开终端",
+			reader: "终端：屏幕阅读器模式",
+			leaveWith: "按 {keys} 离开",
+			readerWith: "屏幕阅读器模式：{keys}",
+			readerOn: "屏幕阅读器模式已开启",
+			readerOff: "屏幕阅读器模式已关闭",
+			period: "句号",
+			comma: "逗号"
+		},
+		ja: {
+			leave: "ターミナルから出る",
+			reader: "ターミナル：スクリーンリーダーモード",
+			leaveWith: "{keys} で出る",
+			readerWith: "スクリーンリーダーモード：{keys}",
+			readerOn: "スクリーンリーダーモードはオンです",
+			readerOff: "スクリーンリーダーモードはオフです",
+			period: "ピリオド",
+			comma: "カンマ"
+		},
+		es: {
+			leave: "Salir del terminal",
+			reader: "Terminal: modo para lector de pantalla",
+			leaveWith: "Sal con {keys}",
+			readerWith: "Modo para lector de pantalla: {keys}",
+			readerOn: "Modo para lector de pantalla activado",
+			readerOff: "Modo para lector de pantalla desactivado",
+			period: "Punto",
+			comma: "Coma"
+		},
+		fr: {
+			leave: "Quitter le terminal",
+			reader: "Terminal : mode lecteur d’écran",
+			leaveWith: "Quitter avec {keys}",
+			readerWith: "Mode lecteur d’écran : {keys}",
+			readerOn: "Mode lecteur d’écran activé",
+			readerOff: "Mode lecteur d’écran désactivé",
+			period: "Point",
+			comma: "Virgule"
+		},
+		de: {
+			leave: "Terminal verlassen",
+			reader: "Terminal: Screenreader-Modus",
+			leaveWith: "Verlassen mit {keys}",
+			readerWith: "Screenreader-Modus: {keys}",
+			readerOn: "Screenreader-Modus ein",
+			readerOff: "Screenreader-Modus aus",
+			period: "Punkt",
+			comma: "Komma"
+		},
+		ru: {
+			leave: "Выйти из терминала",
+			reader: "Терминал: режим программы чтения с экрана",
+			leaveWith: "Выход: {keys}",
+			readerWith: "Режим программы чтения с экрана: {keys}",
+			readerOn: "Режим программы чтения с экрана включён",
+			readerOff: "Режим программы чтения с экрана выключен",
+			period: "Точка",
+			comma: "Запятая"
+		},
+		pt: {
+			leave: "Sair do terminal",
+			reader: "Terminal: modo para leitor de tela",
+			leaveWith: "Saia com {keys}",
+			readerWith: "Modo para leitor de tela: {keys}",
+			readerOn: "Modo para leitor de tela ativado",
+			readerOff: "Modo para leitor de tela desativado",
+			period: "Ponto",
+			comma: "Vírgula"
+		}
+	};
+	const word = (key) => (all[document.documentElement.lang.toLowerCase().split("-")[0]] ?? en)[key];
+	//#endregion
+	//#region src/client/terminal/terminal-access.ts
+	const LEAVE = "bundsh.terminal.leave";
+	const SPOKEN = "bundsh.terminal.screen-reader";
+	const STORED = "bundsh.terminal.screen-reader";
+	const CHANGED = "bundsh-terminal-screen-reader";
+	const TERMINAL = "data-bundsh-terminal";
+	const screenReaderMode = {
+		getSnapshot() {
+			try {
+				return localStorage.getItem(STORED) === "on";
+			} catch {
+				return false;
+			}
+		},
+		subscribe(listener) {
+			window.addEventListener(CHANGED, listener);
+			window.addEventListener("storage", listener);
+			return () => {
+				window.removeEventListener(CHANGED, listener);
+				window.removeEventListener("storage", listener);
+			};
+		},
+		set(on) {
+			try {
+				if (on) localStorage.setItem(STORED, "on");
+				else localStorage.removeItem(STORED);
+			} catch {}
+			window.dispatchEvent(new Event(CHANGED));
+		}
+	};
+	function terminalLabel(title, rows) {
+		const spoken = (id) => rows.find((row) => row.id === id)?.aria?.replace(/\.$/u, word("period")).replace(/,$/u, word("comma")).replace("Meta", /mac/iu.test(navigator.platform) ? "Command" : "Meta");
+		const leave = spoken(LEAVE);
+		const read = spoken(SPOKEN);
+		return [
+			title,
+			leave && word("leaveWith").replace("{keys}", leave),
+			read && word("readerWith").replace("{keys}", read)
+		].filter(Boolean).join(". ");
 	}
 	//#endregion
 	//#region src/client/terminal/terminal-clipboard.ts
@@ -15473,6 +15644,8 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		]);
 		const state = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (callback) => model?.state.subscribe(callback) ?? (() => {}), [model]), (0, react.useCallback)(() => model?.state.getSnapshot(), [model]));
 		const scheme = (0, react.useSyncExternalStore)(subscribeColorScheme, isDarkScheme);
+		const shortcuts = (0, react.useMemo)(() => ctx.get("shortcuts", false), [ctx]);
+		const rows = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (callback) => shortcuts?.catalog.subscribe(callback) ?? (() => {}), [shortcuts]), (0, react.useCallback)(() => shortcuts?.catalog.getSnapshot() ?? NO_ROWS, [shortcuts]));
 		(0, react.useEffect)(() => {
 			if (model === void 0) return;
 			return model.mount();
@@ -15536,12 +15709,13 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 					state,
 					visible,
 					scheme,
-					label: t("terminal")
+					label: terminalLabel(t("terminal"), rows)
 				}),
 				state.error !== void 0 && state.issue === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ErrorBlock, { message: `${t("terminalError")}: ${state.error}` })
 			]
 		});
 	}
+	const NO_ROWS = [];
 	function statusOf(state) {
 		switch (state.phase) {
 			case "idle":
@@ -15561,13 +15735,16 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		const emulator = (0, react.useRef)(void 0);
 		const fit = (0, react.useRef)(void 0);
 		const lastRevision = (0, react.useRef)(0);
+		const spoken = (0, react.useSyncExternalStore)(screenReaderMode.subscribe, screenReaderMode.getSnapshot);
 		const current = (0, react.useRef)({
 			state,
-			visible
+			visible,
+			spoken
 		});
 		current.current = {
 			state,
-			visible
+			visible,
+			spoken
 		};
 		(0, react.useLayoutEffect)(() => {
 			const node = element.current;
@@ -15577,7 +15754,8 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 				fontSize: 13,
 				minimumContrastRatio: 4.5,
 				cursorBlink: true,
-				scrollback: current.current.state.environment?.scrollback ?? 0
+				scrollback: current.current.state.environment?.scrollback ?? 0,
+				screenReaderMode: current.current.spoken
 			});
 			const addon = new import_addon_fit.FitAddon();
 			xterm.loadAddon(addon);
@@ -15608,6 +15786,9 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		(0, react.useEffect)(() => {
 			emulator.current?.textarea?.setAttribute("aria-label", label);
 		}, [label]);
+		(0, react.useEffect)(() => {
+			if (emulator.current !== void 0) emulator.current.options.screenReaderMode = spoken;
+		}, [spoken, model]);
 		(0, react.useLayoutEffect)(() => {
 			const node = element.current;
 			const xterm = emulator.current;
@@ -15660,6 +15841,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		}, [visible, writable]);
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 			className: terminal_module_css_default.screen,
+			[TERMINAL]: "",
 			ref: element
 		});
 	}

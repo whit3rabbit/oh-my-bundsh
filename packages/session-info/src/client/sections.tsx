@@ -73,7 +73,7 @@ export function OverviewSection({ overview, network, go, t }: { overview: Overvi
               <tr><th>{tr('model')}</th><th className={css.number}>{tr('calls')}</th><th className={css.number}>{tr('input')}</th><th className={css.number}>{tr('cacheRead')}</th><th className={css.number}>{tr('cacheWrite')}</th><th className={css.number}>{tr('output')}</th><th className={css.number}>{tr('cost')}</th></tr>
             </thead>
             <tbody>
-              {overview.models.map(({ model, calls, usage, cost, price }) => (
+              {overview.models.map(({ model, calls, usage, cost }) => (
                 <tr key={model}>
                   <td className={css.mono}>{model}</td>
                   <td className={css.number}>{count(calls)}</td>
@@ -81,11 +81,12 @@ export function OverviewSection({ overview, network, go, t }: { overview: Overvi
                   <td className={css.number}>{compact(usage.cacheRead)}</td>
                   <td className={css.number}>{compact(usage.cacheWrite)}</td>
                   <td className={css.number}>{compact(usage.output)}</td>
-                  <td className={css.number} title={priceTitle(tr, price)}>{costText(cost, calls, tr)}</td>
+                  <td className={css.number}>{costText(cost, calls, tr)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <Pairs pairs={overview.models.map(({ model, price }) => [model, priceTitle(tr, price)])} />
         </Block>
       )}
       {overview.children.length === 0 ? null : (
@@ -190,7 +191,8 @@ export function ContextSection({ detail, t }: { detail: Detail; t: Translate | u
   return (
     <>
       <Block note={tr('contextNote')} title={tr('contextTitle')}>
-        <div className={css.stack}>
+        {/* The figures below say the same. */}
+        <div aria-hidden="true" className={css.stack}>
           {parts.map((part) => (
             <div className={css[part.key]} key={part.key} style={{ width: `${(part.chars / total) * 100}%` }} title={tr('labelSize', { label: part.label, size: estimate(part.chars, tr) })} />
           ))}

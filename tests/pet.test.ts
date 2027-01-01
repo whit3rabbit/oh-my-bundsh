@@ -579,6 +579,20 @@ describe('in the page', () => {
     expect(opened).toEqual(['a'])
   })
 
+  test('the arrow keys move it too, and not past the edge', async () => {
+    await settled({ right: 30, bottom: 200 })
+    const press = (key: string, more = {}): boolean => pet().dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
+    expect(press('ArrowLeft')).toBe(false)
+    press('ArrowUp')
+    expect([pet().style.right, pet().style.bottom]).toEqual(['54px', '224px'])
+    for (let times = 0; times < 5; times++) press('ArrowRight')
+    press('ArrowDown')
+    expect(JSON.parse(window.localStorage.getItem('bundsh-pet')!)).toMatchObject({ right: 0, bottom: 200 })
+    // These belong to the browser.
+    expect(press('ArrowLeft', { altKey: true })).toBe(true)
+    expect(pet().style.right).toBe('0px')
+  })
+
   test('it starts beside the message box, or above it when there is no room', async () => {
     await settled()
     // The window of jsdom is 1024 pixels wide.
@@ -668,7 +682,7 @@ describe('the settings page', () => {
 
   const text = (): string => window.document.body.textContent!
   const button = (label: string): HTMLButtonElement | undefined => [...window.document.querySelectorAll('button')].find(item => (item.getAttribute('aria-label') ?? item.textContent) === label)
-  const stored = (): { pet: string } => JSON.parse(window.localStorage.getItem('bundsh-pet') ?? '{}')
+  const stored = (): { pet: string; right?: number; bottom?: number } => JSON.parse(window.localStorage.getItem('bundsh-pet') ?? '{}')
   async function until(find: () => unknown): Promise<void> {
     for (let tries = 0; tries < 200 && !find(); tries++) await Bun.sleep(5)
     expect(find()).toBeTruthy()
@@ -830,6 +844,19 @@ describe('the settings page', () => {
     expect(window.document.querySelector('[role=alert]')).toBeNull()
   })
 
+  test('its corner can be chosen', async () => {
+    const place = (): HTMLSelectElement => window.document.querySelector('#bundsh-pet-place')!
+    await until(() => place() !== null)
+    expect([place().value, place().labels![0]!.textContent]).toEqual(['bottomRight', 'Place'])
+    expect([...place().options].map(({ text }) => text)).toEqual(['Bottom right', 'Bottom left', 'Top right', 'Top left'])
+    for (const name of ['topLeft', 'bottomRight']) {
+      place().value = name
+      place().dispatchEvent(new window.Event('change', { bubbles: true }))
+      await until(() => place().value === name && (name === 'topLeft') === (stored().bottom !== undefined))
+    }
+    expect(stored().right).toBeUndefined()
+  })
+
   test('answering approvals can be switched off', async () => {
     const label = 'Answer approvals from the pet'
     expect(button(label)!.getAttribute('aria-checked')).toBe('true')
@@ -969,8 +996,13 @@ describe('beside the pet', () => {
   test.each([['Allow once', 'allowed-once'], ['Reject', 'rejected']])('%s answers the request, once', async (label, expected) => {
     await start()
     expect(panel()).toBeNull()
+    // There before it has something to say, or a screen reader would miss the first request.
+    const status = window.document.querySelector('.bundsh-pet-status[role=status]')!
+    expect(status.textContent).toBe('')
     const { pending, outcome } = request('a')
     await become({ a: { pendingInteraction: pending } })
+    expect(window.document.querySelector('.bundsh-pet-status')).toBe(status as HTMLElement)
+    expect(status.textContent).toBe('Fix the cart needs you')
     expect(panel()!.textContent).toContain('Fix the cart')
     expect(panel()!.textContent).toContain('It wants out')
     expect(panel()!.textContent).toContain('npm test')

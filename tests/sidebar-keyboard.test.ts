@@ -7,7 +7,7 @@ const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/packa
 const plugin = join(import.meta.dir, '../packages/sidebar')
 const requireReact = createRequire(join(plugin, 'package.json'))
 const React = requireReact('react')
-const names = ['window', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'location', 'fetch']
+const names = ['window', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'location', 'fetch', 'requestAnimationFrame']
 const outer: Record<string, PropertyDescriptor | undefined> = {}
 let page: any
 let client: any
@@ -55,20 +55,30 @@ beforeAll(async () => {
       build.onLoad({ filter: /.*/, namespace: 'entry' }, () => ({ loader: 'ts', contents: `
         export { FileTree } from './explorer/file-tree.tsx'
         export { DiffRows } from './diff/diff-rows.tsx'
+        export { TasksTree } from './tasks/tasks-tree.tsx'
+        export { TimelineTree } from './timeline/timeline-tree.tsx'
+        export { AnchoredPopover } from './shell/anchored-popover.tsx'
+        export { FloatingWindow } from './shell/floating-window.tsx'
+        export { menuByKey } from './shell/own-focus.ts'
+        export { Workbench } from './shell/workbench.tsx'
+        export * as layout from './shell/state.ts'
+        export { useSelectionPopup } from './sidechat/selection-popup.ts'
       ` }))
       build.onLoad({ filter: /\.css$/ }, () => ({ loader: 'js', contents: 'export default new Proxy({}, { get: (_, name) => String(name) })' }))
     } }],
   })
   const engine: Record<string, unknown> = new Proxy({
+    // One component, as the engine's is: a new one for each access would draw its child anew.
+    Tooltip: ({ children }: any) => children,
     Modal: ({ open, children, footer }: any) => open ? React.createElement('div', { role: 'dialog' }, children, footer) : null,
     // Like the engine's, it takes the focus only if asked, and gives it back to the control that it is told.
     Menu: ({ open, items, onSelect, onClose, autoFocus, returnFocus }: any) => {
       React.useEffect(() => { if (open && autoFocus) page.document.querySelector('[role=menuitem]')?.focus() }, [open])
       if (!open) return null
-      return React.createElement('div', { role: 'menu', onKeyDown: (event: any) => { if (event.key === 'Escape') { onClose(); returnFocus()?.focus() } } },
+      return React.createElement('div', { role: 'menu', onKeyDown: (event: any) => { if (event.key === 'Escape') { onClose(); returnFocus?.()?.focus() } } },
         items.filter(({ type }: any) => type !== 'separator').map(({ id }: any) => React.createElement('button', {
           key: id, role: 'menuitem', 'data-id': id,
-          onClick: () => { onSelect(id); setTimeout(() => { if (page.document.activeElement === page.document.body) returnFocus()?.focus() }) },
+          onClick: () => { onSelect(id); setTimeout(() => { if (page.document.activeElement === page.document.body) returnFocus?.()?.focus() }) },
         })))
     },
   } as Record<string, unknown>, { get: (known, name: string) => known[name] ?? (/^[A-Z]/.test(name) ? ({ children }: { children?: unknown }) => children ?? null : undefined) })
@@ -354,5 +364,209 @@ describe('a diff', () => {
     await press('Enter')
     expect(all('.row').length).toBe(9)
     expect(all('.row')[0].dataset.folded).toBeUndefined()
+  })
+})
+
+describe('the trees of Tasks and Timeline', () => {
+  const nothing = (): void => {}
+  const noted = (what: string) => (id: unknown): void => { calls.push({ method: what, path: String((id as { id?: string }).id ?? id) }) }
+  const node = { weightShare: 0, hasEqualSiblingWeights: true, effectivePriority: null, estimatedRemainingMs: null, count: 0, previews: [] }
+  const task = (id: string, title: string): object => ({ id, title, note: '', mode: 'serial' })
+  const trees: [string, string, () => unknown][] = [
+    ['Tasks', '[data-tasks-row]', () => React.createElement(client.TasksTree, {
+      nodes: [
+        { kind: 'workflow', id: 'a', parentId: '', depth: 0, run: { name: 'First', status: 'running', phases: [], agents: [], logs: [] } },
+        { kind: 'fold', foldKind: 'done', id: 'below', parentId: 'a', depth: 1, count: 1, doneCount: 1, idleCount: 0, errorCount: 0, memberIds: ['x'], previews: ['x'] },
+      ],
+      folded: false, collapsedIds: new Set(), mode: 'tree', onToggleCollapse: noted('fold'), onWorkflowInfo: noted('open'), onExpandGroup: noted('expand'),
+      onCollapseAll: nothing, onExpandAll: nothing, onNodeInfo: nothing, onOpenTask: nothing, onToggleFold: nothing, onModeChange: nothing,
+    })],
+    ['Timeline', '[data-timeline-row]', () => React.createElement(client.TimelineTree, {
+      treeId: 't', decimals: 0, onSelectTarget: ({ task: id }: { task: string }) => { noted('open')(id) }, onToggleCollapse: noted('fold'), onExpandGroup: noted('expand'),
+      nodes: [
+        { ...node, kind: 'task', id: 'a', depth: 1, isGroup: true, collapsed: false, task: task('a', 'First'), measure: { status: 'active', progress: 0.5 } },
+        { ...node, kind: 'fold', id: 'below', parentId: 'a', depth: 2, count: 1, previews: ['x'] },
+      ],
+    })],
+  ]
+  test.each(trees)('%s: a button in a row keeps its own keys', async (_name, rows, tree) => {
+    root.render(tree())
+    await until(() => all(rows).length === 2)
+    const [first, second] = all(rows)
+    first.focus()
+    await press('Enter')
+    expect(calls).toEqual([{ method: 'open', path: 'a' }])
+    calls = []
+    first.querySelector('button').focus()
+    await press('Enter')
+    expect(calls).toEqual([{ method: 'fold', path: 'a' }])
+    // From the button, the arrow keys go on from its row.
+    await press('ArrowDown')
+    expect(active()).toBe(second)
+  })
+
+  test.each(trees)('%s: is one Tab stop, with the buttons of its row', async (_name, rows, tree) => {
+    const stops = (): any[] => all('[role=tree] *').filter(element => element.tabIndex === 0).map(element => element.closest(rows))
+    root.render(tree())
+    await until(() => all(rows).length === 2)
+    const [first, second] = all(rows)
+    const buttons = first.querySelectorAll('button').length
+    expect(buttons).toBeGreaterThan(0)
+    expect(stops()).toEqual(Array(buttons + 1).fill(first))
+    first.focus()
+    await press('ArrowDown')
+    expect(new Set(stops())).toEqual(new Set([second]))
+    // Also after it was drawn again, and after the keyboard left.
+    active().blur()
+    root.render(tree())
+    await Bun.sleep(30)
+    expect(new Set(stops())).toEqual(new Set([second]))
+  })
+})
+
+describe('windows and menus', () => {
+  const open = (kind: string, more: object, closed = false): unknown => React.createElement('div', null,
+    React.createElement('button', { id: 'opener' }), React.createElement('input', { id: 'field' }),
+    closed ? null : React.createElement(client[kind], { onClose: () => {}, title: 'Log', anchor: page.document.body, ...more }, React.createElement('button', null, 'Inside')))
+  const start = async (kind: string, more: object, from: string): Promise<void> => {
+    root.render(open(kind, more, true))
+    await until(() => all('#opener')[0])
+    all(from)[0].focus()
+    root.render(open(kind, more))
+    await until(() => page.document.body.textContent.includes('Inside'))
+  }
+
+  test.each([['FloatingWindow', {}], ['AnchoredPopover', { label: 'Log' }]] as const)('%s takes the keyboard and gives it back', async (kind, more) => {
+    await start(kind, more, '#opener')
+    expect(active().getAttribute('role')).toBe('dialog')
+    expect(active().getAttribute('aria-label')).toBe('Log')
+    root.render(open(kind, more, true))
+    await until(() => active() === all('#opener')[0])
+  })
+
+  test('the arrow keys on its title move a window, and with Shift they resize it', async () => {
+    await start('FloatingWindow', { initialSize: { width: 400, height: 300 } }, '#opener')
+    const box = (): number[] => ['left', 'top', 'width', 'height'].map(side => Number.parseFloat(all('[role=dialog]')[0].style[side]))
+    const [left, top, width, height] = box() as [number, number, number, number]
+    all('[role=dialog] [role=group]')[0].focus()
+    // It opens at the left edge, and stays in the window.
+    await press('ArrowLeft')
+    expect(box()[0]).toBe(left)
+    await press('ArrowRight')
+    await press('ArrowDown')
+    expect(box()).toEqual([left + 24, top + 24, width, height])
+    await press('ArrowLeft', { shiftKey: true })
+    await press('ArrowDown', { shiftKey: true })
+    expect(box()).toEqual([left + 24, top + 24, width - 24, height + 24])
+    await press('ArrowRight', { altKey: true })
+    expect(box()[0]).toBe(left + 24)
+  })
+
+  test('Alt+F10 goes into the menu of selected text, and Escape goes back', async () => {
+    const Editor = (): unknown => {
+      const controls = client.useSelectionPopup({ getSurface: () => null, onCommit: () => {} })
+      return React.createElement('div', null,
+        React.createElement('button', { id: 'text', onClick: () => controls.show('x', 100, 100) }),
+        controls.popup && React.createElement('div', { ref: controls.popupRef }, React.createElement('button', { id: 'first' })))
+    }
+    root.render(React.createElement(Editor))
+    await until(() => all('#text')[0])
+    all('#text')[0].focus()
+    await press('F10', { altKey: true })
+    expect(active().id).toBe('text')
+    await press('Enter')
+    await press('F10', { altKey: true })
+    expect(active().id).toBe('first')
+    await press('Escape')
+    expect([active().id, all('#first').length]).toEqual(['text', 0])
+    // The button that had the focus can be gone before the menu closes.
+    await press('Enter')
+    await press('F10', { altKey: true })
+    all('#first')[0].blur()
+    await press('Escape')
+    expect(active().id).toBe('text')
+  })
+
+  test('a window does not take the keyboard out of a field, and a card on hover takes it from nowhere', async () => {
+    await start('FloatingWindow', {}, '#field')
+    expect(active().id).toBe('field')
+    root.render(open('FloatingWindow', {}, true))
+    await start('AnchoredPopover', {}, '#opener')
+    expect(active().id).toBe('opener')
+    expect(all('[role=dialog]')).toEqual([])
+  })
+
+  test('Shift+F10 opens what a right click opens', async () => {
+    let opened = 0
+    root.render(React.createElement('button', { id: 'row', onKeyDown: client.menuByKey, onContextMenu: () => { opened++ } }))
+    await until(() => all('#row')[0])
+    all('#row')[0].focus()
+    await press('F10')
+    expect(opened).toBe(0)
+    await press('F10', { shiftKey: true })
+    expect(opened).toBe(1)
+  })
+})
+
+describe('the bottom panel', () => {
+  let state: any
+  const panes = (): string[][] => client.layout.allLeaves(state.bottomSplits).map((leaf: any) => leaf.tabs.map((tab: any) => tab.id))
+  const start = async (): Promise<void> => {
+    const leaf = { kind: 'leaf', id: 'p', active: 'a', tabs: ['a', 'b', 'c'].map(id => ({ id, type: 'x', title: id })) }
+    const App = (): unknown => {
+      const [now, set] = React.useState({ bottomSplits: leaf, activePane: 'p', expanded: [] })
+      state = now
+      return React.createElement(client.Workbench, {
+        state: now, newTabOptions: [], onNewTab: () => {}, renderTab: () => null,
+        actions: {
+          closeTab: () => {}, activateTab: () => {}, focusPane: () => {},
+          moveTabToEdge: ({ paneId, tabId }: any, to: string, zone: string) => { set((before: any) => client.layout.moveTabToEdge(before, paneId, tabId, to, zone)) },
+          moveTabBefore: ({ paneId, tabId }: any, to: string, before: string) => {
+            set((old: any) => client.layout.moveTab(old, paneId, tabId, to, client.layout.leafWithTab(old.bottomSplits, before).tabs.findIndex((tab: any) => tab.id === before)))
+          },
+          resizeSplit: (id: string, index: number, by: number) => { set((before: any) => client.layout.resizeSplitIn(before, id, index, by)) },
+        },
+      })
+    }
+    root.render(React.createElement(App))
+    await until(() => all('[role=tab]').length === 3)
+  }
+  const choose = async (tab: string, id: string): Promise<void> => {
+    all('[role=tab]').find(element => element.id.endsWith(`-${tab}`)).focus()
+    await press('F10', { shiftKey: true })
+    all(`[data-id="${id}"]`)[0].click()
+    await until(() => active()?.id.endsWith(`-${tab}`))
+  }
+
+  test('the menu of a tab moves it, and the keyboard stays on it', async () => {
+    await start()
+    await choose('a', 'moveRight')
+    expect(panes()).toEqual([['b', 'a', 'c']])
+    await choose('a', 'moveRight')
+    expect(panes()).toEqual([['b', 'c', 'a']])
+    await choose('c', 'moveLeft')
+    expect(panes()).toEqual([['c', 'b', 'a']])
+    await press('F10', { shiftKey: true })
+    expect(all('[data-id=nextPane]')).toEqual([])
+    await press('Escape')
+    await choose('b', 'splitRight')
+    expect(panes()).toEqual([['c', 'a'], ['b']])
+    await choose('b', 'nextPane')
+    expect(panes()).toEqual([['c', 'a', 'b']])
+  })
+
+  test('the arrow keys move the line between two panes', async () => {
+    await start()
+    await choose('b', 'splitRight')
+    const [line] = all('[role=separator]')
+    expect([line.tabIndex, line.getAttribute('aria-orientation'), line.getAttribute('aria-valuenow')]).toEqual([0, 'vertical', '50'])
+    line.focus()
+    await press('ArrowRight')
+    await press('ArrowRight')
+    expect(line.getAttribute('aria-valuenow')).toBe('60')
+    // Not its direction
+    await press('ArrowUp')
+    await press('ArrowLeft')
+    expect(line.getAttribute('aria-valuenow')).toBe('55')
   })
 })

@@ -37,6 +37,7 @@ import { t } from '../locales/index.ts'
 import { activityGlyph } from './activity-icons.tsx'
 import { doneActivityTitle, liveActivityLabel } from './process-labels.ts'
 import css from './task-card.module.css'
+import { Tip } from '../ui/index.ts'
 
 /** Preview cap of one tool-call argument line. */
 const ARGS_PREVIEW = 48
@@ -316,28 +317,29 @@ export function TaskLine(props: {
   if (primary === undefined)
     return null
   return (
-    <span
-      role="button"
-      tabIndex={0}
-      className={css.taskLine}
-      title={tasks.map(task => `${task.subject}（${taskStatusLabel(task)}）`).join('\n')}
-      onClick={(event) => {
-        event.stopPropagation()
-        props.onOpenTask(primary.id, event.currentTarget)
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ')
-          return
-        event.preventDefault()
-        event.stopPropagation()
-        props.onOpenTask(primary.id, event.currentTarget)
-      }}
-    >
-      <span className={css.taskGlyph} aria-hidden="true"><IconChecklistOutlineRegular size={9} /></span>
-      <span className={css.taskSubject}>{primary.subject}</span>
-      <span className={css.taskState}>{taskStatusLabel(primary)}</span>
-      {tasks.length > 1 && <span className={css.taskMore}>{`+${tasks.length - 1}`}</span>}
-    </span>
+    <Tip label={tasks.map(task => `${task.subject}（${taskStatusLabel(task)}）`).join('\n')}>
+      <span
+        role="button"
+        tabIndex={0}
+        className={css.taskLine}
+        onClick={(event) => {
+          event.stopPropagation()
+          props.onOpenTask(primary.id, event.currentTarget)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ')
+            return
+          event.preventDefault()
+          event.stopPropagation()
+          props.onOpenTask(primary.id, event.currentTarget)
+        }}
+      >
+        <span className={css.taskGlyph} aria-hidden="true"><IconChecklistOutlineRegular size={9} /></span>
+        <span className={css.taskSubject}>{primary.subject}</span>
+        <span className={css.taskState}>{taskStatusLabel(primary)}</span>
+        {tasks.length > 1 && <span className={css.taskMore}>{`+${tasks.length - 1}`}</span>}
+      </span>
+    </Tip>
   )
 }
 
