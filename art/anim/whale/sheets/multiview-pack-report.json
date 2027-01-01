@@ -1,0 +1,14 @@
+{
+  "file": "art/anim/whale/sheets/whale-hd-multiview-q85.webp",
+  "bytes": 344836,
+  "kb": 336.8,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 608,
+  "empty_above": 0.3269,
+  "side_scale": 1.0267,
+  "front_scale": 0.9439,
+  "front_idle_gif": "art/anim/whale/sheets/whale-front-idle.gif"
+}

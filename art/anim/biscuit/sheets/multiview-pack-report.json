@@ -1,0 +1,28 @@
+{
+  "pet": "biscuit",
+  "webp": "art/anim/biscuit/sheets/biscuit-hd-multiview-q85.webp",
+  "zip": "art/anim/biscuit/sheets/biscuit-hd-multiview.zip",
+  "bytes": 329492,
+  "kb": 321.8,
+  "zip_kb": 320.8,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 525,
+  "empty_above": 0.1731,
+  "side_scale": 1.2759,
+  "front_scale": 1.1935,
+  "matched_height_px": 148.0,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}

@@ -1,0 +1,21 @@
+Create a clean 2D game sprite animation sheet in wide 2:1 aspect ratio containing exactly 8 poses arranged in 2 rows x 4 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby bright azure-blue whale desktop pet mascot facing RIGHT, with a clean dark navy outline, smooth cel shading with soft highlights, a pale ice-blue ribbed belly with soft vertical groove lines, a playful heart-shaped bright blue tail fin curving upward behind its back on the left, two small stubby azure-blue side flippers, expressive dark eyes with tiny white shine dots, a friendly gentle smile, and a small turquoise water spout on top of its head. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 4 columns cell locations, camera distance, anatomical scale, root position, and generous magenta margins around every whale. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 8-frame cute FAILED / BONKED reaction animation, clearly FACING RIGHT in every frame:
+- Cell 1 (top-left): Startled recoil — body tilts back slightly to the left, wide surprised eyes, small open O-mouth, flippers jolted out.
+- Cell 2 (top-second): Scrunched wince — eyes squeezed shut tightly, slightly flattened worried frown, flippers tucked tight, spout flopped low.
+- Cell 3 (top-third): Dizzy oops — cute X-shaped eyes, small wavy sad mouth, tail drooping gently downward, body slightly slumped low.
+- Cell 4 (top-right): Lowest sad slump — drooping tail, X-shaped eyes, flippers resting low, small downturned frown.
+- Cell 5 (bottom-left): Embarrassed gentle wobble — tilted slightly forward with cute dizzy X-eyes and soft frown.
+- Cell 6 (bottom-second): Tired sigh — eyes half-closed sleepy blink, body starting to lift gently back upright, tail straightening.
+- Cell 7 (bottom-third): Recovering — eyes blinking open softly, small sheepish smile returning, spout perking up.
+- Cell 8 (bottom-right): Settled back toward the neutral rest pose of Image 1 with a calm gentle smile.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 8 whales.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every whale.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO exclamation marks, NO red X icons, NO stars, NO sweat drops, NO tears, NO sparks, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the whale and its spout in every frame.

@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby glossy crimson-red crab mascot facing STRAIGHT FORWARD looking playfully at the viewer, with clean dark red-brown outline, smooth cel shading, two cute smooth slightly tapered dark red-brown crab eye stalks topped with round glossy white eyeballs with large dark pupils looking straight ahead, wide cheerful cream-white grin with dark open center, two chunky red pincer claws held symmetrically at left and right, and two stubby red crab legs underneath. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous empty green margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping FRONT-FACING WAITING / NEEDS ATTENTION animation, looking directly AT THE VIEWER in every frame:
+- Cell 1 (top-left): Alert expectant rest — bright wide curious eyes looking straight at the user.
+- Cell 2 (top-middle): Polite bounce up — rises slightly raising its right-side pincer claw (viewer's right) politely as if asking for the user's attention, eager open smile, eye stalks and pincer claws perked.
+- Cell 3 (top-right): Expectant hold — perched slightly higher with pincer claw held up clearly toward the user, gentle curious head tilt.
+- Cell 4 (bottom-left): Soft dip down — gently lowering back down with pincer claw still slightly raised and attentive expression.
+- Cell 5 (bottom-middle): Quick second eager perk — lifting slightly again with pincer claw raised politely and eye stalks and pincer claws lifted.
+- Cell 6 (bottom-right): Smooth return settling back toward Cell 1.
+
+Strict constraints:
+- Solid flat pure green #00FF00 background everywhere outside the 6 characters.
+- Nothing touching or crossing any cell edge; generous empty green space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

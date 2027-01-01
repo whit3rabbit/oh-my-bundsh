@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby cream-and-brown bunny mascot facing STRAIGHT FORWARD looking directly at the viewer, with warm chocolate-brown head cap, back and two upright long bunny ears with soft rosy-pink inner ear lining, warm cream-beige face and round belly, clean dark brown outline, smooth cel shading, sparkling dark eyes, tiny rosy-pink nose, sweet smile, stubby cream paws and little feet. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous empty green margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping FRONT-FACING WAITING / NEEDS ATTENTION animation, looking directly AT THE VIEWER in every frame:
+- Cell 1 (top-left): Alert expectant rest — bright wide curious eyes looking straight at the user.
+- Cell 2 (top-middle): Polite bounce up — rises slightly raising its right-side paw (viewer's right) politely as if asking for the user's attention, eager open smile, long ears and cotton tail perked.
+- Cell 3 (top-right): Expectant hold — perched slightly higher with paw held up clearly toward the user, gentle curious head tilt.
+- Cell 4 (bottom-left): Soft dip down — gently lowering back down with paw still slightly raised and attentive expression.
+- Cell 5 (bottom-middle): Quick second eager perk — lifting slightly again with paw raised politely and long ears and cotton tail lifted.
+- Cell 6 (bottom-right): Smooth return settling back toward Cell 1.
+
+Strict constraints:
+- Solid flat pure green #00FF00 background everywhere outside the 6 characters.
+- Nothing touching or crossing any cell edge; generous empty green space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

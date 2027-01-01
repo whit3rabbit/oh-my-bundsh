@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T17:21:43.341Z",
+  "name": "chomp",
+  "subject": "a cute chubby slate-blue baby shark pet, full body",
+  "identity_recap": "cute chubby slate-blue baby shark pet, full body (drawn as a cute compact 2D desktop pet mascot (about two heads tall, big head and chubby little body): slate steel-blue shark skin with a clean dark slate outline, a single pointed triangular dorsal fin perched on top of its head, a crisp white lower jaw and belly band with tiny cute pointed white shark teeth peeking out in a cheeky smile, small dark eyes, short stubby side pectoral fins, two tiny stubby feet and a little shark tail fin behind it on the left)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      187,
+      138,
+      837,
+      926
+    ],
+    "anchor": [
+      506.5,
+      926.0
+    ],
+    "opaque_area_px": 335567,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "ef6048c51936198b291e84bc3374a4a8bad1d1c36477f4367fced499ab26b789",
+      "bytes": 370893,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "3d42fecefdc481091dca610d2146d40d0beed1bf4ae5c3584931cd66a902bfcb",
+      "bytes": 426996,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "78b2be22e1899462763306424bb318670160e57a87d838ca312b844d3062592a",
+      "bytes": 1369858,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "efac2ee30378e2cfa2f6be874149f09079ad68b9e285e56ab718978ee5a99e85",
+      "bytes": 2860
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "aa791ab77009b8654a1638accf3ba823b1c1f4cbeca882cffa6f916ac2cb2007",
+      "bytes": 3055
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../refs/chomp.png",
+      "sha256": "8ab2aafc68e2b680f7da8a6b0eb275afa6613007aa5a595e4c7fd6dcdac65798",
+      "bytes": 2269,
+      "what": "the original tiny pixel-art sprite of this exact cute 2D pet character (used strictly as a colour, species and character-design reference)"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      250,
+      158,
+      1017,
+      1088
+    ],
+    "crop_box": [
+      244,
+      152,
+      1023,
+      1094
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8473118279569892,
+    "offset": [
+      -24.772043010752668,
+      4.124731182795699
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2166,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../chomp-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "78b2be22e1899462763306424bb318670160e57a87d838ca312b844d3062592a",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "78b2be22e1899462763306424bb318670160e57a87d838ca312b844d3062592a",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        4.0,
+        250.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.701658997428325,
+      "distance_from_declared": 7.07
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.007850358803433759,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 468641
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

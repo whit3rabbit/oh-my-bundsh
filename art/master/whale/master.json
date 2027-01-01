@@ -1,0 +1,181 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T17:21:42.531Z",
+  "name": "whale",
+  "subject": "a cute chubby blue whale pet, full body",
+  "identity_recap": "cute chubby blue whale pet, full body (drawn as a cute compact 2D desktop pet mascot (about two heads tall, plump rounded body): bright azure-blue smooth rounded whale body with a clean dark navy outline, a pale ice-blue ribbed belly with soft vertical groove lines along the underside, a playful heart-shaped bright blue tail fin curving upward behind its back on the left, two small stubby azure-blue side flippers, expressive dark eyes with tiny white shine dots and a friendly gentle smile on the right side of its face)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      16,
+      138,
+      1008,
+      896
+    ],
+    "anchor": [
+      565.5,
+      896.0
+    ],
+    "opaque_area_px": 465345,
+    "width_limited": true
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "9d514bbd5f8ebe3ed110585ac117735bcd155044529ea4140f38d2b5f5f62c00",
+      "bytes": 526107,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "9eaf4d5e52bb582ede49c545c7566eb4c0a49ba6a988703bfe88bb887d62ecf8",
+      "bytes": 603501,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "8d7b591c85f8054001922be0b447dc5d9cae6f31aba4359b3eb1cf03e14d0441",
+      "bytes": 1271696,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "83b4991c6bef35423e948542938ae6955e6dcc4fb80d614b484098add124d69e",
+      "bytes": 2907
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "1c194d775acf728eb9ad039f580e69ae5911881eec7b76efe0dbd2814e71f420",
+      "bytes": 3091
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../refs/whale.png",
+      "sha256": "005e56bdda367005f4bfdd9f1394f861803e28084c39cabfd02a7c25b19b0d2b",
+      "bytes": 2355,
+      "what": "the original tiny pixel-art sprite of this exact cute 2D pet character (used strictly as a colour, species and character-design reference)"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      115,
+      250,
+      1102,
+      1004
+    ],
+    "crop_box": [
+      109,
+      244,
+      1108,
+      1010
+    ],
+    "crop_margin_px": 6,
+    "scale": 1.005065856129686,
+    "offset": [
+      -99.58257345491393,
+      -113.26646403242148
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2329,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../whale-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "8d7b591c85f8054001922be0b447dc5d9cae6f31aba4359b3eb1cf03e14d0441",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "8d7b591c85f8054001922be0b447dc5d9cae6f31aba4359b3eb1cf03e14d0441",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": false
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        3.0,
+        250.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.7058408308723091,
+      "distance_from_declared": 6.56
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.008916337093391001,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 461961
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": [
+    "the subject is upscaled x1.01 (754 px source height): detail will be soft; ask the route for a larger figure",
+    "the subject is too wide for the hero framing: scaled to fit the width, 758 px tall instead of 788 px"
+  ]
+}

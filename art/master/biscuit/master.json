@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T17:21:42.910Z",
+  "name": "biscuit",
+  "subject": "a cute chubby cream bunny pet, full body",
+  "identity_recap": "cute chubby cream bunny pet, full body (drawn as a cute compact 2D desktop pet mascot (about two heads tall, big round head and plump little body): warm cream-beige fur with a clean dark brown outline, two upright long bunny ears with soft rosy-pink inner ear lining and warm brown outer edges, gentle dark eyes, a tiny rosy-pink nose and cute small mouth, plump little cream body with small stubby paws and a tiny fluffy cotton tail on the left)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      280,
+      138,
+      743,
+      926
+    ],
+    "anchor": [
+      516.5,
+      926.0
+    ],
+    "opaque_area_px": 247324,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "a7bbbb77f567050d9f1ba73319d8092307ddbf6ad0a53337cd58d3609b209cbc",
+      "bytes": 307056,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "3e4dbd3a031fb5bc29b4c4d827a86e4d72dda2faf26367941efbb2d03399e300",
+      "bytes": 356730,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "133cfa932f52f6d5e62a86c49aca2276759248266eb02105f7e51b1801a48ef5",
+      "bytes": 1130603,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "0da87580fc964c4f099b1837452d67609cd8303b8563c8e81ec4bc31956e7eb5",
+      "bytes": 2709
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "4dc078aefc54612a5b22509de868b51982568568abc980c4e1d3e06ac663ae88",
+      "bytes": 2963
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../refs/biscuit.png",
+      "sha256": "2aa81156e58116fb0ccab3efff1fee1b574060d3170e3d4001639c864496ffc5",
+      "bytes": 2270,
+      "what": "the original tiny pixel-art sprite of this exact cute 2D pet character (used strictly as a colour, species and character-design reference)"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      348,
+      156,
+      902,
+      1099
+    ],
+    "crop_box": [
+      342,
+      150,
+      908,
+      1105
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8356309650053022,
+    "offset": [
+      -10.269353128313924,
+      7.6415694591728425
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 1837,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../biscuit-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "133cfa932f52f6d5e62a86c49aca2276759248266eb02105f7e51b1801a48ef5",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "133cfa932f52f6d5e62a86c49aca2276759248266eb02105f7e51b1801a48ef5",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        2.0,
+        249.0,
+        2.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.7739558770785162,
+      "distance_from_declared": 6.63
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.00937661811387019,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 355352
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

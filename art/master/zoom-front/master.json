@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:54.166Z",
+  "name": "zoom-front",
+  "subject": "a cute chubby orange quadruped fox pet facing straight forward, full body",
+  "identity_recap": "cute chubby orange quadruped fox pet facing straight forward, full body (the exact same cute compact burnt-orange russet quadruped baby fox mascot from the reference, turned straight forward standing on all four paws looking eagerly at the viewer: warm burnt-orange russet fur with clean dark brown outline and smooth cel shading, two perky pointed orange ears with dark brown tips, big expressive dark eyes with warm orange cheek markings underneath looking straight ahead, crisp white fluffy cheeks and white muzzle with a tiny dark nose and cheerful happy open pink-tongued grin, fluffy orange chest ruff, four little russet legs with dark-brown ankles and white paws (two front legs planted neatly in front, hind legs slightly behind), and its big fluffy russet fox tail with a crisp white tip curving visibly up behind one side)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      196,
+      138,
+      828,
+      926
+    ],
+    "anchor": [
+      550.0,
+      926.0
+    ],
+    "opaque_area_px": 346483,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "98211bdedfe5884956eb0accd07b6affb0c3b5608262c69cbe871396b84d7ab6",
+      "bytes": 449082,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "cf404b1551c69791cc668c337be4d4b0d94c78489b308dfe47d4fc43dfb6c84a",
+      "bytes": 516551,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "11bc85c048de8cc59664f3154b343568318f3245d65754ec23543c72280f5155",
+      "bytes": 1213868,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "677f64e3bc6b310cc6ae7ed4e98be4e7806819f76d28c251089f34c77fe6bd24",
+      "bytes": 3414
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "b7746c7bd25641f49efca14d04f61ebcba3cfb1dd87f3247a7c354a15fc9330d",
+      "bytes": 3286
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../zoom/master.png",
+      "sha256": "53e1ec945838300ff81ca6080694e94f862df5b022e4936315422297bab11111",
+      "bytes": 530605,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      201,
+      171,
+      968,
+      1129
+    ],
+    "crop_box": [
+      195,
+      165,
+      974,
+      1135
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8225469728601252,
+    "offset": [
+      31.22129436325679,
+      -2.6555323590814055
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2399,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../zoom-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "11bc85c048de8cc59664f3154b343568318f3245d65754ec23543c72280f5155",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "11bc85c048de8cc59664f3154b343568318f3245d65754ec23543c72280f5155",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        5.0,
+        251.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6730500675350839,
+      "distance_from_declared": 7.07
+    },
+    "quality": "soft",
+    "interior_despill": false,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.007797236782388335,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 513387
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}
