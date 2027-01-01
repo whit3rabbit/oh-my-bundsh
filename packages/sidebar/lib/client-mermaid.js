@@ -1811,19 +1811,18 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
 		jsonItems: "[{count} items]"
 	};
-	let localeDicts = {};
+	const holder = globalThis.__bundshSidebarLocale__ ??= { dicts: {} };
 	function activeLocale() {
-		return (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
+		return holder.service?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 	}
 	function t(key, params) {
-		let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
-		return text;
+		const text = dictFor(activeLocale())[key] ?? en[key] ?? key;
+		return params === void 0 ? text : text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole);
 	}
 	function dictFor(locale) {
 		const id = locale.toLowerCase();
 		if (id.startsWith("zh")) return zh;
-		return localeDicts[id] ?? localeDicts[id.split("-")[0]] ?? en;
+		return holder.dicts[id] ?? holder.dicts[id.split("-")[0]] ?? en;
 	}
 	//#endregion
 	//#region src/client/shell/theme.ts

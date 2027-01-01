@@ -2023,16 +2023,15 @@ window.__ModuleLoader__.load({
 			jsonItems: "[{count} items]"
 		};
 		const LOCALE_NS = "betterSidebar";
-		let localeService;
-		let localeDicts = {};
+		const holder = globalThis.__bundshSidebarLocale__ ??= { dicts: {} };
 		function attachLocale(service) {
-			localeService = service;
+			holder.service = service;
 		}
 		function chatT(key, params) {
 			return hostT("chat", key, params);
 		}
 		function hostT(ns, key, params) {
-			const service = localeService;
+			const service = holder.service;
 			if (service === void 0) return void 0;
 			try {
 				const translate = service.bind?.(ns);
@@ -2044,26 +2043,25 @@ window.__ModuleLoader__.load({
 			}
 		}
 		function attachLocaleDicts(dicts) {
-			localeDicts = dicts;
+			holder.dicts = dicts;
 		}
 		function activeLocale() {
-			return localeService?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
+			return holder.service?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 		}
 		function t(key, params) {
-			let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
-			return text;
+			const text = dictFor(activeLocale())[key] ?? en[key] ?? key;
+			return params === void 0 ? text : text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole);
 		}
 		function dictFor(locale) {
 			const id = locale.toLowerCase();
 			if (id.startsWith("zh")) return zh;
-			return localeDicts[id] ?? localeDicts[id.split("-")[0]] ?? en;
+			return holder.dicts[id] ?? holder.dicts[id.split("-")[0]] ?? en;
 		}
 		function isZh() {
 			return activeLocale().toLowerCase().startsWith("zh");
 		}
 		function localeSignature() {
-			return `${activeLocale()}:${Object.keys(localeDicts).length}`;
+			return `${activeLocale()}:${Object.keys(holder.dicts).length}`;
 		}
 		function relativeTime(iso) {
 			const then = Date.parse(iso);
@@ -40917,6 +40915,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					id: "bundsh-sidebar",
 					order: 100,
 					label: () => t("settingsNav"),
+					locale: LOCALE_NS,
 					inject: () => ({
 						store: sidebarStore,
 						service,
