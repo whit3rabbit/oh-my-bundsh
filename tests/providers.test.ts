@@ -18,6 +18,7 @@ import {
   validateApiKey,
   withFacts,
 } from '../packages/providers/src/client/filter.ts'
+import { toneOf } from '../packages/providers/src/client/icon-tone.ts'
 import { addedKey, applyDiff, askAll, canRefresh, changedKey, diffModels, discoveryRequest, missingKey, savedModels } from '../packages/providers/src/client/refresh.ts'
 import { applyDefaultHeaders } from '../packages/providers/src/index.ts'
 import { offers } from '../packages/providers/src/offers.ts'
@@ -541,3 +542,21 @@ test.concurrent('a long conversation with a local server is summarized before it
   expect(requests.at(-1)!.summarized).toBe(true)
   expect(Math.max(...requests.map(request => request.size))).toBeLessThan(contextWindow)
 }, 60_000)
+
+test('an icon that is all white or all black is found, so that it gets a tile it can be seen on', () => {
+  /** An icon of 100 points: each part is a color with the number of its points, and the rest is empty. */
+  const icon = (...parts: [number[], number][]) => {
+    const points = parts.flatMap(([color, count]) => Array.from({ length: count }, () => [...color, 255]))
+    return [...points, ...Array.from({ length: 100 - points.length }, () => [0, 0, 0, 0])].flat()
+  }
+  const [white, black, blue] = [[255, 255, 255], [0, 0, 0], [20, 120, 255]]
+  expect(toneOf(icon([white, 30]))).toBe('light')
+  expect(toneOf(icon([black, 30]))).toBe('dark')
+  // Kimi: white with a blue dot.
+  expect(toneOf(icon([white, 27], [blue, 3]))).toBe('light')
+  expect(toneOf(icon([blue, 30]))).toBeUndefined()
+  expect(toneOf(icon([white, 15], [black, 15]))).toBeUndefined()
+  // It has a background of its own.
+  expect(toneOf(icon([black, 95]))).toBeUndefined()
+  expect(toneOf(icon())).toBeUndefined()
+})
