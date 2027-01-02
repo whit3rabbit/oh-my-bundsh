@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # bundsh on top of the engine's own image, which has the engine, its sandbox, the health check and, in the -browser
-# variant, Chromium. README.md has the commands to build it.
+# variant, Chromium. `--target dev` adds what most projects need to run their tests. README.md has the commands to build it.
 ARG ENGINE
 ARG VARIANT=
 ARG TARGETARCH
@@ -52,7 +52,7 @@ RUN --mount=type=bind,from=packages,target=/packages set -eu; \
   rm -rf node_modules/@bundsh/engine-* node_modules/@bundsh/desktop-* node_modules/.bin node_modules/.package-lock.json; \
   test -e node_modules/bundsh/node_modules/@bundsh/bundle/package.json
 
-FROM followthewhit3rabbit/dsh-bun:${ENGINE}${VARIANT}
+FROM followthewhit3rabbit/dsh-bun:${ENGINE}${VARIANT} AS bundsh
 USER root
 # A tag on Docker Hub can be moved. npm's copy was made from the archive whose SHA-256 is in upstream.json, so the engine
 # must equal that one. The package.json marks the installation, as writeAnchor() in packages/launcher/src/engine.ts does.
@@ -76,3 +76,23 @@ RUN test -e /usr/bin/chromium-headless-shell || rm /usr/local/bin/chromium
 ENV BUNDSH_DSH_BIN=/opt/dsh/dsh
 USER dsh
 ENTRYPOINT ["tini", "--", "bundsh-entrypoint"]
+
+FROM bundsh AS dev
+USER root
+# The compiler is also for npm packages without a build for this processor, and debugpy is for the agent's `debug` tool.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends build-essential python3 python3-debugpy python3-venv \
+  && rm -rf /var/lib/apt/lists/*
+# The current LTS. Debian's Node.js is 20, which the Node.js project no longer supports.
+COPY --from=node:26-trixie-slim /usr/local/bin/node /usr/local/bin/
+COPY --from=node:26-trixie-slim /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
+COPY --from=node:26-trixie-slim /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+# As above. npm's cache stays in the home folder, although the agent's sandbox cannot write there: a cache that it could write
+# would also be read by what runs outside of the sandbox, such as an MCP server that npx starts.
+ENV npm_config_update_notifier=false
+USER dsh
+
+# Docker builds the last stage unless told otherwise, so the other images stay as they were.
+FROM bundsh

@@ -6,10 +6,11 @@
 
 | 标签 | 内容 | 下载大小 |
 | --- | --- | --- |
-| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、Git LFS、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 310 MB |
-| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 450 MB |
+| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、Git LFS、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 260 MB |
+| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 400 MB |
+| `latest-dev` | 与 `latest` 相同，另有 Node.js 26（含 `npm` 和 `npx`）、Python 3（含 `venv` 和 `debugpy`）、C 和 C++ 编译器以及 `make` | 约 430 MB |
 
-bundsh 的每个版本也有自己的标签，例如 `0.0.10` 和 `0.0.10-browser`。
+bundsh 的每个版本也有自己的标签，例如 `0.0.10` 和 `0.0.10-browser`。`-dev` 从 0.0.10 之后的版本开始提供。
 
 ## 运行
 
@@ -111,18 +112,18 @@ docker run -d --name bundsh -p 3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/work
 
 ## 添加自己的工具
 
-镜像中没有 Node.js、Python 或编译器，因此 agent 无法运行大多数项目的测试。请用自己的 Dockerfile 添加项目需要的工具：
+`latest` 和 `latest-browser` 中没有 Node.js、Python 或编译器，因此 agent 在其中无法运行大多数项目的测试。`latest-dev` 带有这些工具，还会让 agent 得到用于 Python 的 `debug` 工具。如需其他工具，请用自己的 Dockerfile 添加：
 
 ```dockerfile
-FROM followthewhit3rabbit/bundsh
+FROM followthewhit3rabbit/bundsh:latest-dev
 USER root
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends nodejs npm python3 python3-debugpy python3-venv \
+  && apt-get install -y --no-install-recommends golang \
   && rm -rf /var/lib/apt/lists/*
 USER dsh
 ```
 
-装有 `python3-debugpy` 时，agent 还会得到 `debug` 工具。
+**`npm install` 在 agent 的沙箱中会失败**，并对 `/home/dsh/.npm` 报告 `EACCES`，因为 agent 不能写入你的主目录。它可以请求你允许在沙箱之外运行该命令，也可以换一个缓存位置：`npm install --cache /tmp/npm`。你可以把这一点写进项目的 `AGENTS.md`。
 
 `latest-browser` 中没有中文、日文或韩文字体，因此 agent 看到的网页画面中会缺少这些文字。请添加一种字体，占用磁盘约 170 MB：
 
@@ -146,7 +147,7 @@ USER dsh
 ## 限制
 
 - `bundsh desktop`、自动电脑操作和 Office 预览在这里不可用。
-- **新建 Git worktree 需要 Node.js**，而镜像中没有它。缺少它时，**新建工作树**、agent 的 worktree 工具和收件箱中的 **运行…** 会失败，代码任务则改为直接处理你的文件。要使用它们，请[添加 `nodejs`](#add-your-own-tools)。
+- **新建 Git worktree 需要 Node.js**，只有 `latest-dev` 带有它。缺少它时，**新建工作树**、agent 的 worktree 工具和收件箱中的 **运行…** 会失败，代码任务则改为直接处理你的文件。要使用它们，请改用该镜像，或[添加 `nodejs`](#add-your-own-tools)。
 - **无项目**会打开 `/workspace`，而不是空文件夹。
 - 容器外的程序无法通过 MCP 使用看板，也无法使用 SSL 检查的代理。Openference 和 InfCode 的订阅登录不可用，因为提供商会把你的浏览器转到 `127.0.0.1`，而那不是容器。
 - 镜像中的 Debian 软件包停留在构建时的版本，Git LFS、`gh`、`glab` 和 `gt` 也各只有一个版本。更新 bundsh 会带来更新的版本。
@@ -159,7 +160,7 @@ USER dsh
 docker build --build-arg VERSION=0.0.10 --build-arg ENGINE=0.4.1-alpha.2-bun1.5.0-r3-privacy -t bundsh:test docker
 ```
 
-在 ARM 上用克隆的仓库构建。在 x64 上请使用 `linux-x64`。如需浏览器，请加上 `--build-arg VARIANT=-browser`，并把 `slim` 换成 `browser`：
+在 ARM 上用克隆的仓库构建。在 x64 上请使用 `linux-x64`。如需浏览器，请加上 `--build-arg VARIANT=-browser`，并把 `slim` 换成 `browser`。如需开发工具，请加上 `--target dev`，并把 `slim` 换成 `dev`：
 
 ```sh
 bun scripts/pack-npm.ts linux-arm64
