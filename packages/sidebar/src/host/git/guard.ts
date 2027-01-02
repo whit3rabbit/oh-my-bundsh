@@ -154,12 +154,12 @@ function prefix(cwd: string, overrides: readonly string[]): string[] {
   return ['-C', cwd, '--no-pager', '--no-optional-locks', ...overrides.flatMap(override => ['-c', override])]
 }
 
-function environment(cwd: string, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+function environment(cwd: string, base: NodeJS.ProcessEnv = process.env, safePath?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base }
   for (const name of CLEARED) delete env[name]
   return {
     ...env,
-    PATH: trustedPath(cwd),
+    PATH: safePath ?? trustedPath(cwd),
     // Stable output, so that messages can be parsed.
     LC_ALL: 'C',
     GIT_OPTIONAL_LOCKS: '0',
@@ -278,8 +278,8 @@ async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: r
   return undefined
 }
 
-async function gitFor(cwd: string): Promise<string> {
-  const found = await findGit(cwd)
+async function gitFor(cwd: string, safePath?: string): Promise<string> {
+  const found = await findGit(cwd, undefined, safePath)
   if ('git' in found)
     return found.git
   const { version } = found.problem
@@ -288,18 +288,20 @@ async function gitFor(cwd: string): Promise<string> {
 
 /** The hooks of a repository, for the user to look at. */
 export async function repositoryHooks(cwd: string): Promise<GitHooks> {
-  const git = await gitFor(cwd)
-  const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd)))
+  const safePath = trustedPath(cwd)
+  const git = await gitFor(cwd, safePath)
+  const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd, process.env, safePath)))
   const { folder, files, fingerprint } = hooks
   return { folder, files, fingerprint, allowed: approvals?.has(hooks) ?? false, confined: sandbox?.policy?.().mode !== 'danger-full-access' }
 }
 
 /** Allow the hooks that the user saw. */
 export async function allowHooks(cwd: string, fingerprint: string): Promise<void> {
-  const git = await gitFor(cwd)
+  const safePath = trustedPath(cwd)
+  const git = await gitFor(cwd, safePath)
   if (approvals === undefined)
     throw new GitRefusedError('Hooks cannot be allowed now')
-  const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd)))
+  const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd, process.env, safePath)))
   if (hooks.fingerprint !== fingerprint)
     throw new GitRefusedError('The hooks changed after you opened them, so they were not allowed. Look at them again.')
   approvals.allow(hooks)
@@ -371,8 +373,9 @@ async function writable(git: string, cwd: string, env: NodeJS.ProcessEnv, found:
 export async function guardedGit(cwd: string, args: readonly string[]): Promise<GitLaunch> {
   const at = args.findIndex(argument => !argument.startsWith('-'))
   const command = args[at] ?? ''
-  const git = await gitFor(cwd)
-  let env = environment(cwd)
+  const safePath = trustedPath(cwd)
+  const git = await gitFor(cwd, safePath)
+  let env = environment(cwd, process.env, safePath)
   let hook: Awaited<ReturnType<typeof hookOf>>
   const read = onlyReads(args, at)
   const write = read ? undefined : WRITES[command]
@@ -420,7 +423,7 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
     if (approvals?.has(hooks) !== true)
       throw new GitHooksError(`This repository has a ${hook.name} hook that you have not allowed as it is now. Look at it under "Repository hooks" in the menu of the Git tab, or use git ${command} in a terminal.`)
     const { GIT_NO_LAZY_FETCH } = env
-    env = { ...environment(cwd, scrubbedParentEnv()), ...(GIT_NO_LAZY_FETCH === undefined ? {} : { GIT_NO_LAZY_FETCH }) }
+    env = { ...environment(cwd, scrubbedParentEnv(), safePath), ...(GIT_NO_LAZY_FETCH === undefined ? {} : { GIT_NO_LAZY_FETCH }) }
     // The last one counts.
     overrides.push(`core.hooksPath=${hooks.folder}`)
   }

@@ -42,7 +42,7 @@ export function registerBranchSwitch(ctx: Context): () => void {
   function BranchSwitch({ sessionId }: { sessionId: string }) {
     const session = String(sessionId)
     const cwd = useSessionRoot(ctx, session, { visible: false })
-    const { snapshot, refresh } = useGitStatus({ sessionId: session, cwd }, { visible: true, poll: false })
+    const { snapshot } = useGitStatus({ sessionId: session, cwd }, { visible: true, poll: false })
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
     const [names, setNames] = useState<readonly string[] | null>(null)
@@ -53,16 +53,15 @@ export function registerBranchSwitch(ctx: Context): () => void {
     const dismiss = useCallback(() => { setFailure(null) }, [])
 
     useEffect(() => {
-      refresh()
-      window.addEventListener('focus', refresh)
-      return () => { window.removeEventListener('focus', refresh) }
-    }, [refresh])
-    useEffect(() => {
       if (!open)
         return
       const reading = new AbortController()
       api.gitBranch({ sessionId: session, cwd }, undefined, reading.signal).then(
-        (answer) => { setNames(answer.names) },
+        (answer) => {
+          if (reading.signal.aborted)
+            return
+          setNames(answer.names)
+        },
         (reason: unknown) => {
           if (reading.signal.aborted)
             return

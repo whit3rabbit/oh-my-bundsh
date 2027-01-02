@@ -1,7 +1,9 @@
 /** The prices in use: the list that ships with bundsh or a newer one that the user fetched, and the user's own prices. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { factsIn, isList, isRate, priceIn, readList, type PriceList } from './prices.ts'
+import { factsIn, isList, isRate, priceIn, providerIn, readList, type PriceList, type Rates, type Row } from './prices.ts'
 import type { About, ModelListService, OwnPrice, Price, PriceStatus } from './shared.ts'
 
 const SOURCE = 'https://models.dev/api.json'
@@ -47,6 +49,7 @@ export class PriceStore implements ModelListService {
   #auto = false
   #own = new Map<string, OwnPrice>()
   #tried = 0
+  #version = 0
   #error: string | undefined
   #running: Promise<void> | undefined
   readonly #stop = new AbortController()
@@ -76,6 +79,7 @@ export class PriceStore implements ModelListService {
   }
 
   get date(): string { return this.#prices.date }
+  get version(): number { return this.#version }
 
   price(provider: string, model: string, address: string | undefined): Price | undefined {
     const own = this.#own.get(`${provider}/${model}`)
@@ -83,10 +87,25 @@ export class PriceStore implements ModelListService {
   }
 
   about(provider: string, address: string | undefined, models: readonly string[]): Record<string, About> {
+    const list = this.#prices
+    const providerId = providerIn(list, provider, address)
+    const providerModels = providerId === undefined ? undefined : list.providers[providerId]?.models
     const found: Record<string, About> = {}
     for (const model of models) {
-      const price = this.price(provider, model, address)
-      const facts = factsIn(this.#prices, model)
+      const own = this.#own.get(`${provider}/${model}`)
+      let price: Price | undefined
+      if (own !== undefined) {
+        price = { ...own, larger: [], from: 'own' }
+      }
+      else if (providerModels !== undefined && Object.hasOwn(providerModels, model)) {
+        const row = providerModels[model]
+        if (Array.isArray(row)) {
+          const [input, output, cacheRead, cacheWrite, larger] = row as Row
+          const named = (r: Rates) => ({ input: r[0], output: r[1], cacheRead: r[2], cacheWrite: r[3] })
+          price = { ...named([input, output, cacheRead, cacheWrite]), larger: (larger ?? []).map(([size, ...rates]) => ({ size, ...named(rates) })), from: 'list' }
+        }
+      }
+      const facts = factsIn(list, model)
       if (price === undefined && facts === undefined) continue
       found[model] = { ...(price === undefined ? {} : { price: { input: price.input, output: price.output } }), ...(facts === undefined ? {} : { facts }) }
     }
@@ -115,6 +134,7 @@ export class PriceStore implements ModelListService {
     if (!/^[^/\s][^/]*\/\S/u.test(model) || model.length > MAX_NAME || own.size > MAX_OWN) return false
     this.#write({ own })
     this.#own = own
+    this.#version += 1
     return true
   }
 
@@ -147,22 +167,66 @@ export class PriceStore implements ModelListService {
     const now = this.now()
     const list = readList(JSON.parse(await textOf(response)), new Date(now).toISOString().slice(0, 10))
     if (!isList(list)) throw new Error('models.dev sent no prices.')
-    this.#save('list.json', list)
+    await this.#saveAsync('list.json', list)
     this.#write({ fetchedAt: now })
     this.#at = now
     this.#list = list
     this.#fetched = true
+    this.#version += 1
+  }
+
+  #reloadSettings(): { auto: boolean; fetchedAt: number; own: Map<string, OwnPrice> } {
+    const own = new Map<string, OwnPrice>()
+    let auto = this.#auto
+    let fetchedAt = this.#at
+    const saved = read(join(this.directory, 'settings.json'))
+    if (isObject(saved)) {
+      if (typeof saved.auto === 'boolean') auto = saved.auto
+      if (typeof saved.fetchedAt === 'number') fetchedAt = saved.fetchedAt
+      if (isObject(saved.own)) {
+        for (const [model, value] of Object.entries(saved.own)) {
+          const price = ownPrice(value)
+          if (price !== undefined) own.set(model, price)
+        }
+      }
+      return { auto, fetchedAt, own }
+    }
+    return { auto: this.#auto, fetchedAt: this.#at, own: new Map(this.#own) }
   }
 
   #write(change: { auto?: boolean; fetchedAt?: number; own?: ReadonlyMap<string, OwnPrice> }): void {
-    const { auto, fetchedAt, own } = { auto: this.#auto, fetchedAt: this.#at, own: this.#own, ...change }
+    const base = this.#reloadSettings()
+    const auto = change.auto ?? base.auto
+    const fetchedAt = change.fetchedAt ?? base.fetchedAt
+    const own = change.own ?? base.own
     this.#save('settings.json', { auto, fetchedAt, own: Object.fromEntries(own) })
   }
 
   #save(name: string, value: object): void {
     const path = join(this.directory, name)
+    const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
-    writeFileSync(`${path}.tmp`, `${JSON.stringify(value)}\n`, { mode: 0o600 })
-    renameSync(`${path}.tmp`, path)
+    try {
+      writeFileSync(tmp, `${JSON.stringify(value)}\n`, { mode: 0o600 })
+      renameSync(tmp, path)
+    }
+    catch (error) {
+      rmSync(tmp, { force: true })
+      throw error
+    }
+  }
+
+  async #saveAsync(name: string, value: object): Promise<void> {
+    const path = join(this.directory, name)
+    const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`
+    await mkdir(this.directory, { recursive: true, mode: 0o700 })
+    try {
+      await writeFile(tmp, `${JSON.stringify(value)}\n`, { mode: 0o600 })
+      await rename(tmp, path)
+    }
+    catch (error) {
+      await rm(tmp, { force: true }).catch(() => {})
+      throw error
+    }
   }
 }

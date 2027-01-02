@@ -1,5 +1,5 @@
 /** Marketplace tab: catalogs, plugins (with approval modal), and Git-installed skills. */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MarketplaceSnapshot, PluginPreview } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import { localDay } from './date.ts'
@@ -38,15 +38,18 @@ export function MarketplaceTab({
   const [preview, setPreview] = useState<{ data: PluginPreview; upgrade: boolean } | null>(null)
   const [showAddSkills, setShowAddSkills] = useState(false)
 
+  const loadSeqRef = useRef(0)
+
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
     try {
       const res = await apiGet<MarketplaceResponse>('/marketplace')
-      setData(res)
+      if (seq === loadSeqRef.current) setData(res)
     } catch (err) {
-      onNotice(err instanceof Error ? err.message : String(err), false)
+      if (seq === loadSeqRef.current) onNotice(err instanceof Error ? err.message : String(err), false)
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) setLoading(false)
     }
   }, [onNotice])
 

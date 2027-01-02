@@ -132,14 +132,17 @@ window.__ModuleLoader__.load({
   }
 
   function createMemory() {
-   let value = { pet: DEFAULT, hidden: false, answers: true, version: 0 }
+   let value = { pet: DEFAULT, hidden: false, answers: true, version: 0, versions: {} }
    try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { /* Not ours, or no storage. */ }
+   if (!value.versions || typeof value.versions !== 'object' || Array.isArray(value.versions)) value.versions = {}
    if (!/^(?:bundled|downloaded|petdex|codex)\/[a-z\d-]+$/u.test(value.pet)) value.pet = DEFAULT
    return createStore(value, (now) => {
     try { localStorage.setItem(KEY, JSON.stringify(now)) } catch { /* It still applies until the page closes. */ }
    })
   }
 
+  /** When the user last replaced this pet. Older pages saved one number for all. */
+  const versionOf = ({ version, versions }, pet) => Number(versions[pet] ?? (Object.keys(versions).length ? 0 : version)) || 0
   const addressOf = (pet, version) => `/bundsh-pet/${pet}${Number(version) ? `?v=${Number(version)}` : ''}`
 
   function createStage() {
@@ -343,15 +346,17 @@ window.__ModuleLoader__.load({
     const bottom = Number.isFinite(saved.bottom) ? saved.bottom : (innerWidth < 1240 ? 140 : 20)
     const at = { right: Math.max(0, Math.min(right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(bottom, innerHeight - HEIGHT - 28)) }
     Object.assign(button.style, { right: `${at.right}px`, bottom: `${at.bottom}px` })
-    stage.set(at)
+    const now = stage.get()
+    if (at.right !== now.right || at.bottom !== now.bottom) stage.set(at)
    }
 
    let stopped = false
    function load() {
-    const { pet, hidden, version } = memory.get()
+    const { pet, hidden } = memory.get()
+    const addressNow = () => { const now = memory.get(); return addressOf(now.pet, versionOf(now, now.pet)) }
     if (stopped) return
-    const address = addressOf(pet, version)
-    const wanted = () => !stopped && addressOf(memory.get().pet, memory.get().version) === address
+    const address = addressNow()
+    const wanted = () => !stopped && addressNow() === address
     if (hidden || address === shown) {
      play()
      return
@@ -623,7 +628,8 @@ window.__ModuleLoader__.load({
   }
 
   function Settings({ memory, t }) {
-   const { pet: chosen, hidden, answers, version, right, bottom } = useSyncExternalStore(memory.subscribe, memory.get)
+   const remembered = useSyncExternalStore(memory.subscribe, memory.get)
+   const { pet: chosen, hidden, answers, right, bottom } = remembered
    const [pets, setPets] = useState([])
    const [connected, setConnected] = useState()
    const [query, setQuery] = useState('')
@@ -661,7 +667,8 @@ window.__ModuleLoader__.load({
     try {
      const { id } = await ask(`import?file=${encodeURIComponent(file.name)}${replace ? '&replace=1' : ''}`, { method: 'POST', headers: { 'x-bundsh-pet': '1', 'content-type': 'application/zip' }, body: file }, t)
      await refresh()
-     memory.set({ pet: `downloaded/${id}`, hidden: false, version: Date.now() })
+     const pet = `downloaded/${id}`, version = Date.now()
+     memory.set({ pet, hidden: false, version, versions: { ...memory.get().versions, [pet]: version } })
     } catch (error) {
      if (error.status !== 409) throw error
      setTaken({ file, question: error.message })
@@ -705,7 +712,7 @@ window.__ModuleLoader__.load({
      button(t('replaceIt', 'Replace it'), () => add(taken.file, true)), button(t('petCancel', 'Cancel'), () => { setTaken(undefined) })),
     h('ul', null, pets.map(({ id, source, name, by, zip }) => {
      const key = `${source}/${id}`
-     return card(key, h(Face, { pet: key, version }), name, by ? t('byLine', 'by {name}', { name: by }) : t(`source.${zip ? 'zip' : source}`, SOURCES[zip ? 'zip' : source]), choose(key, name),
+     return card(key, h(Face, { pet: key, version: versionOf(remembered, key) }), name, by ? t('byLine', 'by {name}', { name: by }) : t(`source.${zip ? 'zip' : source}`, SOURCES[zip ? 'zip' : source]), choose(key, name),
       source === 'downloaded' && button(busy === key ? t('removing', 'Removing…') : t('remove', 'Remove'), () => run(key, async () => {
        await post(`remove/${id}`, t)
        if (memory.get().pet === key) memory.set({ pet: DEFAULT })

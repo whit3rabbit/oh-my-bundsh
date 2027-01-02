@@ -84,27 +84,31 @@ async function snapshotOf(root: string, branch: string | undefined, author: stri
   // Bound argv as well as output on repositories with enormous ref inventories.
   if (branches.length > 1000)
     fail('Too many branches for graph (limit 1000)', 'graph-limit')
-  const head = (await readGit(root, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    'HEAD',
-  ], true, false, signal)).trim()
-  const symbolicHead = (await readGit(root, ['symbolic-ref', '--quiet', 'HEAD'], true, false, signal)).trim()
+  const [headRaw, symbolicHeadRaw, rawTags] = await Promise.all([
+    readGit(root, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      'HEAD',
+    ], true, false, signal),
+    readGit(root, ['symbolic-ref', '--quiet', 'HEAD'], true, false, signal),
+    // Tags have their own count/output budgets: keep the first 5000 by refname
+    // (or the complete-line prefix fitting MAX_OUTPUT), without consuming the
+    // branch limit or adding tag-only history to the traversal.
+    readGit(root, [
+      'for-each-ref',
+      '--sort=refname',
+      `--count=${MAX_GRAPH_TAGS}`,
+      '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)',
+      'refs/tags/',
+    ], false, true, signal),
+  ])
+  const head = headRaw.trim()
+  const symbolicHead = symbolicHeadRaw.trim()
   if (head && !OID.test(head))
     fail('Invalid HEAD', 'git-error')
   if (!head && (!symbolicHead || branches.some(item => item.ref === symbolicHead)))
     fail('Cannot resolve HEAD', 'git-error')
-  // Tags have their own count/output budgets: keep the first 5000 by refname
-  // (or the complete-line prefix fitting MAX_OUTPUT), without consuming the
-  // branch limit or adding tag-only history to the traversal.
-  const rawTags = await readGit(root, [
-    'for-each-ref',
-    '--sort=refname',
-    `--count=${MAX_GRAPH_TAGS}`,
-    '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)',
-    'refs/tags/',
-  ], false, true)
   const tags = rawTags.trimEnd().split('\n').filter(Boolean).flatMap((line) => {
     const [ref, object, type, peeled, peeledType] = line.split('\0')
     const hashFull = peeled || object
@@ -272,17 +276,21 @@ async function authorInventoryOf(root: string, tips: readonly string[], signal: 
 
 /** 计算线性历史的状态指纹，限制引用输出与浅克隆边界文件的大小。 */
 async function historySnapshot(root: string): Promise<string> {
-  const refs = await readGit(root, ['for-each-ref', '--sort=refname', '--format=%(refname)%00%(objectname)'])
+  const [refs, headRaw, shallowRaw] = await Promise.all([
+    readGit(root, ['for-each-ref', '--sort=refname', '--format=%(refname)%00%(objectname)']),
+    readGit(root, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      'HEAD',
+    ], true),
+    readGit(root, ['rev-parse', '--git-path', 'shallow']),
+  ])
   const lines = refs.trimEnd().split('\n').filter(Boolean)
   if (lines.length > MAX_HISTORY_REFS)
     fail('Too many references to safely snapshot history (limit 100000)', 'graph-limit')
-  const head = (await readGit(root, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    'HEAD',
-  ], true)).trim()
-  const shallowPath = gitPathToHost((await readGit(root, ['rev-parse', '--git-path', 'shallow'])).trim())
+  const head = headRaw.trim()
+  const shallowPath = gitPathToHost(shallowRaw.trim())
   let shallow: string | null = null
   let handle: Awaited<ReturnType<typeof open>> | undefined
   try {
@@ -292,7 +300,7 @@ async function historySnapshot(root: string): Promise<string> {
       fail('Shallow boundary metadata is not a regular file', 'graph-limit')
     if (info.size > MAX_SHALLOW_BYTES)
       fail('Shallow boundary metadata exceeds 1 MiB', 'graph-limit')
-    const buf = Buffer.allocUnsafe(MAX_SHALLOW_BYTES + 1)
+    const buf = Buffer.allocUnsafe(Math.min(info.size + 1, MAX_SHALLOW_BYTES + 1))
     let offset = 0
     while (offset < buf.length) {
       const { bytesRead } = await handle.read(buf, offset, buf.length - offset, null)

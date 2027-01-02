@@ -64,6 +64,9 @@ export function SkillsManagerApp({
     setNotice({ text, ok })
   }, [])
 
+  const initWorkspaceRef = useRef<string | undefined>(undefined)
+  const detailSeqRef = useRef(0)
+
   const loadState = useCallback(async (targetTab: TabKey, targetWorkspace?: string) => {
     const seq = ++loadSeqRef.current
     setLoading(true)
@@ -75,6 +78,7 @@ export function SkillsManagerApp({
       if (seq !== loadSeqRef.current) return
       setState(view)
       if (scope === 'project' && !targetWorkspace && !workspace && view.workspace) {
+        initWorkspaceRef.current = view.workspace
         setWorkspace(view.workspace)
       }
       if (targetTab === 'trash') {
@@ -91,7 +95,12 @@ export function SkillsManagerApp({
   }, [workspace, notify])
 
   useEffect(() => {
-    if (tab !== 'marketplace') void loadState(tab)
+    if (tab === 'marketplace') return
+    if (initWorkspaceRef.current !== undefined && initWorkspaceRef.current === workspace) {
+      initWorkspaceRef.current = undefined
+      return
+    }
+    void loadState(tab)
   }, [tab, workspace, loadState])
 
   const project = tab === 'project' ? workspace || state?.workspace : undefined
@@ -149,6 +158,7 @@ export function SkillsManagerApp({
   }
 
   const openDetail = async (item: SkillItem): Promise<void> => {
+    const seq = ++detailSeqRef.current
     try {
       const data = await apiPost<SkillDetail>('/detail', {
         rootKey: item.rootKey,
@@ -156,9 +166,9 @@ export function SkillsManagerApp({
         id: item.id,
         ...(item.scope === 'project' && state?.workspace ? { workspace: state.workspace } : {}),
       })
-      setDetail(data)
+      if (seq === detailSeqRef.current) setDetail(data)
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err), false)
+      if (seq === detailSeqRef.current) notify(err instanceof Error ? err.message : String(err), false)
     }
   }
 

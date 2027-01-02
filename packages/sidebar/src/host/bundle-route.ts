@@ -46,14 +46,16 @@ interface ChunkEtag {
 
 /** ETag memo: recompute the content hash only when the file's stat changed. */
 const etags = new Map<string, ChunkEtag>()
+const etagInFlight = new Map<string, Promise<{ etag: string, size: number, body?: Buffer } | undefined>>()
 
 /**
  * The chunk file's ETag (quoted hash) and byte size, or undefined when the
  * file is missing. Hash is recomputed only when mtime/size changed (hashing a
  * multi-MB chunk per request is wasteful); the size comes from the same stat,
- * so a HEAD never has to read the body.
+ * so a HEAD never has to read the body. On a cold read, the already-read
+ * buffer is returned so a GET handler never reads the multi-MB file twice.
  */
-async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string, size: number } | undefined> {
+async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string, size: number, body?: Buffer } | undefined> {
   const path = join(chunkDir, `client-${name}.js`)
   const key = `${chunkDir}:${name}`
   try {
@@ -62,9 +64,25 @@ async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string
     if (memo !== undefined && memo.mtimeMs === info.mtimeMs && memo.size === info.size) {
       return { etag: memo.etag, size: info.size }
     }
-    const etag = `"${shortHash(await readFile(path))}"`
-    etags.set(key, { mtimeMs: info.mtimeMs, size: info.size, etag })
-    return { etag, size: info.size }
+    const existing = etagInFlight.get(key)
+    if (existing !== undefined)
+      return await existing
+    const promise = (async (): Promise<{ etag: string, size: number, body?: Buffer } | undefined> => {
+      try {
+        const body = await readFile(path)
+        const etag = `"${shortHash(body)}"`
+        etags.set(key, { mtimeMs: info.mtimeMs, size: info.size, etag })
+        return { etag, size: info.size, body }
+      }
+      catch {
+        return undefined
+      }
+    })().finally(() => {
+      if (etagInFlight.get(key) === promise)
+        etagInFlight.delete(key)
+    })
+    etagInFlight.set(key, promise)
+    return await promise
   }
   catch {
     return undefined
@@ -126,7 +144,7 @@ export function createBundleRouteHandler(
       return
     }
     try {
-      const body = await readFile(join(chunkDir, `client-${name}.js`))
+      const body = info.body ?? await readFile(join(chunkDir, `client-${name}.js`))
       res.writeHead(200, {
         'content-type': 'text/javascript; charset=utf-8',
         'cache-control': 'no-cache',

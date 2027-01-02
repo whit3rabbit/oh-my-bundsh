@@ -115,7 +115,8 @@ export function buildWorkflowsApi(ctx: Context): SidebarWorkflowRoutes {
    * re-folded every session of the tree. Entries are pruned to the tree being
    * reported so a session that leaves it stops being retained.
    */
-  const folds = new Map<string, RunCacheEntry>()
+  const folds = new Map<string, Map<string, RunCacheEntry>>()
+  const FOLD_TREES_MAX = 32
   /** The tree's session ids: the root plus every descendant the catalog knows. */
   const treeSessionIds = async (rootSessionId: string): Promise<string[]> => {
     const subagents = ctx.get('subagents') as SidebarSubagentsService | undefined
@@ -139,10 +140,25 @@ export function buildWorkflowsApi(ctx: Context): SidebarWorkflowRoutes {
     async list(payload) {
       const rootSessionId = requireString(payload, 'rootSessionId')
       const ids = await treeSessionIds(rootSessionId)
+      let treeFolds = folds.get(rootSessionId)
+      if (treeFolds === undefined) {
+        treeFolds = new Map()
+        folds.set(rootSessionId, treeFolds)
+        while (folds.size > FOLD_TREES_MAX) {
+          const oldest = folds.keys().next().value
+          if (oldest === undefined)
+            break
+          folds.delete(oldest)
+        }
+      }
+      else {
+        folds.delete(rootSessionId)
+        folds.set(rootSessionId, treeFolds)
+      }
       const tree = new Set(ids)
-      for (const key of folds.keys()) {
+      for (const key of treeFolds.keys()) {
         if (!tree.has(key))
-          folds.delete(key)
+          treeFolds.delete(key)
       }
       const runs: WorkflowRunView[] = []
       for (const sessionId of ids) {
@@ -157,7 +173,7 @@ export function buildWorkflowsApi(ctx: Context): SidebarWorkflowRoutes {
           const mirrorLastSeq = mirrorLength === 0
             ? -1
             : mirrored[mirrorLength - 1]!.seq
-          const cached = folds.get(sessionId)
+          const cached = treeFolds.get(sessionId)
           if (cached !== undefined
             && cached.length === length
             && cached.lastSeq === lastSeq
@@ -181,7 +197,7 @@ export function buildWorkflowsApi(ctx: Context): SidebarWorkflowRoutes {
           const folded = bySeq.size === 0
             ? []
             : foldWorkflowRuns(ordered, sessionId)
-          folds.set(sessionId, {
+          treeFolds.set(sessionId, {
             length,
             lastSeq,
             mirrorLength,

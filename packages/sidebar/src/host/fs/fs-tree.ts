@@ -105,6 +105,13 @@ export { DIRECTORY_CACHE_TTL_MS }
  * travels WITH the request — see {@link ExcludeMatcher.key}).
  */
 const directoryCache = new Map<string, { at: number, listing: SidebarFsListing }>()
+const directoryInFlight = new Map<string, { epoch: number, promise: Promise<SidebarFsListing> }>()
+const directoryEpochs = new Map<string, number>()
+let globalEpoch = 0
+
+function epochOf(path: string): number {
+  return globalEpoch + (directoryEpochs.get(resolve(path)) ?? 0)
+}
 
 /** Cache key of one level read. */
 function cacheKey(path: string, maxEntries: number, exclude?: ExcludeMatcher): string {
@@ -122,14 +129,22 @@ function cacheKey(path: string, maxEntries: number, exclude?: ExcludeMatcher): s
  */
 export function invalidateDirectoryCache(path?: string): void {
   if (path === undefined) {
+    globalEpoch += 1
+    directoryEpochs.clear()
     directoryCache.clear()
+    directoryInFlight.clear()
     return
   }
   const target = resolve(path)
+  directoryEpochs.set(target, (directoryEpochs.get(target) ?? 0) + 1)
   const prefix = `${target}\0`
   for (const key of directoryCache.keys()) {
     if (key.startsWith(prefix))
       directoryCache.delete(key)
+  }
+  for (const key of directoryInFlight.keys()) {
+    if (key.startsWith(prefix))
+      directoryInFlight.delete(key)
   }
 }
 
@@ -144,17 +159,35 @@ async function listDirectoryCached(path: string, maxEntries: number, exclude?: E
   // A cached level runs no filesystem probe at all, so it never spends budget.
   if (hit !== undefined && now - hit.at < DIRECTORY_CACHE_TTL_MS)
     return hit.listing
-  const listing = await readDirectory(path, maxEntries, exclude, gate)
-  // Bounded: a deep walk of many directories must not grow this map without
-  // limit (entries are tiny, but an unbounded map in a long-lived host is a
-  // leak). Map iteration order is insertion order, so the first key is oldest.
-  if (directoryCache.size >= DIRECTORY_CACHE_MAX) {
-    const oldest = directoryCache.keys().next().value
-    if (oldest !== undefined)
-      directoryCache.delete(oldest)
-  }
-  directoryCache.set(key, { at: now, listing })
-  return listing
+  const startEpoch = epochOf(path)
+  const existing = directoryInFlight.get(key)
+  if (existing !== undefined && existing.epoch === startEpoch)
+    return await existing.promise
+  const promise = readDirectory(path, maxEntries, exclude, gate).then(
+    (listing) => {
+      if (directoryInFlight.get(key)?.promise === promise)
+        directoryInFlight.delete(key)
+      // Do not poison the cache with a listing read before a concurrent invalidation.
+      if (epochOf(path) === startEpoch) {
+        directoryCache.delete(key)
+        directoryCache.set(key, { at: Date.now(), listing })
+        while (directoryCache.size > DIRECTORY_CACHE_MAX) {
+          const oldest = directoryCache.keys().next().value
+          if (oldest === undefined)
+            break
+          directoryCache.delete(oldest)
+        }
+      }
+      return listing
+    },
+    (error: unknown) => {
+      if (directoryInFlight.get(key)?.promise === promise)
+        directoryInFlight.delete(key)
+      throw error
+    },
+  )
+  directoryInFlight.set(key, { epoch: startEpoch, promise })
+  return await promise
 }
 
 /**

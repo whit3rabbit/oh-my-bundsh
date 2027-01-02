@@ -113,7 +113,14 @@ async function film(canvas: HTMLCanvasElement, id: string, atlas: Atlas, ink: Rg
       const pixels = pen.getImageData(0, 0, sheet.width, sheet.height)
       const { data } = pixels
       // The dots all have one size here, so a small one becomes a faint one. R encodes radius as (R/255)*cell (max non-overlapping 128).
-      for (let i = 0; i < data.length; i += 4) data.set([ink[0], ink[1], ink[2], Math.min(255, Math.round((data[i] ?? 0) * (data[i + 1] ?? 0) / 128))], i)
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i] ?? 0
+        const g = data[i + 1] ?? 0
+        data[i] = ink[0]
+        data[i + 1] = ink[1]
+        data[i + 2] = ink[2]
+        data[i + 3] = Math.min(255, Math.round(r * g / 128))
+      }
       pen.putImageData(pixels, 0, 0)
     }
     source = sheet
@@ -215,7 +222,14 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
     }
     const openAll = openBase && openOverlay
       ? async (): Promise<Film> => {
-          const [base, over] = await Promise.all([openBase(), openOverlay()])
+          const [baseResult, overResult] = await Promise.allSettled([openBase(), openOverlay()])
+          if (baseResult.status !== 'fulfilled' || overResult.status !== 'fulfilled') {
+            if (baseResult.status === 'fulfilled') baseResult.value.close()
+            if (overResult.status === 'fulfilled') overResult.value.close()
+            throw baseResult.status === 'rejected' ? baseResult.reason : (overResult as PromiseRejectedResult).reason
+          }
+          const base = baseResult.value
+          const over = overResult.value
           return {
             ...base.frames !== undefined && { frames: base.frames },
             fps: base.fps,

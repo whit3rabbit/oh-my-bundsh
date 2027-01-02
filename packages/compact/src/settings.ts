@@ -2,7 +2,7 @@
  * Persistent settings and environment-variable precedence for /autocompact.
  * Stored in <DSH_HOME>/compact.json using atomic writes.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 
@@ -93,6 +93,8 @@ export class SettingsStore {
   readonly file: string
   #writeQueue: Promise<unknown> = Promise.resolve()
 
+  #cache: { mtimeMs: number; size: number; value: CompactSettings } | undefined
+
   constructor(
     dshHome: string,
     private readonly warn: (message: string) => void = () => {},
@@ -101,10 +103,22 @@ export class SettingsStore {
   }
 
   read(): CompactSettings {
-    if (!existsSync(this.file)) return {}
+    let info
     try {
-      return sanitizeSettings(JSON.parse(readFileSync(this.file, 'utf8')))
+      info = statSync(this.file)
+    } catch {
+      this.#cache = undefined
+      return {}
+    }
+    if (this.#cache !== undefined && this.#cache.mtimeMs === info.mtimeMs && this.#cache.size === info.size) {
+      return { ...this.#cache.value }
+    }
+    try {
+      const value = sanitizeSettings(JSON.parse(readFileSync(this.file, 'utf8')))
+      this.#cache = { mtimeMs: info.mtimeMs, size: info.size, value }
+      return { ...value }
     } catch (error) {
+      this.#cache = undefined
       this.warn(`compact: could not read ${this.file}: ${String(error)}`)
       return {}
     }
@@ -124,6 +138,12 @@ export class SettingsStore {
         else (next as Record<string, unknown>)[key] = value
       }
       await writeFileAtomic(this.file, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      try {
+        const info = statSync(this.file)
+        this.#cache = { mtimeMs: info.mtimeMs, size: info.size, value: { ...next } }
+      } catch {
+        this.#cache = undefined
+      }
       return next
     })
   }
@@ -131,6 +151,12 @@ export class SettingsStore {
   reset(): Promise<CompactSettings> {
     return this.#enqueue(async () => {
       await writeFileAtomic(this.file, '{}\n', { mode: 0o600 })
+      try {
+        const info = statSync(this.file)
+        this.#cache = { mtimeMs: info.mtimeMs, size: info.size, value: {} }
+      } catch {
+        this.#cache = undefined
+      }
       return {}
     })
   }

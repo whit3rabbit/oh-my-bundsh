@@ -1,7 +1,18 @@
 /** Starts the user's own `git`, `ssh`, `gh` and `glab`: never one that a repository planted, and without the user's keys and tokens. */
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { parse } from 'node:path'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+let xcodeCache: { ok: boolean; expires: number } | undefined
+async function hasXcodeTools(): Promise<boolean> {
+  const now = Date.now()
+  if (xcodeCache !== undefined && xcodeCache.expires > now) return xcodeCache.ok
+  const ok = await execFileAsync('/usr/bin/xcode-select', ['-p'], { timeout: 5_000 }).then(() => true, () => false)
+  xcodeCache = { ok, expires: now + (ok ? 60_000 : 10_000) }
+  return ok
+}
 
 export type Name = 'git' | 'ssh' | 'ssh-keygen' | 'ssh-add' | 'gh' | 'glab' | 'gt'
 export interface Ran { readonly code: number | null; readonly stdout: string; readonly stderr: string }
@@ -24,7 +35,7 @@ export function programs(trustedPath: () => Promise<string>, { home = homedir(),
   const find = async (name: Name): Promise<string | undefined> => {
     const file = Bun.which(name, { PATH: await trustedPath() }) ?? undefined
     // A Mac without Apple's developer tools has this file too, but starting it only opens an installer.
-    if (file === '/usr/bin/git' && process.platform === 'darwin' && spawnSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore' }).status !== 0) return undefined
+    if (file === '/usr/bin/git' && process.platform === 'darwin' && !(await hasXcodeTools())) return undefined
     return file
   }
   return {

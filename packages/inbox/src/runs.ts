@@ -98,6 +98,7 @@ export class Runs {
     const id = this.log.begin({ ...entry, session, workspace })
     this.#prepared.delete(prepared)
     const active: Active = this.#active = { id, session, startedAt: this.now(), making: new AbortController() }
+    this.#startTimer()
     // The page does not wait: a checkout of a large repository takes minutes.
     void this.#work(active, workspace, text).catch((error: unknown) => {
       this.#finish(active, active.ending?.status ?? 'failed', active.ending?.reason ?? messageOf(error))
@@ -181,13 +182,24 @@ export class Runs {
       }
     }, { global: true })
     ctx.effect(() => {
-      const timer = setInterval(() => { if (this.#active) this.#check(this.#active) }, TICK_MS)
       return () => {
-        clearInterval(timer)
+        this.#stopTimer()
         if (this.#active) this.#finish(this.#active, 'interrupted', 'bundsh ended while it worked.')
         this.log.close()
       }
     }, 'bundsh-inbox: runs')
+  }
+
+  #timer: ReturnType<typeof setInterval> | undefined
+
+  #startTimer(): void {
+    this.#timer ??= setInterval(() => { if (this.#active) this.#check(this.#active) }, TICK_MS)
+  }
+
+  #stopTimer(): void {
+    if (this.#timer === undefined) return
+    clearInterval(this.#timer)
+    this.#timer = undefined
   }
 
   #check(active: Active): void {
@@ -213,6 +225,7 @@ export class Runs {
   #finish(active: Active, status: RunStatus, reason?: string): void {
     if (this.#active !== active) return
     this.#active = undefined
+    this.#stopTimer()
     this.log.end(active.id, status, reason)
   }
 }

@@ -53,9 +53,12 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
   const keyup = (event: KeyboardEvent): void => {
     if (!pressed.delete(event.code)) event.stopPropagation()
   }
+  let blurTimer: ReturnType<typeof setTimeout> | undefined
   const blur = (): void => {
+    clearTimeout(blurTimer)
     // A click in the terminal takes the focus away and gives it back at once, with keys still held. So look afterwards.
-    setTimeout(() => {
+    blurTimer = setTimeout(() => {
+      blurTimer = undefined
       const { activeElement } = container.ownerDocument
       if (!container.ownerDocument.hasFocus() || !container.contains(activeElement)) pressed.clear()
     })
@@ -106,6 +109,7 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
   container.addEventListener('compositionstart', compose)
   container.addEventListener('compositionend', compose)
   return () => {
+    clearTimeout(blurTimer)
     if (previousRegion === undefined) delete container.dataset.shortcutRegion
     else container.dataset.shortcutRegion = previousRegion
     container.removeEventListener('compositionstart', compose)

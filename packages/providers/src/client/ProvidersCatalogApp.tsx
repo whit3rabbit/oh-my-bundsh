@@ -122,6 +122,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
   const [catalogError, setCatalogError] = useState<string | undefined>()
   const [stateError, setStateError] = useState<string | undefined>()
   const [toast, setToast] = useState<string | undefined>()
+  const catalogSeqRef = useRef(0)
   const stateSeqRef = useRef(0)
   const loadError = catalogError ?? stateError
   const status: 'loading' | 'ready' | 'error' = loadError !== undefined ? 'error' : (catalogLoaded && stateLoaded ? 'ready' : 'loading')
@@ -148,18 +149,22 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
   const [refreshed, setRefreshed] = useState<readonly RefreshResult[] | undefined>()
 
   const loadCatalog = useCallback(async (): Promise<void> => {
+    const seq = ++catalogSeqRef.current
     try {
       const res = await fetch('/api/bundsh-providers/catalog', {
         credentials: 'same-origin',
         headers: { accept: 'application/json' },
       })
+      if (seq !== catalogSeqRef.current) return
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body = await res.json() as { ok: boolean; data?: ProviderCatalogEntry[]; error?: string }
+      if (seq !== catalogSeqRef.current) return
       if (!body.ok || !Array.isArray(body.data)) throw new Error(body.error ?? 'Failed to load provider catalog.')
       setEntries(body.data)
       setCatalogError(undefined)
       setCatalogLoaded(true)
     } catch (cause) {
+      if (seq !== catalogSeqRef.current) return
       setCatalogError(cause instanceof Error ? cause.message : String(cause))
     }
   }, [])

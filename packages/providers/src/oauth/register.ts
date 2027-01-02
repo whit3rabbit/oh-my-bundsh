@@ -62,7 +62,11 @@ export function wireOauth(ctx: Context, flows: ReadonlyMap<string, BoundFlow> = 
     for (const flow of flows.values()) service.registerFlow(seamFlow(flow))
     inner.effect(() => {
       seam = service
-      return () => { seam = undefined }
+      return () => {
+        seam = undefined
+        for (const entry of running.values()) entry.record.cancel()
+        running.clear()
+      }
     }, 'bundsh-providers: authorization seam')
   })
 
@@ -76,6 +80,11 @@ export function wireOauth(ctx: Context, flows: ReadonlyMap<string, BoundFlow> = 
     earlier?.record.cancel()
     const over = (async () => {
       await earlier?.over
+      if (record.signal.aborted) {
+        record.finish('cancelled')
+        if (running.get(address)?.record === record) running.delete(address)
+        return
+      }
       try {
         const { status } = await service.begin({ key, method, interaction: book.interaction(record.id), signal: record.signal })
         const own = [...flows.values()].find(flow => flow.key.toString() === address)

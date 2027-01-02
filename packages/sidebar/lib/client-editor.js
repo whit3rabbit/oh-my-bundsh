@@ -17084,6 +17084,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		changesTurnEmpty: "bundsh 启动后还没有任何一轮改动过文件",
 		changesChip: "{root} 中尚未提交的更改。点击打开。",
 		branchSwitch: "分支 {branch}。点击切换。",
+		panelOpenGit: "点击打开 Git 标签页。",
+		panelFiles: "已更改的文件：{count}",
+		panelNoChanges: "没有更改",
+		panelSync: "待推送：{ahead}。待拉取：{behind}。",
+		panelWorktrees: "工作树",
+		panelWorktreesHint: "此仓库的各个文件夹，各有自己的分支",
+		panelChanges: "更改：{count}",
+		panelHere: "此会话",
+		panelOpenSession: "点击打开该会话。",
+		panelMore: "再显示 {count} 个",
+		panelLess: "收起",
+		panelWorktreesError: "无法读取工作树",
 		diffSplit: "并排",
 		diffSplitHint: "并排显示旧行和新行",
 		diffSplitNarrow: "面板太窄，无法显示两列",
@@ -17996,6 +18008,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		changesTurnEmpty: "No turn has changed files since bundsh started",
 		changesChip: "Changes in {root} that are not committed. Click to open them.",
 		branchSwitch: "Branch {branch}. Click to switch.",
+		panelOpenGit: "Click to open the Git tab.",
+		panelFiles: "Changed files: {count}",
+		panelNoChanges: "No changes",
+		panelSync: "To push: {ahead}. To pull: {behind}.",
+		panelWorktrees: "Worktrees",
+		panelWorktreesHint: "The folders of this repository, each with its own branch",
+		panelChanges: "Changes: {count}",
+		panelHere: "This session",
+		panelOpenSession: "Click to open the session.",
+		panelMore: "Show {count} more",
+		panelLess: "Show less",
+		panelWorktreesError: "Could not read the worktrees",
 		diffSplit: "Split",
 		diffSplitHint: "Show the old and the new lines side by side",
 		diffSplitNarrow: "The panel is too narrow for two columns",
@@ -18928,9 +18952,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let frame = null;
 			const measure = () => {
 				frame = null;
-				setSize({
-					width: window.innerWidth,
-					height: window.innerHeight
+				const width = window.innerWidth;
+				const height = window.innerHeight;
+				setSize((prev) => prev.width === width && prev.height === height ? prev : {
+					width,
+					height
 				});
 			};
 			const onResize = () => {
@@ -19398,7 +19424,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	function sameStatus(a, b) {
 		if (a === b) return true;
-		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
+		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.checkout !== b.checkout || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
 		if (a.repositories?.length !== b.repositories?.length) return false;
 		if (a.repositories !== void 0 && b.repositories !== void 0 && a.repositories.some((root, index) => root !== b.repositories[index])) return false;
 		return a.entries.every((entry, index) => {
@@ -19554,8 +19580,33 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (evictable(slot)) forget(slot);
 		});
 	}
+	let listenersAttached = false;
+	let lastFocusRefreshAt = 0;
+	const FOCUS_COOLDOWN_MS = 1e3;
+	function attachWindowListeners() {
+		if (listenersAttached || typeof window === "undefined" || typeof document === "undefined") return;
+		listenersAttached = true;
+		window.addEventListener("focus", () => {
+			if (document.visibilityState === "hidden") return;
+			const now = Date.now();
+			if (now - lastFocusRefreshAt < FOCUS_COOLDOWN_MS) return;
+			lastFocusRefreshAt = now;
+			for (const slot of slots.values()) if (slot.visible > 0) fetchSlot(slot);
+		});
+		document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "hidden") {
+				for (const slot of slots.values()) stopTimer(slot);
+				return;
+			}
+			for (const slot of slots.values()) if (slot.pollers > 0) {
+				startTimer(slot);
+				fetchSlot(slot);
+			}
+		});
+	}
 	function startTimer(slot) {
 		if (slot.timer !== void 0) return;
+		if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 		const interval = intervalOf(slot);
 		if (interval === null) return;
 		slot.timer = window.setInterval(() => {
@@ -19573,6 +19624,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		startTimer(slot);
 	}
 	function retain(slot, poll) {
+		attachWindowListeners();
 		if (!slots.has(slot.key)) slots.set(slot.key, slot);
 		slot.visible += 1;
 		if (poll) slot.pollers += 1;
@@ -20736,6 +20788,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	function resolveQuote(ref) {
 		loadStore();
+		const hit = records.get(ref);
+		if (hit !== void 0) return hit;
 		readStoreIntoMemory();
 		return records.get(ref);
 	}
@@ -51387,10 +51441,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				signatureRef.current = signature;
 				setEntries(found);
 			};
+			let timer;
+			const schedule = () => {
+				if (document.visibilityState === "hidden" || timer !== void 0) return;
+				timer = setTimeout(() => {
+					timer = void 0;
+					if (document.visibilityState !== "hidden") scan();
+				}, 80);
+			};
 			scan();
-			const observer = new MutationObserver(() => {
-				scan();
-			});
+			const observer = new MutationObserver(schedule);
 			observer.observe(container, {
 				childList: true,
 				subtree: true,
@@ -51398,7 +51458,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				attributes: true,
 				attributeFilter: ["hidden"]
 			});
+			const onVisibility = () => {
+				if (document.visibilityState !== "hidden") schedule();
+			};
+			document.addEventListener("visibilitychange", onVisibility);
 			return () => {
+				if (timer !== void 0) clearTimeout(timer);
+				document.removeEventListener("visibilitychange", onVisibility);
 				observer.disconnect();
 			};
 		}, [scopeSelector]);
@@ -52300,7 +52366,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 		const reloadAfterConflict = () => {
 			const baseline = savedTextRef.current;
+			const view = viewRef.current;
 			api.fsRead(scope, path).then((result) => {
+				if (viewRef.current !== view) return;
 				if (result.kind !== "text" || baseline === null || !sameDocument(result.content, baseline)) {
 					props.onReload?.();
 					return;
@@ -52308,6 +52376,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				mtimeRef.current = result.mtimeMs ?? null;
 				setConflict(false);
 			}).catch(() => {
+				if (viewRef.current !== view) return;
 				props.onReload?.();
 			});
 		};

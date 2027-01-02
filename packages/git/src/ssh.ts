@@ -23,42 +23,42 @@ function parsePublicKey(name: string, publicKey: string): SshKey | undefined {
   }
 }
 
-/** Standard keypairs in `~/.ssh` (exact historical shape for backwards compatibility). */
-export function keys(home: string): SshKey[] {
-  if (!existsSync(folder(home))) return []
-  return readdirSync(folder(home)).filter(file => file.endsWith('.pub')).sort().flatMap((file) => {
+function scanKeys(home: string): { fileKeys: SshKey[]; pubOnly: SshKey[] } {
+  const dir = folder(home)
+  if (!existsSync(dir)) return { fileKeys: [], pubOnly: [] }
+  const fileKeys: SshKey[] = []
+  const pubOnly: SshKey[] = []
+  for (const file of readdirSync(dir).filter(entry => entry.endsWith('.pub')).sort()) {
     const name = file.slice(0, -4)
-    const path = join(folder(home), file)
-    // A public half alone, such as one of a hardware key's agent, cannot be chosen by its file.
-    if (!isKeyName(name) || !existsSync(join(folder(home), name))) return []
+    if (!isKeyName(name)) continue
+    const path = join(dir, file)
     let publicKey: string
     try {
-      if (!statSync(path).isFile() || statSync(path).size > 20_000) return []
+      const info = statSync(path)
+      if (!info.isFile() || info.size > 20_000) continue
       publicKey = readFileSync(path, 'utf8').trim()
     } catch {
-      // A link to nowhere, or a file of someone else. The other keys still count.
-      return []
+      continue
     }
-    const parsed = parsePublicKey(name, publicKey)
-    return parsed ? [parsed] : []
-  })
+    if (existsSync(join(dir, name))) {
+      const parsed = parsePublicKey(name, publicKey)
+      if (parsed) fileKeys.push(parsed)
+    } else {
+      const parsed = parsePublicKey(file, publicKey)
+      if (parsed) pubOnly.push({ ...parsed, source: 'pub-only' as const })
+    }
+  }
+  return { fileKeys, pubOnly }
+}
+
+/** Standard keypairs in `~/.ssh` (exact historical shape for backwards compatibility). */
+export function keys(home: string): SshKey[] {
+  return scanKeys(home).fileKeys
 }
 
 /** Public-only key files in `~/.ssh` (e.g. hardware tokens, 1Password, Secretive). */
 export function pubOnlyKeys(home: string): SshKey[] {
-  if (!existsSync(folder(home))) return []
-  return readdirSync(folder(home)).filter(file => file.endsWith('.pub')).sort().flatMap((file) => {
-    const name = file.slice(0, -4)
-    const path = join(folder(home), file)
-    if (!isKeyName(name) || existsSync(join(folder(home), name))) return []
-    try {
-      if (!statSync(path).isFile() || statSync(path).size > 20_000) return []
-      const parsed = parsePublicKey(file, readFileSync(path, 'utf8'))
-      return parsed ? [{ ...parsed, source: 'pub-only' as const }] : []
-    } catch {
-      return []
-    }
-  })
+  return scanKeys(home).pubOnly
 }
 
 /** Public keys currently loaded in `ssh-agent` via `ssh-add -L`. Never reads a private key. */
@@ -80,8 +80,9 @@ export async function agentKeys(programs: Programs): Promise<{ active: boolean; 
 
 /** All SSH keys: `~/.ssh` keypairs, `.pub`-only keys, and `ssh-agent`-only keys. */
 export async function allKeys(programs: Programs): Promise<{ keys: SshKey[]; sshAgent: boolean }> {
-  const fileKeys = keys(programs.home).map((key): SshKey => ({ ...key, source: 'file' }))
-  const pubOnly = pubOnlyKeys(programs.home)
+  const scanned = scanKeys(programs.home)
+  const fileKeys = scanned.fileKeys.map((key): SshKey => ({ ...key, source: 'file' }))
+  const pubOnly = scanned.pubOnly
   const agent = await agentKeys(programs)
   const agentFps = new Set(agent.keys.map(({ fingerprint }) => fingerprint))
   const seenFps = new Set<string>()
@@ -123,7 +124,7 @@ export function hosts(home: string): Pick<State, 'hosts' | 'sshFile' | 'sshRevis
 
 /** Replace our part of `~/.ssh/config`, and keep every other byte. */
 export function saveHosts(home: string, wanted: readonly HostKey[], revision: string): void {
-  const known = new Set([...keys(home).map(({ name }) => name), ...pubOnlyKeys(home).map(({ name }) => name)])
+  const dir = folder(home)
   for (const { host, key, hostName, port, user } of wanted) {
     if (hostName === undefined || hostName === '') {
       if (hostOf(host) !== host) throw new RefusedError(`"${host}" is not a host name.`)
@@ -133,7 +134,8 @@ export function saveHosts(home: string, wanted: readonly HostKey[], revision: st
     }
     if (user !== undefined && user !== '' && !isSshUser(user)) throw new RefusedError(`"${user}" is not a valid SSH user name.`)
     if (!isValidPort(port)) throw new RefusedError(`"${String(port)}" is not a valid SSH port (1-65535).`)
-    if (!isHostKeyRef(key) || !known.has(key)) throw new RefusedError(`There is no key "${key}" in ${folder(home)}.`)
+    const pubPath = join(dir, key.endsWith('.pub') ? key : `${key}.pub`)
+    if (!isHostKeyRef(key) || !existsSync(pubPath)) throw new RefusedError(`There is no key "${key}" in ${dir}.`)
   }
   if (new Set(wanted.map(({ host }) => host.toLowerCase())).size !== wanted.length) throw new RefusedError('A host is there twice.')
   if (!existsSync(configFile(home)) && lstatSync(configFile(home), { throwIfNoEntry: false })) throw new RefusedError(`${configFile(home)} is a link that leads nowhere, so nothing was saved.`)

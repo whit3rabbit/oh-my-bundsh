@@ -10,7 +10,7 @@ import { open, stat } from 'node:fs/promises'
 import { hasOverlongLine, MAX_EDITABLE_BYTES, PAGE_BYTES } from '../../shared/editor-limits.ts'
 import { SidebarError } from '../wire.ts'
 import { fileReadError } from './fs-read-error.ts'
-import { decodesWithoutLoss, decodeTextAs, decodeTextBytes, isWideEncoding, lastLineBreakEnd } from './text-encoding.ts'
+import { decodesWithoutLoss, decodeTextAs, decodeTextBytes, detectWideEncoding, isWideEncoding, lastLineBreakEnd } from './text-encoding.ts'
 
 /** How many leading bytes a binary read returns for client-side detect sniffing. */
 export const READ_HEAD_LIMIT = 4096
@@ -206,44 +206,43 @@ export async function readPage(path: string, offset: number): Promise<ReadPageRe
     let nextOffset = offset + bytesRead
     const cacheKey = `${path}\u0000${size}\u0000${info.mtimeMs}`
     const locked = wideEncodingCache.get(cacheKey)
-    // The first page has no cached encoding yet. Detect before trimming so
-    // a UTF-16/32 newline is kept whole even on that first read (#1303).
-    let decoded = decodeTextBytes(slice, true)
     if (nextOffset < size) {
-      // Trim back to a line break so a page is a whole number of lines — and,
-      // for JSONL, a whole number of records. Judged in the encoding's own
-      // character width, because a naive byte search for 0x0A cuts UTF-16
-      // characters in half (see lastLineBreakEnd). A window with no break at
-      // all is returned untrimmed and stitched by the client.
-      const lastBreak = lastLineBreakEnd(slice, locked ?? decoded?.encoding ?? 'utf8')
+      // Trim back to a line break BEFORE decoding so each page is decoded once.
+      // Determine character width from BOM/sample only, keeping UTF-16/32
+      // newlines whole even on the first page (#1303).
+      const widthEncoding = locked ?? detectWideEncoding(slice) ?? 'utf8'
+      const lastBreak = lastLineBreakEnd(slice, widthEncoding)
       if (lastBreak >= 0 && lastBreak < slice.length) {
         slice = slice.subarray(0, lastBreak)
         nextOffset = offset + lastBreak
-        // Return only the retained lines, including the usual BOM handling.
-        decoded = decodeTextBytes(slice, true)
       }
     }
     let encoding: TextEncoding
     let text: string
-    if (locked !== undefined) {
-      // A wide encoding the file already proved. Only offset 0 can carry a
-      // BOM, and decodeTextBytes is the one that strips it, so page 0 keeps its
-      // result while every later page decodes BOM-less under the locked verdict.
+    if (locked !== undefined && offset > 0) {
+      // A wide encoding the file already proved. Later pages have no BOM.
       encoding = locked
-      text = offset === 0 && decoded !== null
-        ? decoded.content
-        : decodeTextAs(slice, locked)
+      text = decodeTextAs(slice, locked)
     }
     else {
-      encoding = decoded?.encoding ?? 'utf8'
-      text = decoded?.content ?? decodeTextAs(slice, 'utf8')
-      if (decoded !== null && isWideEncoding(decoded.encoding)) {
-        if (wideEncodingCache.size >= PAGE_ENCODING_CACHE_MAX) {
-          const oldest = wideEncodingCache.keys().next()
-          if (!oldest.done)
-            wideEncodingCache.delete(oldest.value)
+      const decoded = decodeTextBytes(slice, true)
+      if (locked !== undefined) {
+        encoding = locked
+        text = decoded !== null
+          ? decoded.content
+          : decodeTextAs(slice, locked)
+      }
+      else {
+        encoding = decoded?.encoding ?? 'utf8'
+        text = decoded?.content ?? decodeTextAs(slice, 'utf8')
+        if (decoded !== null && isWideEncoding(decoded.encoding)) {
+          if (wideEncodingCache.size >= PAGE_ENCODING_CACHE_MAX) {
+            const oldest = wideEncodingCache.keys().next()
+            if (!oldest.done)
+              wideEncodingCache.delete(oldest.value)
+          }
+          wideEncodingCache.set(cacheKey, decoded.encoding)
         }
-        wideEncodingCache.set(cacheKey, decoded.encoding)
       }
     }
     return {

@@ -65,9 +65,12 @@ export interface GrantSummary {
 
 /** Which of these providers the user is signed in to, for the page. Never a token. */
 export async function grantSummary(ctx: Context, keys: ReadonlyMap<string, CredentialKey>): Promise<Record<string, GrantSummary>> {
+  const entries = [...keys]
+  const records = await Promise.all(entries.map(([, key]) => storeOf(ctx)?.readRecord(key)))
   const out: Record<string, GrantSummary> = {}
-  for (const [id, key] of keys) {
-    const record = await storeOf(ctx)?.readRecord(key)
+  for (let i = 0; i < entries.length; i++) {
+    const [id, key] = entries[i]!
+    const record = records[i]
     // Only a grant of our own says who it belongs to. The engine's are opaque here.
     const grant = key.toString().startsWith(`${GRANT_SCOPE}/`) ? grantOf(record) : undefined
     out[id] = {

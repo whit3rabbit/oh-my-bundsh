@@ -43,9 +43,9 @@ interface Loaded {
   usage: Usage | undefined
 }
 
-async function loadUsage(session: string): Promise<Usage | undefined> {
+async function loadUsage(session: string, signal?: AbortSignal): Promise<Usage | undefined> {
   try {
-    const response = await fetch(`${USAGE_ROUTE}?session=${encodeURIComponent(session)}`, { credentials: 'same-origin' })
+    const response = await fetch(`${USAGE_ROUTE}?session=${encodeURIComponent(session)}`, { credentials: 'same-origin', ...(signal === undefined ? {} : { signal }) })
     return response.ok ? await response.json() as Usage : undefined
   } catch {
     return undefined
@@ -60,14 +60,25 @@ function useUsage(session: string, tokens: number | undefined, key: string): Loa
   useEffect(() => {
     if (!ready) return
     let current = true
+    const controller = new AbortController()
     const now = `${session} ${key}`
-    const timer = setTimeout(() => {
+    const run = (): void => {
+      if (!current || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return
       asked.current = now
-      void loadUsage(session).then((usage) => { if (current) setLoaded({ session, usage }) })
-    }, asked.current === now ? SETTLE_MS : 0)
+      void loadUsage(session, controller.signal).then((usage) => {
+        if (current && !controller.signal.aborted) setLoaded({ session, usage })
+      })
+    }
+    const timer = setTimeout(run, asked.current === now ? SETTLE_MS : 0)
+    const onVisibility = (): void => {
+      if (document.visibilityState !== 'hidden') run()
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     return () => {
       current = false
+      controller.abort()
       clearTimeout(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [session, ready, tokens, key])
   return loaded?.session === session ? loaded : null

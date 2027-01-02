@@ -2,8 +2,9 @@
  * Browses Petdex and downloads pets from it, only while the user has it connected. The page never contacts Petdex, and
  * a search runs here in Petdex's list, so what the user types stays on this computer.
  */
-import { readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { ID, LARGEST, pictureOf, sheetOf } from './picture.ts'
 import { Refusal, savePet, text } from './store.ts'
 
@@ -24,6 +25,7 @@ export class Petdex {
   readonly #settings: string
   readonly #at: Addresses
   #list: { until: number; entries: Promise<Entry[]> } | undefined
+  #connectedCache: { mtimeMs: number; ctimeMs: number; size: number; ino: number; value: boolean } | undefined
 
   constructor(home: string, at: Addresses) {
     this.pets = join(home, 'pets')
@@ -33,15 +35,36 @@ export class Petdex {
 
   /** Off unless the file says otherwise, also when it is damaged. */
   async connected(): Promise<boolean> {
-    try {
-      return (JSON.parse(await readFile(this.#settings, 'utf8')) as { petdex?: unknown }).petdex === true
-    } catch {
+    const st = await stat(this.#settings).catch(() => undefined)
+    if (!st || !st.isFile()) {
+      this.#connectedCache = undefined
       return false
     }
+    const cached = this.#connectedCache
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.ctimeMs === st.ctimeMs && cached.size === st.size && cached.ino === st.ino) {
+      return cached.value
+    }
+    let value = false
+    try {
+      value = (JSON.parse(await readFile(this.#settings, 'utf8')) as { petdex?: unknown }).petdex === true
+    } catch {
+      value = false
+    }
+    this.#connectedCache = { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, ino: st.ino, value }
+    return value
   }
 
   async connect(on: boolean): Promise<void> {
-    await writeFile(this.#settings, `${JSON.stringify({ petdex: on })}\n`)
+    const partial = `${this.#settings}.${randomUUID()}.partial`
+    await mkdir(dirname(this.#settings), { recursive: true })
+    try {
+      await writeFile(partial, `${JSON.stringify({ petdex: on })}\n`)
+      await rename(partial, this.#settings)
+    } finally {
+      await rm(partial, { force: true })
+    }
+    const st = await stat(this.#settings).catch(() => undefined)
+    this.#connectedCache = st && st.isFile() ? { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, ino: st.ino, value: on } : undefined
     if (!on) this.#list = undefined
   }
 

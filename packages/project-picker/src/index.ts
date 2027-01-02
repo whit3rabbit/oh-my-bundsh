@@ -58,6 +58,10 @@ export async function apply(ctx: Context): Promise<void> {
   const git = await findGit(PATH)
   // Without Git there is no branch to show either. The sidebar's Git tab says how to get it.
   if (git === undefined) return
+  if ((ctx.get as (key: string) => unknown)('worktrees') !== undefined) {
+    ctx.logger.warn("bundsh-project-picker: another worktrees service (such as the engine's built-in Git worktrees plugin) is already active; disable it so archive cleanup stays off.")
+    return
+  }
   // The engine would remove a clean worktree when its session is archived, with files that Git ignores, such as .env.
   // That Git also runs filters from the repository's configuration, though in a sandbox.
   await ctx.use(Worktrees, { retainOnArchive: true, gitCommand: git })

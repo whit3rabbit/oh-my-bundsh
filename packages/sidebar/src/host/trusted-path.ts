@@ -40,7 +40,7 @@ export function trustedPath(cwd = process.cwd(), path = process.env.PATH ?? '', 
   }).join(delimiter)
 }
 
-/** The program a trusted PATH entry has, as an absolute path. */
-export function trustedProgram(name: string, cwd?: string): string | undefined {
-  return Bun.which(name, { PATH: trustedPath(cwd) }) ?? undefined
+/** The program a trusted PATH entry has, as an absolute path. `safePath` is the answer of `trustedPath(cwd)`, if the caller has it. */
+export function trustedProgram(name: string, cwd?: string, safePath = trustedPath(cwd)): string | undefined {
+  return Bun.which(name, { PATH: safePath }) ?? undefined
 }

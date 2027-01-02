@@ -27,27 +27,50 @@ export const megabytes = Math.round(Object.values(FILES).reduce((sum, [, bytes])
 export class Model {
   readonly #dir: string
   readonly #source: string
+  #installedCache: boolean | undefined
+  readonly #inFlightReads = new Map<string, Promise<Uint8Array | undefined>>()
+
   constructor(home: string, source = SOURCE, private readonly files = FILES) {
     this.#dir = join(home, 'model', COMMIT)
     this.#source = source.replace(/\/+$/u, '')
   }
 
   installed(): boolean {
-    return Object.keys(this.files).every(name => existsSync(join(this.#dir, name)))
+    if (this.#installedCache !== undefined) return this.#installedCache
+    const ok = Object.keys(this.files).every(name => existsSync(join(this.#dir, name)))
+    if (ok) this.#installedCache = true
+    return ok
   }
 
   /** Checked on each read, because the agent may be able to write here in a session with full access. */
-  async read(name: string): Promise<Uint8Array | undefined> {
+  read(name: string): Promise<Uint8Array | undefined> {
     const file = Object.hasOwn(this.files, name) ? this.files[name] : undefined
-    if (!file) return undefined
-    const bytes = await readFile(join(this.#dir, name))
-    const actual = createHash('sha256').update(bytes).digest('hex')
-    if (actual !== file[0]) throw new Error(`${name} was changed. Run /auto setup to download it again`)
-    return bytes
+    if (!file) return Promise.resolve(undefined)
+    const existing = this.#inFlightReads.get(name)
+    if (existing !== undefined) return existing
+    const promise = (async (): Promise<Uint8Array | undefined> => {
+      try {
+        const bytes = await readFile(join(this.#dir, name))
+        const actual = createHash('sha256').update(bytes).digest('hex')
+        if (actual !== file[0]) {
+          this.#installedCache = undefined
+          throw new Error(`${name} was changed. Run /auto setup to download it again`)
+        }
+        return bytes
+      } catch (error) {
+        this.#installedCache = undefined
+        throw error
+      }
+    })().finally(() => {
+      if (this.#inFlightReads.get(name) === promise) this.#inFlightReads.delete(name)
+    })
+    this.#inFlightReads.set(name, promise)
+    return promise
   }
 
   /** Each file is moved into place only after its hash matched, so an interrupted download continues later. */
   async download(signal: AbortSignal): Promise<void> {
+    this.#installedCache = undefined
     mkdirSync(this.#dir, { recursive: true, mode: 0o700 })
     for (const [name, [sha256, size]] of Object.entries(this.files)) {
       if (await this.read(name).catch(() => undefined)) continue
@@ -65,12 +88,12 @@ export class Model {
             if (received > size) throw new Error(`${name} is larger than expected`)
             hash.update(chunk)
             writer.write(chunk)
-            await writer.flush()
           }
         } finally { await writer.end() }
         if (hash.digest('hex') !== sha256) throw new Error(`${name} is not the file that was checked for this version`)
         renameSync(partial, target)
       } finally { rmSync(partial, { force: true }) }
     }
+    this.#installedCache = true
   }
 }

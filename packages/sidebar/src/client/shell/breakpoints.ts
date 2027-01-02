@@ -47,7 +47,9 @@ export function useViewportSize(): ViewportSize {
     let frame: number | null = null
     const measure = (): void => {
       frame = null
-      setSize({ width: window.innerWidth, height: window.innerHeight })
+      const width = window.innerWidth
+      const height = window.innerHeight
+      setSize(prev => (prev.width === width && prev.height === height ? prev : { width, height }))
     }
     const onResize = (): void => {
       if (frame === null)
@@ -64,5 +66,26 @@ export function useViewportSize(): ViewportSize {
 }
 
 export function useNarrowViewport(): boolean {
-  return isNarrowWidth(useViewportSize().width)
+  const [narrow, setNarrow] = useState<boolean>(() => typeof window !== 'undefined' && isNarrowWidth(window.innerWidth))
+  useEffect(() => {
+    if (typeof window === 'undefined')
+      return
+    let frame: number | null = null
+    const measure = (): void => {
+      frame = null
+      const next = isNarrowWidth(window.innerWidth)
+      setNarrow(prev => (prev === next ? prev : next))
+    }
+    const onResize = (): void => {
+      if (frame === null)
+        frame = requestAnimationFrame(measure)
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      if (frame !== null)
+        cancelAnimationFrame(frame)
+    }
+  }, [])
+  return narrow
 }

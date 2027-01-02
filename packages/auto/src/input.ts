@@ -52,7 +52,7 @@ function parsed(raw: string): unknown {
 /** @param results whether earlier calls come with what they returned. Files that the agent read are in there. */
 export function buildInput(events: readonly SessionEvent[], call: { id: string; tool: string; args: unknown }, results = true): Built {
   const requests: string[] = []
-  const calls = new Map<string, { head: string; result: string }>()
+  const calls = new Map<string, { head: string; result: string; index: number }>()
   const steps: { head: string; result: string }[] = []
   for (const event of events) {
     // The engine adds messages of its own, such as the time. Only what a person typed is a request.
@@ -60,17 +60,22 @@ export function buildInput(events: readonly SessionEvent[], call: { id: string; 
     if (event.type === 'tool/call') {
       const { callId, name, arguments: raw } = event.data
       const step = { head: `${name}(${argumentText(name, parsed(raw))})`, result: '' }
-      calls.set(callId, step)
+      calls.set(callId, { ...step, index: steps.length })
       steps.push(step)
     }
     if (event.type === 'tool/result') {
-      const step = calls.get(event.data.message.toolCallId)
-      if (step) step.result = textOf(event.data.message.content)
+      const callEntry = calls.get(event.data.message.toolCallId)
+      if (callEntry) {
+        const resText = textOf(event.data.message.content)
+        callEntry.result = resText
+        const step = steps[callEntry.index]
+        if (step) step.result = resText
+      }
     }
   }
   // The pending call is in the log already. Those beside it in the same reply have no result yet, and stay.
   const pending = calls.get(call.id)
-  if (pending && pending.result === '') steps.splice(steps.indexOf(pending), 1)
+  if (pending && pending.result === '') steps.splice(pending.index, 1)
 
   let shortened = steps.length > MAX_STEPS
   const clip = (text: string): string => {

@@ -2,7 +2,7 @@
  * The session's network: its figures, the calls and requests of one run on one time axis, and what each host sent. A
  * chosen bar points out what belongs to it, and leads to the same call in the trace.
  */
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Child, Entry, Inside, Network, Run } from '../shared.ts'
 import { traceOf } from '../trace.ts'
 import { endOf, hostOf, isFailed, lanesOf, marksOf, outcomeOf, placeAll, subagentOf, type CallSpan, type Placed } from '../network.ts'
@@ -249,16 +249,19 @@ function CallDetail({ item, requests, go, select, t }: { item: Item & { span: Ca
 function RequestDetail({ placed: { event, calls }, subagent, go, look, t }: { placed: Placed; subagent: string | null; go: Props['go']; look: Props['look']; t: Translate | undefined }) {
   const tr = useTranslate(t)
   const [inside, setInside] = useState<'closed' | 'loading' | Inside | { error: string }>('closed')
+  const seqRef = useRef(0)
   const open = async (): Promise<void> => {
+    const seq = ++seqRef.current
     if (inside !== 'closed') {
       setInside('closed')
       return
     }
     setInside('loading')
     try {
-      setInside(await look(event.id, event.at))
+      const result = await look(event.id, event.at)
+      if (seqRef.current === seq) setInside(result)
     } catch (error) {
-      setInside({ error: error instanceof Error ? error.message : String(error) })
+      if (seqRef.current === seq) setInside({ error: error instanceof Error ? error.message : String(error) })
     }
   }
   const during = calls.map((span) => shortName(tr, span))

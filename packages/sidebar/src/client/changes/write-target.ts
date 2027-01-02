@@ -12,7 +12,7 @@ export interface WriteTarget { scope: SessionScope, worktree: string | undefined
  *  workspace can legally hold `Foo` and `foo` as two different checkouts, and
  *  folding would light up both chips.
  */
-function rootKey(value: string | undefined): string {
+export function rootKey(value: string | undefined): string {
   const key = (value ?? '').replaceAll('\\', '/').replace(/\/+$/, '')
   return /^[a-z]:\//i.test(key)
     ? key.toLowerCase()

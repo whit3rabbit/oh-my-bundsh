@@ -1,5 +1,6 @@
 /** What survives a restart: the two switches, and which hosts were contacted before. */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Draft } from './store.ts'
 import { isLocal } from './view.ts'
@@ -26,7 +27,7 @@ export class Settings {
   set(change: { audit?: boolean; content?: boolean }): void {
     const next = { audit: this.audit, content: this.content, ...change }
     next.content &&= next.audit
-    this.write(next)
+    this.write(next, true)
     Object.assign(this, next)
   }
 
@@ -43,20 +44,36 @@ export class Settings {
   /** Writes new hosts that still wait for it. */
   flush = (): void => {
     if (this.timer === undefined) return
-    try { this.write(this) } catch (error) { this.failed(error) }
+    try { this.write(this, true) } catch (error) { this.failed(error) }
   }
 
   forget(): void {
     this.hosts.clear()
-    if (existsSync(this.directory)) this.write(this)
+    if (existsSync(this.directory)) this.write(this, false)
   }
 
-  private write({ audit, content }: { audit: boolean; content: boolean }): void {
+  private write({ audit, content }: { audit: boolean; content: boolean }, mergeHosts: boolean): void {
     clearTimeout(this.timer)
     this.timer = undefined
     const path = join(this.directory, 'state.json')
+    if (mergeHosts) {
+      try {
+        const saved = JSON.parse(readFileSync(path, 'utf8')) as { hosts?: unknown } | null
+        if (Array.isArray(saved?.hosts)) {
+          const merged = new Set<string>(saved.hosts.filter((host): host is string => typeof host === 'string'))
+          for (const host of this.hosts) merged.add(host)
+          this.hosts = new Set([...merged].slice(-MAX_HOSTS))
+        }
+      } catch { /* Keep in-memory hosts. */ }
+    }
+    const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
-    writeFileSync(`${path}.tmp`, `${JSON.stringify({ audit, content, hosts: [...this.hosts] })}\n`, { mode: 0o600 })
-    renameSync(`${path}.tmp`, path)
+    try {
+      writeFileSync(tmp, `${JSON.stringify({ audit, content, hosts: [...this.hosts] })}\n`, { mode: 0o600 })
+      renameSync(tmp, path)
+    } catch (error) {
+      rmSync(tmp, { force: true })
+      throw error
+    }
   }
 }

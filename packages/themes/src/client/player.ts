@@ -25,10 +25,21 @@ export function play(open: () => Promise<Film>, motion: Motion): () => void {
   let opening = false
   let ended = false
   let finished = false
+  let listening = false
   /** Where the film is, in frames. */
   let at = 0
   let seen = performance.now()
 
+  const attachSigns = (): void => {
+    if (listening || ended || finished) return
+    listening = true
+    for (const name of SIGNS) addEventListener(name, sign, { passive: true, capture: true })
+  }
+  const detachSigns = (): void => {
+    if (!listening) return
+    listening = false
+    for (const name of SIGNS) removeEventListener(name, sign, { capture: true })
+  }
   const pause = (): void => {
     clearInterval(timer)
     timer = undefined
@@ -49,6 +60,7 @@ export function play(open: () => Promise<Film>, motion: Motion): () => void {
       // The first and last frame of a film are often empty.
       opened.draw(Math.floor(last / 2))
       finished = true
+      detachSigns()
       return pause()
     }
     opened.draw(frameOf(at))
@@ -62,6 +74,7 @@ export function play(open: () => Promise<Film>, motion: Motion): () => void {
         at = last
         opened.draw(last)
         finished = true
+        detachSigns()
         return pause()
       }
       opened.draw(frameOf(at))
@@ -79,16 +92,17 @@ export function play(open: () => Promise<Film>, motion: Motion): () => void {
   const calmer = (): void => {
     pause()
     finished = false
+    attachSigns()
     void run()
   }
-  for (const name of SIGNS) addEventListener(name, sign, { passive: true, capture: true })
+  attachSigns()
   document.addEventListener('visibilitychange', visibility)
   calm.addEventListener('change', calmer)
   void run()
   return () => {
     ended = true
     pause()
-    for (const name of SIGNS) removeEventListener(name, sign, { capture: true })
+    detachSigns()
     document.removeEventListener('visibilitychange', visibility)
     calm.removeEventListener('change', calmer)
   }

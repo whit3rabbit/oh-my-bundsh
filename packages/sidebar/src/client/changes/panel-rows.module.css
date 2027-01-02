@@ -1,0 +1,10 @@
+/* The Session panel styles the rows. These are only the differences: its tertiary gray is too pale for text. */
+.still:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; border-radius: var(--dsw-radius-sm); }
+/* On the button, whose press area covers the row, so a click on it must go through. */
+.trailing[data-row-part] { gap: 6px; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); font-variant-numeric: tabular-nums; pointer-events: none; }
+.trailing [data-sign='add'] { color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 75%, var(--dsw-alias-label-primary)); }
+.trailing [data-sign='del'] { color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 75%, var(--dsw-alias-label-primary)); }
+.arrows { font-size: 12px; letter-spacing: -2px; }
+.child[data-session-panel-row] { margin-inline-start: 20px; }
+.detail[data-row-part], .quiet { color: var(--dsw-alias-label-secondary); }
+.status { padding-inline-start: 50px; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); }

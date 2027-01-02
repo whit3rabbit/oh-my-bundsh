@@ -53,6 +53,15 @@ While a merge, cherry-pick or revert is not finished, a line above the changes s
 
 The branch and the number of changed lines beside the message box, such as `main +12 -4`, open the Git tab. New files that Git does not track yet are not counted.
 
+The engine's panel beside the chat, which the list button above the chat opens, shows more under **Environment**:
+
+- The branch, and whether the folder is a worktree. Click it to open the Git tab.
+- How many files have changes that are not committed, here with new files, and the number of changed lines.
+- What is not pushed or pulled yet, such as `↑3 ↓1 origin/main`, as far as your last fetch shows, or an unfinished merge. It is there only when there is something to say.
+- **Worktrees**, when the repository has some. It lists the branch of each one, how much changed in it, and the session that works there, or did last. Click one with a session to open that session. Git looks at every worktree for this, so it does so only while the list is open. A new folder counts as one change there.
+
+With **GitHub, GitLab & Gitea** on, its own rows take the place of the first two. All of them are hidden while the Git tab is switched off.
+
 In a diff, Tab reaches the hidden lines and the first line that is cut off, and Enter shows them. The arrow keys go to the other lines that are cut off.
 
 In a diff of the Git or the Session view, point at a line and click **+** to comment on it. Shift and a click on another line takes the lines between as well. With the keyboard, Tab reaches the first line and the arrow keys the others. **Add to message** puts your comments into the message box with the file, the line numbers and the lines, and nothing is sent until you send the message. Until then they are in this page only, so a reload loses them. Line numbers are left out where the sidebar knows only the edited passage, not the file. The engine's own view of a turn's changes, which opens from the chat, has no comments.

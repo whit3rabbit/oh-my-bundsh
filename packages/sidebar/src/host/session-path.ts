@@ -14,17 +14,22 @@ const REMOTE_MIRROR_ROOT = /^(.*\\\.dsh\\remote-workspaces\\[^\\]+\\[^\\]+)(?:\\
 /** Metadata file dsh-remote writes at the root of every mirror directory. */
 const REMOTE_META_FILE = '.dsh-remote-meta.json'
 
-/** One cached mirror metadata read, invalidated by the file's mtime. */
+/** One cached mirror metadata read, invalidated by the file's mtime (with short TTL). */
 interface RemoteMetaEntry {
   mtimeMs: number
+  checkedAt: number
   /** The remote workspace path (POSIX), or undefined when unusable. */
   remotePath: string | undefined
 }
 
+const REMOTE_META_CACHE_MAX = 128
+const REMOTE_META_TTL_MS = 2_000
+
 /**
  * Mirror metadata cache. `resolveSessionPath` is synchronous and sits on
  * every filesystem request, so the metadata is read synchronously and
- * memoized per mirror root; an mtime change re-reads it.
+ * memoized per mirror root; a short TTL avoids per-call `statSync` bursts,
+ * and an mtime change re-reads it.
  */
 const remoteMetaCache = new Map<string, RemoteMetaEntry>()
 
@@ -35,6 +40,10 @@ const remoteMetaCache = new Map<string, RemoteMetaEntry>()
  * rather than break the request.
  */
 function remotePathOf(mirrorRoot: string): string | undefined {
+  const now = Date.now()
+  const cached = remoteMetaCache.get(mirrorRoot)
+  if (cached !== undefined && now - cached.checkedAt < REMOTE_META_TTL_MS)
+    return cached.remotePath
   const metaFile = win32.join(mirrorRoot, REMOTE_META_FILE)
   let mtimeMs: number
   try {
@@ -44,9 +53,10 @@ function remotePathOf(mirrorRoot: string): string | undefined {
     remoteMetaCache.delete(mirrorRoot)
     return undefined
   }
-  const cached = remoteMetaCache.get(mirrorRoot)
-  if (cached !== undefined && cached.mtimeMs === mtimeMs)
+  if (cached !== undefined && cached.mtimeMs === mtimeMs) {
+    cached.checkedAt = now
     return cached.remotePath
+  }
 
   let remotePath: string | undefined
   try {
@@ -61,7 +71,14 @@ function remotePathOf(mirrorRoot: string): string | undefined {
   catch {
     remotePath = undefined
   }
-  remoteMetaCache.set(mirrorRoot, { mtimeMs, remotePath })
+  remoteMetaCache.delete(mirrorRoot)
+  remoteMetaCache.set(mirrorRoot, { mtimeMs, checkedAt: now, remotePath })
+  while (remoteMetaCache.size > REMOTE_META_CACHE_MAX) {
+    const oldest = remoteMetaCache.keys().next().value
+    if (oldest === undefined)
+      break
+    remoteMetaCache.delete(oldest)
+  }
   return remotePath
 }
 

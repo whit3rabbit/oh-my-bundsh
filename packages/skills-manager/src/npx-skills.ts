@@ -2,7 +2,8 @@
  * Runs lib/skills-runner.js, which holds a pinned copy of the `skills` package, on the engine's own executable. `npx`
  * itself would fetch code that nobody checked, and would need Node.
  */
-import { existsSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { devNull, homedir } from 'node:os'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -146,7 +147,7 @@ export class NpxSkills {
       if (answer.error !== undefined) throw new Error(answer.error)
       return answer.data as T
     } finally {
-      rmSync(scratch, { recursive: true, force: true })
+      await rm(scratch, { recursive: true, force: true }).catch(() => {})
     }
   }
 }

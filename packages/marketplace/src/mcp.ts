@@ -31,8 +31,11 @@ export class Servers {
         this.running.clear()
         for (const key of this.starting.keys()) this.started(key)
       }, 'bundsh-marketplace: servers')
-      // Not `list()` or `whenSettled()`: after an upgrade they tell the state of the old server until its process is gone.
-      inner.on('mcp-manager/status', (key, status) => { if (status.state !== 'connecting' || status.attempt > 0) this.started(key) })
+      // Ignore 'closed'/'disabled' so a prior server finishing teardown cannot resolve a restarting waiter.
+      inner.on('mcp-manager/status', (key, status) => {
+        if (status.state === 'closed' || status.state === 'disabled') return
+        if (status.state !== 'connecting' || status.attempt > 0) this.started(key)
+      })
       void this.sync(this.wanted)
     })
   }

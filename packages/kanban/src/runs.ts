@@ -113,12 +113,13 @@ export class Runs {
       // An answer can come before the session rests, such as right after it blocked its card. Its status stays `running`
       // then, so only the next turn, or the user's message within this one, shows that it goes on.
       if (event.type === 'turn/start' || (event.type === 'user/message' && event.data.source.kind === 'user')) {
+        if (!this.store.knowsSession(session.id)) return
         if (event.type === 'turn/start') this.ends.delete(session.id)
         this.store.resume(session.id)
         return
       }
       if (event.type !== 'turn/end' && event.type !== 'assistant/message') return
-      if (!this.store.cardOfSession(session.id)) return
+      if (!this.store.knowsSession(session.id) || !this.store.cardOfSession(session.id)) return
       const end = this.ends.get(session.id) ?? {}
       if (event.type === 'turn/end') end.reason = event.data.reason
       else end.text = event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim() || end.text
@@ -130,6 +131,7 @@ export class Runs {
         return
       }
       if (status === 'running') {
+        if (!this.store.knowsSession(agent.id)) return
         this.ends.delete(agent.id)
         this.store.resume(agent.id)
         return
@@ -142,7 +144,7 @@ export class Runs {
     ctx.on('agent/paused', ({ agent, id }) => {
       // A question of a child agent is one for the card, too.
       const root = rootOf(this.engine, agent.session).id
-      if (!this.store.cardOfSession(root)) return
+      if (!this.store.knowsSession(root) || !this.store.cardOfSession(root)) return
       this.waits.set(id, { root, agent: agent.id })
       this.changed()
     }, { global: true })
@@ -161,7 +163,9 @@ export class Runs {
       if (removed) this.changed()
       if (agent.session.header.origin !== 'subagent') {
         for (const [id, { root }] of this.helpers) if (root === agent.id) this.helpers.delete(id)
-        this.store.settle(agent.id, 'blocked', { block: { kind: 'interrupted', reason: 'The session was closed while it worked.' } })
+        if (this.store.knowsSession(agent.id)) {
+          this.store.settle(agent.id, 'blocked', { block: { kind: 'interrupted', reason: 'The session was closed while it worked.' } })
+        }
       }
     }, { global: true })
   }

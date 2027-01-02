@@ -27,6 +27,8 @@ let revision: number
 let writable: boolean
 let ops: Op[]
 let listeners: Set<() => void>
+/** The engine announces a change before it answers the one who made it. */
+let early = false
 
 const view = () => ({ ns: 'bundsh-system-prompt', value, revision })
 const remote = {
@@ -41,7 +43,12 @@ const remote = {
       ops.push(op!)
       value = op!.op === 'set' ? { text: op!.value as string } : {}
       revision += 1
-      return { ok: true, value: view() }
+      const saved = { ok: true, value: view() }
+      if (early) {
+        for (const listener of listeners) listener()
+        await Bun.sleep(30)
+      }
+      return saved
     },
   },
 }
@@ -75,6 +82,7 @@ beforeEach(() => {
   value = {}
   revision = 1
   writable = true
+  early = false
   ops = []
   listeners = new Set()
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
@@ -151,6 +159,20 @@ test('goes back to the default only after a second press, and stores no copy of 
   await press('Save')
   await until(() => state() === 'Default')
   expect(ops.at(-1)).toEqual({ op: 'unset', path: ['text'] })
+})
+
+test('a save is done also when the page hears of the change before the answer', async () => {
+  early = true
+  const field = await show()
+  type(field, 'You are Ada.')
+  await press('Save')
+  await until(() => state() === 'Customized')
+  // Nothing is left in the field that would hide a later change.
+  await Bun.sleep(60)
+  value = { text: 'Newer' }
+  revision += 1
+  for (const listener of listeners) listener()
+  await until(() => field.value === 'Newer')
 })
 
 test('keeps what was typed when the settings change elsewhere', async () => {

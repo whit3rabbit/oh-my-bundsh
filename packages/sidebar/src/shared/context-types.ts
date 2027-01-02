@@ -193,6 +193,11 @@ export interface SidebarSessionSummary {
   parentId?: string
   /** Whether the session's agent is currently running. */
   running?: boolean
+  /** A new session without a message, which the left sidebar does not list. */
+  blank?: boolean
+  updatedAt?: number
+  /** Where the session works now. `cwd` is where it started. */
+  projectionValues?: { workingDirectory?: string | null }
 }
 
 /** Durable parent/child address that selects subagent transport in the client. */

@@ -296,16 +296,19 @@ function SpanRow({ span, start, width, end, live, session, requests, target, go,
 function SpanDetail({ span, session, quiet, t }: { span: Span; session: string; /** The network is watched, and no request was seen. */ quiet: boolean; t: Translate | undefined }) {
   const tr = useTranslate(t)
   const [entry, setEntry] = useState<'closed' | 'loading' | Json>('closed')
+  const seqRef = useRef(0)
   const whole = async (): Promise<void> => {
+    const seq = ++seqRef.current
     if (entry !== 'closed') {
       setEntry('closed')
       return
     }
     setEntry('loading')
     try {
-      setEntry(await fetchEvent(session, span.entry))
+      const result = await fetchEvent(session, span.entry)
+      if (seqRef.current === seq) setEntry(result)
     } catch (error) {
-      setEntry({ error: engineAnswered(tr, error instanceof Error ? error.message : String(error)) })
+      if (seqRef.current === seq) setEntry({ error: engineAnswered(tr, error instanceof Error ? error.message : String(error)) })
     }
   }
   return (

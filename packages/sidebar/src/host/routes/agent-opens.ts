@@ -70,6 +70,8 @@ const AGENT_OPEN_QUEUE_MAX = 64
  * and `attach` replays it on connect. `drainAll` drops every queued request
  * (the feature was turned off); `dispose` also drops every subscriber.
  */
+const AGENT_OPEN_SESSIONS_MAX = 256
+
 export class AgentOpenRegistry {
   private pending = new Map<string, AgentOpenRequest[]>()
   private subscribers = new Map<string, Set<Sender>>()
@@ -91,7 +93,14 @@ export class AgentOpenRegistry {
     // Bounded per-session queue: drop the OLDEST queued opens past the cap.
     if (list.length > AGENT_OPEN_QUEUE_MAX)
       list.splice(0, list.length - AGENT_OPEN_QUEUE_MAX)
+    this.pending.delete(sessionId)
     this.pending.set(sessionId, list)
+    while (this.pending.size > AGENT_OPEN_SESSIONS_MAX) {
+      const oldest = this.pending.keys().next().value
+      if (oldest === undefined)
+        break
+      this.pending.delete(oldest)
+    }
     const views = this.subscribers.get(sessionId)
     if (views !== undefined && views.size > 0) {
       for (const send of views) send(request)

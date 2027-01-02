@@ -133,6 +133,14 @@ describe('the log', () => {
     const log = new RunLog(directory, now)
     expect(log.list()).toMatchObject([{ status: 'interrupted', reason: 'bundsh ended while it worked.', endedAt: time }])
     log.end(log.begin(run()), 'done')
+
+    // Another one ends just after this one looked. A new run must not wait for the next look.
+    const second = new RunLog(directory, now)
+    second.begin(run())
+    second.close()
+    const id = log.begin(run())
+    expect(log.list().filter(({ endedAt }) => endedAt === null).map(row => row.id)).toEqual([id])
+    log.end(id, 'done')
     log.close()
   })
 })

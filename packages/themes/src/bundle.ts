@@ -1,7 +1,7 @@
 /** Reads a theme from a ZIP file: the theme file, its stylesheets, and the pictures that it names. Everything else in there is ignored. */
 import { sameName, type ThemeFile } from './import.ts'
 import { pictureOf } from './pictures.ts'
-import { readZip, type ZipLimits } from './zip.ts'
+import { readZip, readZipAsync, type ZipLimits } from './zip.ts'
 
 const MB = 1024 * 1024
 /** A ZIP arrives as base64 in a request that may have 16 MB, which leaves 11 for it. */
@@ -34,12 +34,7 @@ function themeFile(paths: string[]): string {
   throw new Error('There is no theme in this ZIP file. It needs a theme.json.')
 }
 
-/** What a person would have selected, if the ZIP file was unpacked. Names are paths from the folder of the theme file. */
-export function unpack(selected: ThemeFile[]): ThemeFile[] {
-  const zip = selected.find(isZip)
-  if (!zip) return selected
-  if (selected.length > 1) throw new Error('Select the ZIP file alone.')
-  const packed = readZip(Buffer.from(zip.text.slice(ZIP.length), 'base64'), LIMITS)
+function unpackEntries(packed: ReturnType<typeof readZip>): ThemeFile[] {
   // The Finder adds a folder with files of the same names. Other hidden files are not for us either.
   const paths = [...packed.keys()].filter(path => path.split('/').every(part => part !== '__MACOSX' && (!part.startsWith('.') || part === '.omd-skin.json')))
   const bytes = (path: string): Buffer => Buffer.from(packed.get(path)?.data ?? [])
@@ -58,4 +53,20 @@ export function unpack(selected: ThemeFile[]): ThemeFile[] {
       return { name: path.slice(root.length), text: `data:${pictureOf(picture)?.type ?? 'image/png'};base64,${picture.toString('base64')}` }
     }),
   ]
+}
+
+/** What a person would have selected, if the ZIP file was unpacked. Names are paths from the folder of the theme file. */
+export function unpack(selected: ThemeFile[]): ThemeFile[] {
+  const zip = selected.find(isZip)
+  if (!zip) return selected
+  if (selected.length > 1) throw new Error('Select the ZIP file alone.')
+  return unpackEntries(readZip(Buffer.from(zip.text.slice(ZIP.length), 'base64'), LIMITS))
+}
+
+/** Async variant of `unpack()` so HTTP handlers do not block the event loop while inflating ZIP entries. */
+export async function unpackAsync(selected: ThemeFile[]): Promise<ThemeFile[]> {
+  const zip = selected.find(isZip)
+  if (!zip) return selected
+  if (selected.length > 1) throw new Error('Select the ZIP file alone.')
+  return unpackEntries(await readZipAsync(Buffer.from(zip.text.slice(ZIP.length), 'base64'), LIMITS))
 }

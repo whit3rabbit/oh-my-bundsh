@@ -22,6 +22,7 @@ import { createNativeGuideCatalog } from './native/guide-catalog.ts'
 import { createHostTabCatalog } from './native/host-tabs.ts'
 import { registerBranchSwitch } from './changes/branch-switch.tsx'
 import { registerChangesChip } from './changes/changes-chip.tsx'
+import { registerPanelRows } from './changes/panel-rows.tsx'
 import { registerNativeSurface } from './native/index.ts'
 import { createNativeSurface } from './native/surface.ts'
 import { createNativeTabRecords } from './native/tab-adapter.tsx'
@@ -271,6 +272,7 @@ export function apply(ctx: Context): void {
     'bundsh-sidebar: bottom-workbench toggle',
   )
   ctx.effect(() => registerChangesChip(ctx, sidebarStore), 'bundsh-sidebar: changes chip')
+  ctx.effect(() => registerPanelRows(ctx, sidebarStore), 'bundsh-sidebar: rows of the session panel')
   ctx.effect(() => registerBranchSwitch(ctx), 'bundsh-sidebar: branch of a new session')
   ctx.inject(['shortcuts' as never], (scope) => {
     scope.effect(() => registerTerminalAccess(scope.get('shortcuts') as unknown as ShortcutsFace), 'bundsh-sidebar: terminal access')

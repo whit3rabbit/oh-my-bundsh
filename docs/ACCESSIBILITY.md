@@ -22,6 +22,7 @@ You can also speak instead of typing a message: [dictation](../packages/speech/R
 | A tab of the bottom panel | Shift+F10 | Open its menu: close, **Move Left**, **Move Right**, **Split Right**, **Split Down**, and **Move to the Next Pane** when there are several |
 | The title of a floating window | Arrow keys | Move the window |
 | The title of a floating window | Shift with the arrow keys | Make it larger or smaller |
+| A row under **Environment**, in the panel beside the chat | Enter | Open the Git tab, the list of worktrees, or the session of a worktree |
 | A window or menu | Escape | Close it. The keyboard goes back to where it was |
 
 ### The start page of the right sidebar
@@ -65,6 +66,10 @@ A terminal gives every key to its program, also Tab. These two belong to bundsh.
 | Cmd+Shift+Comma | Turns the [screen reader mode](#screen-readers) on or off |
 
 Change them under **Settings > General > Keyboard shortcuts**.
+
+### SSL inspection
+
+In the table of requests, go to a path with Tab, then to the one above or below with the Up and Down arrows. Enter opens what is inside, and the arrows then open the next one. **Close** takes the keyboard back to the row.
 
 ### Kanban and the pet
 
