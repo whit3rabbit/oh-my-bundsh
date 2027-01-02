@@ -33861,7 +33861,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		}
 		function closeFaceOf(ctx) {
 			try {
-				const face = ctx.get("shortcuts", false);
+				const face = ctx.get("shortcuts");
 				if (typeof face !== "object" || face === null) return void 0;
 				const close = face.closeWindow;
 				if (typeof close !== "function") return void 0;

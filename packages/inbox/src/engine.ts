@@ -36,7 +36,7 @@ export interface AgentLike {
   readonly status: string
   readonly session: SessionLike
   readonly ctx: {
-    on(name: string, listener: (...args: unknown[]) => void, options?: { global?: boolean }): () => void
+    on(name: 'session/before-append', listener: (session: unknown, event: { type: string; data: { mode?: string } }) => Error | undefined, options?: { global?: boolean }): () => void
     readonly tools: {
       restrict(filter: { allow: string[] }): unknown
       guard(guard: (execution: Execution) => string | undefined): unknown

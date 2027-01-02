@@ -407,9 +407,7 @@ const probes = {
       const cancel = woken.cancel.bind(woken)
       // The engine stops a turn between two steps. Without that, the guard has to hold.
       woken.cancel = (...args) => { stopped++; if (!fenced) cancel(...args) }
-      woken.ctx.on('internal/dispatch', (_mode, eventName, args) => {
-        if (fenced && eventName === 'session/event' && args[0] === woken.session && args[1].type === 'sandbox/mode') throw new Error('a terminal is open')
-      }, { global: true })
+      woken.ctx.on('session/before-append', (session, event) => fenced && session === woken.session && event.type === 'sandbox/mode' ? new Error('a terminal is open') : undefined, { global: true })
     }, { global: true })
     script.steps = [{ after: finish.promise }, plant('fenced'), { say: 'tried' }]
     await ctx.subagents.sendMessage(agent, sessionId, [{ type: 'text', text: 'Again' }], { signal: live() })

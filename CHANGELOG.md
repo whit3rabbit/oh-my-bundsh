@@ -12,6 +12,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- The engine is now `v0.4.1-alpha.2-bun1.5.0-privacy`. In Agent Mode, the text that describes the tools to the model is about a fifth shorter, so each message sends fewer tokens
 - A summary of a long conversation keeps more: the agent's open tasks and the names of the skills it had loaded. The summary model is asked for commands that worked, approaches that failed, and your language. [What stays](packages/compact/README.md#what-stays)
 - Text in a file or on a web page can no longer pass as your words in such a summary, and the summary model is told not to follow it
 - **Session info** counts the tokens and cost of summaries. Its figures for earlier sessions can rise
@@ -21,6 +22,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - After a summary, the agent was never told how to read the original messages in Agent Mode, which is the default. A tool result that was cut did not name its original either
 - A short error of the provider, such as a rate limit, no longer makes a summary fail at once. Three such failures paused automatic summaries
 - A summary that the output limit cut off is asked for again, shorter, instead of failing
+- Thinking that a model writes into its answer as `<think>` is shown as thinking, and no longer becomes the title of a session. This happened with providers and local servers that you added with an OpenAI-compatible address, such as MiniMax's
 
 ## [0.0.8] - 2027-01-01
 

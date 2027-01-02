@@ -59,12 +59,12 @@ interface WindowCloseFace { closeWindow: () => Promise<void> }
  * - `shortcuts` 可能比本插件晚激活（cordis 的服务按 inject 顺序上线）；
  * - Web 部署里服务也在，只是没有 keyboard 桥，要按方法是否存在来判断。
  *
- * `ctx.get(name, false)` 是显式读服务（不受 `inject` 声明限制），strict=false
- * 表示服务缺席时返回 undefined 而不是抛错；整段再兜一层 try，兼容不认识的宿主。
+ * `ctx.get(name)` 是显式读服务（不受 `inject` 声明限制），服务缺席或尚未就绪时
+ * 返回 undefined 而不是抛错；整段再兜一层 try，兼容不认识的宿主。
  */
 function closeFaceOf(ctx: Context): WindowCloseFace | undefined {
   try {
-    const face = ctx.get('shortcuts', false) as unknown
+    const face = ctx.get('shortcuts') as unknown
     if (typeof face !== 'object' || face === null)
       return undefined
     const close = (face as Record<string, unknown>).closeWindow
