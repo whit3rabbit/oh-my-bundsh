@@ -101,7 +101,7 @@ export function TerminalBottomView({ ctx, scope, tab, visible }: TerminalBottomP
   )
   const scheme = useSyncExternalStore(subscribeColorScheme, isDarkScheme)
 
-  const shortcuts = useMemo(() => ctx.get('shortcuts', false) as unknown as ShortcutsFace | undefined, [ctx])
+  const shortcuts = useMemo(() => ctx.get('shortcuts') as unknown as ShortcutsFace | undefined, [ctx])
   const rows = useSyncExternalStore(
     useMemo(() => (callback: () => void) => shortcuts?.catalog.subscribe(callback) ?? (() => {}), [shortcuts]),
     useCallback(() => shortcuts?.catalog.getSnapshot() ?? NO_ROWS, [shortcuts]),

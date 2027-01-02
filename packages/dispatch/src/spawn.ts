@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent'
-import { SessionId, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-shell'
@@ -95,13 +95,11 @@ function holdReadOnly(ctx: Context, agent: Agent): void {
   const { session } = agent
   // A new task has the mode of its parent. A woken one can have a wider mode from a version that did not refuse it.
   if (ctx.sandboxPolicy.overrideOf(session) !== 'read-only') session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
-  // `session/event` comes after the event is in the log. An error here keeps it out, and reaches the user as the answer
-  // to `/permission`. The engine's terminals refuse a change of mode in the same way.
-  agent.ctx.on('internal/dispatch', (_mode, eventName, args) => {
-    if (eventName !== 'session/event') return
-    const [changed, event] = args as [Session, SessionEvent]
-    if (changed !== session || event.type !== 'sandbox/mode' || event.data.mode === 'read-only') return
-    throw new Error('This task is read-only, and its sandbox stays read-only. To change files, fork this session and widen the permissions of the fork, or have its parent start a code task.')
+  // The error keeps the event out of the log, and reaches the user as the answer to `/permission`. The engine's
+  // terminals refuse a change of mode in the same way.
+  agent.ctx.on('session/before-append', (changed, event) => {
+    if (changed !== session || event.type !== 'sandbox/mode' || event.data.mode === 'read-only') return undefined
+    return new Error('This task is read-only, and its sandbox stays read-only. To change files, fork this session and widen the permissions of the fork, or have its parent start a code task.')
   }, { global: true })
 }
 

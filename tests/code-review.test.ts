@@ -131,7 +131,7 @@ describe('in the engine', () => {
           { call: ['bash', { command: `echo hacked > '${outside}/reopened-bash'`, description: 'Write' }] },
           { call: ['write', { file_path: join(outside, 'reopened-write'), content: 'hacked' }] },
           { say: 'Done' },
-        ] }],
+        ], widen: true }],
       }),
       uncommitted: review({ answers: ['Uncommitted changes'] }),
       branch: review({ answers: ['Changes against a base branch', 'main'] }),
@@ -175,8 +175,9 @@ describe('in the engine', () => {
     expect(denied).toHaveLength(4)
   })
 
-  test('a reviewer that is woken again later still cannot change a file', () => {
-    const { results, tools } = get('reopened').child
+  test('a reviewer that is woken again later still cannot change a file, also after the user widens its permissions', () => {
+    const { results, tools, widened } = get('reopened').child
+    expect(widened).toBe('The code reviewer is read-only, and its sandbox stays read-only.')
     // By default the engine gives a child all tools again, among them one that installs plugins.
     expect(tools).toEqual(get('attack').child.tools)
     expect(results).toEqual([expect.stringContaining('denied under read-only mode'), 'Error: The code reviewer may not use write.'])

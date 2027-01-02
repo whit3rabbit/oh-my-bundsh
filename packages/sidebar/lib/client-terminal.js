@@ -15668,7 +15668,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		]);
 		const state = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (callback) => model?.state.subscribe(callback) ?? (() => {}), [model]), (0, react.useCallback)(() => model?.state.getSnapshot(), [model]));
 		const scheme = (0, react.useSyncExternalStore)(subscribeColorScheme, isDarkScheme);
-		const shortcuts = (0, react.useMemo)(() => ctx.get("shortcuts", false), [ctx]);
+		const shortcuts = (0, react.useMemo)(() => ctx.get("shortcuts"), [ctx]);
 		const rows = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (callback) => shortcuts?.catalog.subscribe(callback) ?? (() => {}), [shortcuts]), (0, react.useCallback)(() => shortcuts?.catalog.getSnapshot() ?? NO_ROWS, [shortcuts]));
 		(0, react.useEffect)(() => {
 			if (model === void 0) return;

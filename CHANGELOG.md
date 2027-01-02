@@ -15,6 +15,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- The engine is now `v0.4.1-alpha.2-bun1.5.0-privacy`. In Agent Mode, the text that describes the tools to the model is about a fifth shorter, so each message sends fewer tokens
+- The engine can delete a session for good, in the session's menu. Worktrees that the session made stay. The message box can be enlarged for a long message
 - **SSL inspection** starts with one click: **Turn on and copy** turns the proxy on and copies one line for your terminal. **Setup** has a whole command for Chrome, with an empty profile of its own. The page opens where a request waits for you, and what you typed there stays when you look at another tab
 - **Requests** in **SSL inspection** is a table with the path, type and size of each request, and the details beside it. Filter it by words, method and result, over all 1,000 requests instead of the latest 300, and copy a request as a curl command. **Pause** lists everything that waits, not only the oldest
 - The line for your terminal starts with a space, so that fish, and bash and zsh if you set them up for it, leave the proxy's password out of their history. [More about that](packages/ssl-inspection/README.md#use-it)
@@ -31,6 +33,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - **Clear** in the log of **Network** also drops requests whose content was still being unpacked. Until now they could come back after it
 - A short error of the provider, such as a rate limit, no longer makes a summary fail at once. Three such failures paused automatic summaries
 - A summary that the output limit cut off is asked for again, shorter, instead of failing
+- Thinking that a model writes into its answer as `<think>` is shown as thinking, and no longer becomes the title of a session. This happened with providers and local servers that you added with an OpenAI-compatible address, such as MiniMax's
 
 ## [0.0.8] - 2027-01-01
 

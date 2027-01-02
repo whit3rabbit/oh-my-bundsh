@@ -101,11 +101,9 @@ export function confine(agent: AgentLike, overrideOf: (session: AgentLike['sessi
   const current = overrideOf(session)
   if (current !== MODE && current !== 'read-only') session.append('sandbox/mode', { mode: MODE, source: 'delegation' })
   // An error here keeps the event out of the session, so the mode stays.
-  ctx.on('internal/dispatch', (_mode, name, args) => {
-    if (name !== 'session/event') return
-    const [changed, event] = args as [unknown, { type: string; data: { mode?: string } }]
-    if (changed !== session || event.type !== 'sandbox/mode' || event.data.mode === MODE || event.data.mode === 'read-only') return
-    throw new Error('This session works on text of somebody else, so its permissions stay as they are. To go on with wider ones, fork it.')
+  ctx.on('session/before-append', (changed, event) => {
+    if (changed !== session || event.type !== 'sandbox/mode' || event.data.mode === MODE || event.data.mode === 'read-only') return undefined
+    return new Error('This session works on text of somebody else, so its permissions stay as they are. To go on with wider ones, fork it.')
   }, { global: true })
   ctx.tools.restrict({ allow: Object.keys(TOOLS).filter(name => ctx.tools.getRegistration(name, agent) !== undefined) })
   // Tools that come later, and those with a name that is allowed, pass this too.

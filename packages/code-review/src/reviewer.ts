@@ -49,11 +49,9 @@ export function limitReviewers(ctx: Context): Starting {
     // The shell stays, because a review needs git. The sandbox stops commands, and any other tool, from writing.
     // Always enforce read-only on start and cold resume, and refuse any later event trying to widen it.
     if (ctx.sandboxPolicy.overrideOf(session) !== 'read-only') session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
-    agent.ctx.on('internal/dispatch', (_mode, eventName, args) => {
-      if (eventName !== 'session/event') return
-      const [changed, event] = args as [typeof session, { type: string; data?: { mode?: string } }]
-      if (changed !== session || event.type !== 'sandbox/mode' || event.data?.mode === 'read-only') return
-      throw new Error('The code reviewer is read-only, and its sandbox stays read-only.')
+    agent.ctx.on('session/before-append', (changed, event) => {
+      if (changed !== session || event.type !== 'sandbox/mode' || event.data.mode === 'read-only') return undefined
+      return new Error('The code reviewer is read-only, and its sandbox stays read-only.')
     }, { global: true })
     tools.restrict({ allow: ALLOWED_TOOLS.filter(name => tools.getRegistration(name, agent) !== undefined) })
     // restrict() leaves alone what a plugin registers for this one agent. A guard covers every call.

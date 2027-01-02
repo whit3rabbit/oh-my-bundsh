@@ -150,7 +150,7 @@ USER dsh
 From what npm serves. `ENGINE` is the tag in the `upstream.json` of that version, without the `v`:
 
 ```sh
-docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-r3-privacy -t bundsh:test docker
+docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.2-bun1.5.0-privacy -t bundsh:test docker
 ```
 
 From a clone, on ARM. On x64, use `linux-x64`. For the browser, add `--build-arg VARIANT=-browser`, and `browser` instead of `slim`:

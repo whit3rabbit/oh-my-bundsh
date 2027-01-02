@@ -117,7 +117,7 @@ export async function bundsh(env: Record<string, string | undefined>, ...args: s
 /** What one agent's model was offered and given. `heard` holds the user messages that started a turn, and `reminders` what the engine and plugins added, as the last request had it. */
 export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string; efforts?: (string | undefined)[]; reminders?: string[]; /** What the background pass of @bundsh/memory was given. */ learned?: string[] }
 export interface Outcome extends Seen {
-  child: Seen
+  child: Seen & { widened?: string }
   /** Results of the slash commands. */
   replies: { kind: string; text?: string }[]
   asked: { question: string; options: string[] }[]
@@ -145,10 +145,11 @@ export interface Scenario {
   /**
    * Slash commands to type instead of a message. `until` waits for a message to reach the agent, or for its child to
    * start, or for the MCP servers, which connect in the background. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
+   * With `widen`, the user also tries to give the child full access, and `child.widened` is the answer.
    * `send` sends a user message and waits for the agent to become idle. `learned` waits for the background pass of
    * @bundsh/memory, and `nothing` for as long as that would take in a test.
    */
-  commands?: (string | { until: 'agent' | 'child' | 'servers' | 'learned' | 'nothing' } | { reopen: Step[] } | { send: string })[]
+  commands?: (string | { until: 'agent' | 'child' | 'servers' | 'learned' | 'nothing' } | { reopen: Step[]; widen?: boolean } | { send: string })[]
   /** What the model answers to the background pass of @bundsh/memory. */
   learns?: string[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */

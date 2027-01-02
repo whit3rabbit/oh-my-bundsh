@@ -23,7 +23,7 @@
     "assets",
     "THIRD-PARTY-NOTICES.md"
   ],
-  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.1-alpha.1" },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.1-alpha.2" },
   "dsh": {
     "client": {
       "inject": [
@@ -37,9 +37,9 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
-    "@deepseek-ai/dsh-authorization": "^0.4.1-alpha.1",
-    "@deepseek-ai/dsh-credentials": "^0.4.1-alpha.1"
+    "@deepseek-ai/cordis": "~4.3.1-alpha.3",
+    "@deepseek-ai/dsh-authorization": "^0.4.1-alpha.2",
+    "@deepseek-ai/dsh-credentials": "^0.4.1-alpha.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": { "optional": true },
@@ -47,9 +47,9 @@
     "@deepseek-ai/dsh-credentials": { "optional": true }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.3.1-alpha.1",
-    "@deepseek-ai/dsh-authorization": "0.4.1-alpha.1",
-    "@deepseek-ai/dsh-credentials": "0.4.1-alpha.1",
+    "@deepseek-ai/cordis": "4.3.1-alpha.3",
+    "@deepseek-ai/dsh-authorization": "0.4.1-alpha.2",
+    "@deepseek-ai/dsh-credentials": "0.4.1-alpha.2",
     "@types/react": "^18.3.0",
     "react": "^18.3.1"
   }

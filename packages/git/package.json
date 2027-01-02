@@ -40,7 +40,7 @@
   },
   "engines": {
     "bun": ">=1.5.0",
-    "dsh": "^0.4.1-alpha.1"
+    "dsh": "^0.4.1-alpha.2"
   },
   "dsh": {
     "client": {
@@ -53,12 +53,12 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
-    "@deepseek-ai/dsh-agent": "^0.4.1-alpha.1",
-    "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.1-alpha.1",
-    "@deepseek-ai/dsh-sandbox-policy": "^0.4.1-alpha.1",
-    "@deepseek-ai/dsh-tools": "^0.4.1-alpha.1",
-    "@deepseek-ai/schemastery": "~3.21.1-alpha.1"
+    "@deepseek-ai/cordis": "~4.3.1-alpha.3",
+    "@deepseek-ai/dsh-agent": "^0.4.1-alpha.2",
+    "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.1-alpha.2",
+    "@deepseek-ai/dsh-sandbox-policy": "^0.4.1-alpha.2",
+    "@deepseek-ai/dsh-tools": "^0.4.1-alpha.2",
+    "@deepseek-ai/schemastery": "~3.21.1-alpha.3"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": { "optional": true },
@@ -69,11 +69,11 @@
     "@deepseek-ai/schemastery": { "optional": true }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.3.1-alpha.1",
-    "@deepseek-ai/dsh-agent": "0.4.1-alpha.1",
-    "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.1-alpha.1",
-    "@deepseek-ai/dsh-sandbox-policy": "0.4.1-alpha.1",
-    "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
-    "@deepseek-ai/schemastery": "3.21.1-alpha.1"
+    "@deepseek-ai/cordis": "4.3.1-alpha.3",
+    "@deepseek-ai/dsh-agent": "0.4.1-alpha.2",
+    "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.1-alpha.2",
+    "@deepseek-ai/dsh-sandbox-policy": "0.4.1-alpha.2",
+    "@deepseek-ai/dsh-tools": "0.4.1-alpha.2",
+    "@deepseek-ai/schemastery": "3.21.1-alpha.3"
   }
 }

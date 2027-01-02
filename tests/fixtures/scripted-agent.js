@@ -236,6 +236,15 @@ export function apply(ctx, config) {
       if (command.reopen) {
         script.child.steps.push(...command.reopen)
         await ctx.subagents.sendMessage(agent, script.child.id, [{ type: 'text', text: 'One more thing' }], { signal: new AbortController().signal })
+        // As the user does with `/permission` in the child's own session.
+        if (command.widen) {
+          try {
+            ctx.agents.get(script.child.id).session.append('sandbox/mode', { mode: 'danger-full-access' })
+            outcome.child.widened = 'yes'
+          } catch (error) {
+            outcome.child.widened = error.message
+          }
+        }
         await wait(() => script.child.steps.length === 0, 'The child did not finish')
         continue
       }
