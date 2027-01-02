@@ -8,7 +8,7 @@ The plugin is on by default. It connects to nothing until you add a server. To r
 
 | Kind | What you enter |
 | --- | --- |
-| Remote | The address, headers, and how to sign in: not at all, with a token, or with OAuth |
+| Remote | The address, headers, and how to sign in: not at all, with a token, or with OAuth. Enter the final address: a redirect to another host or port is not followed, so that your keys do not go there |
 | Local program | The command, its arguments, environment variables and the folder it runs in |
 
 - **The name** becomes part of the name of each tool, such as `mcp__notes__search`. It cannot change later.

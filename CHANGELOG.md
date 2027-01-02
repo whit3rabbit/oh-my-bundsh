@@ -4,6 +4,11 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Fixed
+
+- A remote MCP server could pass on your keys: when it redirected to another address, that address received headers such as `X-API-Key`, and what was sent. Now bundsh follows a redirect only on the same host and port. If a server stops connecting because of that, enter the address that the error names. OAuth was not affected. If you use a server that redirects elsewhere, replace its key ([advisory](https://github.com/advisories/GHSA-6prh-2h8m-c8cw))
+- The engine is now `v0.4.1-alpha.2-bun1.5.0-r3-privacy`
+
 ## [0.0.9] - 2027-01-02
 
 Notes that the agent keeps between sessions, speech instead of typing, Git and worktrees in the panel beside the chat, and a small Linux VM for MCP servers. SSL inspection starts with one click, and can change answers and send a request again. Summaries of long conversations keep more.
