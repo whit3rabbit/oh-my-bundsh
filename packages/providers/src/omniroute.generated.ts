@@ -1,5 +1,5 @@
 /**
- * Auto-generated from OmniRoute `release/v3.8.57` (commit `e6471d5d364fd1bd804d94f193e7ee77696b9658`).
+ * Auto-generated from OmniRoute `v3.8.57` (commit `e68fdfb763123165d0dab26e78042c778c2f3736`).
  * MIT License — Copyright (c) 2026 Cheaper Inference - Created by Diego Souza.
  *
  * Do not edit by hand. Regenerate with:
@@ -7,8 +7,8 @@
  */
 import type { OmniRouteEnrichment, OmniRouteProviderEntry } from './types.ts'
 
-export const OMNIROUTE_VERSION = "release/v3.8.57"
-export const OMNIROUTE_COMMIT = "e6471d5d364fd1bd804d94f193e7ee77696b9658"
+export const OMNIROUTE_VERSION = "v3.8.57"
+export const OMNIROUTE_COMMIT = "e68fdfb763123165d0dab26e78042c778c2f3736"
 
 /** Enrichment metadata (icons, colors, free-tier notes, aliases, headers) for our curated providers. */
 export const omniRouteEnrichments: Readonly<Record<string, OmniRouteEnrichment>> = {
@@ -324,6 +324,7 @@ export const omniRouteEnrichments: Readonly<Record<string, OmniRouteEnrichment>>
     "provider": "minimax-cn",
     "omniId": "minimax-cn",
     "website": "https://www.minimaxi.com",
+    "freeNote": "The terms ask for an identity check and for use within mainland China (checked 2026-12-25).",
     "tags": [],
     "icon": "minimax",
     "color": "#DC2626",
@@ -789,6 +790,28 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "OO"
   },
   {
+    "provider": "rapid-mlx",
+    "omniId": "rapid-mlx",
+    "displayName": "Rapid-MLX",
+    "group": "local",
+    "api": "openai-completions",
+    "baseURL": "http://127.0.0.1:8000/v1",
+    "keyless": true,
+    "contextWindow": 32768,
+    "compat": {
+      "supportsStore": false,
+      "maxTokensField": "max_tokens"
+    },
+    "website": "https://github.com/raullenchai/Rapid-MLX",
+    "alias": "rapidmlx",
+    "authHint": "API key optional. Configure the local Rapid-MLX OpenAI-compatible base URL (default: http://localhost:8000/v1).",
+    "tags": [
+      "local"
+    ],
+    "color": "#087E8B",
+    "textIcon": "RX"
+  },
+  {
     "provider": "api-88",
     "omniId": "88api",
     "displayName": "88API",
@@ -936,6 +959,22 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#7C3AED",
     "textIcon": "AN"
+  },
+  {
+    "provider": "ainestra",
+    "omniId": "ainestra",
+    "displayName": "Ainestra Cloud",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.ainestracloud.com/v1",
+    "keyURL": "https://ainestracloud.com",
+    "website": "https://ainestracloud.com",
+    "authHint": "Create an API key at https://api.ainestracloud.com, then paste it here as a Bearer token.",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#0EA5E9",
+    "textIcon": "AC"
   },
   {
     "provider": "ainetcafe",
@@ -1101,6 +1140,22 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#B45309",
     "textIcon": "AP"
+  },
+  {
+    "provider": "atlara",
+    "omniId": "atlara",
+    "displayName": "Atlara",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.atlara.ai/v1",
+    "keyURL": "https://atlara.ai",
+    "website": "https://atlara.ai",
+    "alias": "atl",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#2563EB",
+    "textIcon": "AT"
   },
   {
     "provider": "atlascloud",
@@ -1420,6 +1475,25 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "CR"
   },
   {
+    "provider": "crowllm",
+    "omniId": "crowllm",
+    "displayName": "CrowLLM",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://crowllm.com/v1",
+    "keyURL": "https://crowllm.com",
+    "website": "https://crowllm.com",
+    "label": "has free models",
+    "hasFree": true,
+    "freeNote": "Free-account ids carry a :free suffix; the public /api/pricing feed marks which of them bill at zero (most do, and the shelf rotates). No card at signup. Per-account RPM/RPD is unpublished — a 429 is account-level.",
+    "tags": [
+      "gateway",
+      "free"
+    ],
+    "color": "#F59E0B",
+    "textIcon": "CL"
+  },
+  {
     "provider": "cubence",
     "omniId": "cubence",
     "displayName": "Cubence",
@@ -1583,6 +1657,22 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "DP"
   },
   {
+    "provider": "droprouter",
+    "omniId": "droprouter",
+    "displayName": "DropRouter",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://droprouter.com/v1",
+    "keyURL": "https://droprouter.com",
+    "website": "https://droprouter.com",
+    "authHint": "Create an API key at https://droprouter.com, then paste it here as a Bearer token.",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#111111",
+    "textIcon": "DR"
+  },
+  {
     "provider": "dxnt",
     "omniId": "dxnt",
     "displayName": "DXNT / DX Token",
@@ -1731,6 +1821,37 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#059669",
     "textIcon": "FN"
+  },
+  {
+    "provider": "flatkey",
+    "omniId": "flatkey",
+    "displayName": "Flatkey",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://router.flatkey.ai/v1",
+    "keyURL": "https://flatkey.ai",
+    "website": "https://flatkey.ai",
+    "authHint": "Create an API key (sk-...) at https://console.flatkey.ai/keys, then paste it here as a Bearer token. A new account needs credit before its first request.",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#8038E0",
+    "textIcon": "FK"
+  },
+  {
+    "provider": "fluence",
+    "omniId": "fluence",
+    "displayName": "Fluence",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.fluence.cloud/v1",
+    "keyURL": "https://inference.fluence.cloud",
+    "website": "https://inference.fluence.cloud",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#2F5BFF",
+    "textIcon": "FL"
   },
   {
     "provider": "freeaiapikey",
@@ -2054,6 +2175,36 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#7C3AED",
     "textIcon": "HX"
+  },
+  {
+    "provider": "hengpan",
+    "omniId": "hengpan",
+    "displayName": "Hengpan AI Gateway",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://www.hengpanmedia.com/gateway/v1",
+    "keyURL": "https://www.hengpanmedia.com/gateway/",
+    "website": "https://www.hengpanmedia.com/gateway/",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#B91C1C",
+    "textIcon": "HP"
+  },
+  {
+    "provider": "hopscotch",
+    "omniId": "hopscotch",
+    "displayName": "Hopscotch",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.hopscotchlabs.ai/v1",
+    "keyURL": "https://hopscotchlabs.ai",
+    "website": "https://hopscotchlabs.ai",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#1F2937",
+    "textIcon": "HS"
   },
   {
     "provider": "hostinger",
@@ -2783,6 +2934,23 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "NC"
   },
   {
+    "provider": "nodehelix",
+    "omniId": "nodehelix",
+    "displayName": "NodeHelix",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://nodehelix.io/api/v1",
+    "keyURL": "https://nodehelix.io",
+    "website": "https://nodehelix.io",
+    "authHint": "Create an API key at https://nodehelix.io/dashboard/ai, then paste it here as a Bearer token.",
+    "tags": [
+      "gateway"
+    ],
+    "icon": "nodehelix",
+    "color": "#0D9488",
+    "textIcon": "NH"
+  },
+  {
     "provider": "obscurify",
     "omniId": "obscurify",
     "displayName": "Obscurify.ai",
@@ -3006,6 +3174,21 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "PX"
   },
   {
+    "provider": "popnow",
+    "omniId": "popnow",
+    "displayName": "PopNow",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.popnow.ai/v1",
+    "keyURL": "https://popnow.ai",
+    "website": "https://popnow.ai",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#FF5A5F",
+    "textIcon": "PN"
+  },
+  {
     "provider": "qiniu",
     "omniId": "qiniu",
     "displayName": "Qiniu",
@@ -3120,6 +3303,22 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "RW"
   },
   {
+    "provider": "scenepond",
+    "omniId": "scenepond",
+    "displayName": "Scenepond",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://open.scenepond.ai/v1",
+    "keyURL": "https://open.scenepond.ai",
+    "website": "https://open.scenepond.ai",
+    "authHint": "Create an API key at https://open.scenepond.ai/keys, then paste it here as a Bearer token. OpenAI-compatible endpoint at https://open.scenepond.ai/v1.",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#111827",
+    "textIcon": "SP"
+  },
+  {
     "provider": "septor",
     "omniId": "septor",
     "displayName": "Septor Labs",
@@ -3156,6 +3355,36 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#1D4ED8",
     "textIcon": "SY"
+  },
+  {
+    "provider": "sidehop",
+    "omniId": "sidehop",
+    "displayName": "Sidehop",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.sidehop.com/v1",
+    "keyURL": "https://sidehop.com",
+    "website": "https://sidehop.com",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#111111",
+    "textIcon": "SH"
+  },
+  {
+    "provider": "sparkray",
+    "omniId": "sparkray",
+    "displayName": "SparkRay",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://api.sparkray.ai/v1",
+    "keyURL": "https://sparkray.ai",
+    "website": "https://sparkray.ai",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#FF5C1A",
+    "textIcon": "SR"
   },
   {
     "provider": "speka",
@@ -3568,6 +3797,22 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "VA"
   },
   {
+    "provider": "voight",
+    "omniId": "voight",
+    "displayName": "Voight",
+    "group": "gateway",
+    "api": "openai-completions",
+    "baseURL": "https://gateway.voight.xyz/v1",
+    "keyURL": "https://voight.xyz",
+    "website": "https://voight.xyz",
+    "alias": "vgt",
+    "tags": [
+      "gateway"
+    ],
+    "color": "#111113",
+    "textIcon": "VG"
+  },
+  {
     "provider": "xkiro",
     "omniId": "xkiro",
     "displayName": "xKiro",
@@ -3703,6 +3948,23 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#0284C7",
     "textIcon": "AL"
+  },
+  {
+    "provider": "akashml",
+    "omniId": "akashml",
+    "displayName": "AkashML",
+    "group": "hosted",
+    "api": "openai-completions",
+    "baseURL": "https://api.akashml.com/v1",
+    "keyURL": "https://akashml.com",
+    "website": "https://akashml.com",
+    "freeNote": "The free credit works only in the Playground. Models hosted by the community can read what you send (checked 2026-12-25).",
+    "authHint": "AkashML gives API keys only after you add credit. Models hosted by the community can read what you send.",
+    "tags": [
+      "hosted"
+    ],
+    "color": "#DC2626",
+    "textIcon": "AK"
   },
   {
     "provider": "alibaba-cn",
@@ -3864,6 +4126,7 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "tags": [
       "hosted"
     ],
+    "icon": "bharatcode",
     "color": "#EA580C",
     "textIcon": "BC"
   },
@@ -4067,6 +4330,46 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#0A7CFF",
     "textIcon": "EL"
+  },
+  {
+    "provider": "fastgpt-cloud",
+    "omniId": "fastgpt-cloud",
+    "displayName": "FastGPT Cloud",
+    "group": "hosted",
+    "api": "openai-completions",
+    "baseURL": "https://cloud.fastgpt.io/api/v2",
+    "keyURL": "https://fastgpt.io",
+    "website": "https://fastgpt.io",
+    "label": "has free models",
+    "hasFree": true,
+    "freeNote": "The free plan includes 100 AI credits (checked 2026-12-25).",
+    "authHint": "API key of a FastGPT app. The app picks the model, so there is one model id.",
+    "tags": [
+      "hosted",
+      "free"
+    ],
+    "color": "#3370FF",
+    "textIcon": "FG"
+  },
+  {
+    "provider": "fastrun",
+    "omniId": "fastrun",
+    "displayName": "fastrun",
+    "group": "hosted",
+    "api": "openai-completions",
+    "baseURL": "https://api.fastrun.si/v1",
+    "keyURL": "https://fastrun.si",
+    "website": "https://fastrun.si",
+    "label": "has free models",
+    "hasFree": true,
+    "freeNote": "One-time $1 in free credits once the account's email address is verified (one per person).",
+    "authHint": "Create an API key (fr_...) on the API keys page of the fastrun dashboard, then paste it here.",
+    "tags": [
+      "hosted",
+      "free"
+    ],
+    "color": "#C6F432",
+    "textIcon": "FR"
   },
   {
     "provider": "featherless-ai",
@@ -4484,6 +4787,25 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "textIcon": "MS"
   },
   {
+    "provider": "moondream",
+    "omniId": "moondream",
+    "displayName": "Moondream",
+    "group": "hosted",
+    "api": "openai-completions",
+    "baseURL": "https://api.moondream.ai/v1",
+    "keyURL": "https://moondream.ai",
+    "website": "https://moondream.ai",
+    "label": "has free models",
+    "hasFree": true,
+    "freeNote": "Each workspace gets $5 of credit every month (checked 2026-12-25)",
+    "tags": [
+      "hosted",
+      "free"
+    ],
+    "color": "#4338CA",
+    "textIcon": "MD"
+  },
+  {
     "provider": "morph",
     "omniId": "morph",
     "displayName": "Morph",
@@ -4621,6 +4943,22 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     ],
     "color": "#15803D",
     "textIcon": "OI"
+  },
+  {
+    "provider": "openkodo",
+    "omniId": "openkodo",
+    "displayName": "OpenKodo",
+    "group": "hosted",
+    "api": "openai-completions",
+    "baseURL": "https://api.openkodo.ai/v1",
+    "keyURL": "https://openkodo.ai",
+    "website": "https://openkodo.ai",
+    "freeNote": "Coding-agent subscription plans (Lite $4.99, Go $9.9, Pro $19.9) plus a 1:1 Wallet bundle prepaid usage at vendor list price. No free tier or free catalog rows (checked 2026-12-19).",
+    "tags": [
+      "hosted"
+    ],
+    "color": "#0E7490",
+    "textIcon": "OK"
   },
   {
     "provider": "openvecta",
@@ -5034,13 +5372,28 @@ export const omniRouteProviders: readonly OmniRouteProviderEntry[] = [
     "website": "https://synap402.com",
     "label": "has free models",
     "hasFree": true,
-    "freeNote": "Synap offers 100,000 tokens and 50 requests per day for the first seven days, then 50,000 tokens and 10 requests per day from day 8 on qwen3-coder-30b. Network and shared capacity limits also apply.",
+    "freeNote": "Synap offers 100,000 tokens and 50 requests on your first day, then 30,000 tokens and 25 requests per day from day 2 on qwen3-coder-30b. Network and shared capacity limits also apply.",
     "tags": [
       "hosted",
       "free"
     ],
     "color": "#0F766E",
     "textIcon": "SY"
+  },
+  {
+    "provider": "telnyx",
+    "omniId": "telnyx",
+    "displayName": "Telnyx",
+    "group": "hosted",
+    "api": "openai-completions",
+    "baseURL": "https://api.telnyx.com/v2/ai/openai",
+    "keyURL": "https://telnyx.com",
+    "website": "https://telnyx.com",
+    "tags": [
+      "hosted"
+    ],
+    "color": "#00E3AA",
+    "textIcon": "TX"
   },
   {
     "provider": "tencent",
