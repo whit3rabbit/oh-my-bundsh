@@ -106,6 +106,8 @@ docker run -d --name bundsh -p 3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/work
   followthewhit3rabbit/bundsh --tls-cert /certs/chain.pem --tls-key /certs/key.pem
 ```
 
+[Using bundsh from another device](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/docs/REMOTE.md) explains the ways to sign in, and why a link on another website ends on a page that says `forbidden`.
+
 ## Add your own tools
 
 `latest` and `latest-browser` have no Node.js, Python or compiler, so the agent cannot run the tests of most projects there. `latest-dev` has them, and also gives the agent the `debug` tool for Python. For anything else, add what your project needs:

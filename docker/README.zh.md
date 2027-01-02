@@ -108,6 +108,8 @@ docker run -d --name bundsh -p 3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/work
   followthewhit3rabbit/bundsh --tls-cert /certs/chain.pem --tls-key /certs/key.pem
 ```
 
+[在其他设备上使用 bundsh](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/docs/REMOTE.md)（英文）介绍各种登录方式，以及为什么从其他网站点击链接会打开显示 `forbidden` 的页面。
+
 <a id="add-your-own-tools"></a>
 
 ## 添加自己的工具

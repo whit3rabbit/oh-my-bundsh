@@ -21,6 +21,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `docs/ACCESSIBILITY.md` | For users: keys, screen readers, zoom, and what does not work yet. Update it with every change to one of these |
 | `docs/MEMORY.md` | Why the `memory` plugin is built as it is, with the studies. Check a figure against its source before you add or change one, and update the page when a choice in it changes |
 | `docs/SPEECH.md` | Why `speech` works as it does, with measurements. `scripts/bench-speech.ts` repeats them. Update both after a new tinyasr |
+| `docs/REMOTE.md` | Using bundsh from another device: what works, what the engine refuses, and how another project solves it. Only the first half is built. Anything more changes who gets in, so ask the user first |
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
