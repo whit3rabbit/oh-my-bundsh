@@ -33,7 +33,7 @@ Mistakes in percent on FLEURS, where people read sentences aloud. Lower is bette
 | Spanish | 5.7 | 18.5 | 10.7 | 5.7 | | 2.8 |
 | French | 8.8 | 45.5 | 26.3 | 14.4 | | 5.5 |
 
-So it is not the most accurate. Whisper Large v3 makes only about half as many mistakes in English and Spanish, but is a download of 3 GB. Among those that are small enough to come with bundsh, it is clearly the best for our languages. SenseVoice is better in Chinese.
+So it is not the most accurate. Whisper Large v3 makes only about half as many mistakes in English and Spanish, but is a download of 3 GB. Among those that are a small download, it is clearly the best for our languages. SenseVoice is better in Chinese.
 
 Read speech is the easy case. In the same benchmark, tinyasr gets 28% of the words wrong in English meetings. That is why the text goes into the message box, and is never sent by itself.
 
@@ -98,9 +98,9 @@ Opening bundsh takes 1.29 seconds with the plugin and without it (median of 16 l
 
 ## Other decisions
 
-**Two models come with bundsh.** English and Chinese are the languages of most users, and the microphone should work at the first click, also offline. All 37 models would be more than 1 GB. So the others are downloads, on a click that names the size and the host.
+**No model comes with bundsh.** Each is a download, on a click that names the size and the host. All 37 would be more than 1 GB. The price: the microphone needs a download of 30 to 40 MB before its first use, so it does not work offline until then.
 
-**The models have an npm package of their own,** `@bundsh/speech-models`. In Git, each update would add up to 71 MB for good. Inside `bundsh`, each release would make everyone download them again. The price is an installation that is 71 MB larger, and a package that must be [added to npm by hand](maintaining.md#add-a-package-to-npm) the first time.
+**English and Chinese could come with it later,** in an npm package of their own, `@bundsh/speech-models`. The plugin already looks for it. In Git, each update would add up to 71 MB for good, and inside `bundsh`, each release would make everyone download them again. The package must be [added to npm by hand](maintaining.md#add-a-package-to-npm) first. The commit that took it out of `scripts/pack-npm.ts` before 0.0.9 shows what to put back.
 
 **The page recognizes, not the engine.** The microphone and the decoders for audio and video are in the browser. In the engine we would need a program such as FFmpeg, which we neither ship nor take from `PATH`. So a recording never leaves the page. The price: the tool `transcribe` needs an open page.
 

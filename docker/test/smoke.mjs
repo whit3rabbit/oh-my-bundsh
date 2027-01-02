@@ -85,7 +85,7 @@ try {
   }
 
   const { models } = await (await fetch(`${origin}/bundsh-speech/state`, { headers: { cookie } })).json()
-  check(['en-ru-uk', 'zh'].every(id => models[id].state === 'included'), 'has the speech models for English and Chinese')
+  check(models.zh && Object.values(models).every(({ state }) => state === 'missing'), 'speech offers each language as a download')
 
   await until(() => docker('inspect', '-f', '{{.State.Health.Status}}', name).trim() === 'healthy', 'healthy')
   check(docker('exec', name, 'id', '-u').trim() === '1000', 'is healthy, and runs without root')

@@ -52,8 +52,6 @@ export function layOutApp(dir: string, platform: string): string {
   for (const needed of [window, join(modules, `@bundsh/engine-${platform}/engine/dsh`), join(modules, 'bundsh/src/cli.ts')]) {
     if (!existsSync(needed)) throw new Error(`npm did not install ${needed}`)
   }
-  // Versions up to 0.0.8 have none.
-  if (readFileSync(join(modules, 'bundsh/package.json'), 'utf8').includes('"@bundsh/speech-models"') && !existsSync(join(modules, '@bundsh/speech-models/package.json'))) throw new Error('npm did not install the speech models')
   const app = join(dir, APP)
   const resources = join(app, 'Contents/Resources')
   // A copy: `bundsh desktop` looks for the window in its package.
@@ -80,7 +78,7 @@ if (import.meta.main) {
   if (!version) {
     const npm = join(root, 'dist/npm')
     const packages = (JSON.parse(readFileSync(join(npm, 'packages.json'), 'utf8')) as { name: string; version: string; file: string }[])
-      .filter(({ name }) => ['bundsh', `@bundsh/engine-${platform}`, `@bundsh/desktop-${platform}`, '@bundsh/speech-models'].includes(name))
+      .filter(({ name }) => ['bundsh', `@bundsh/engine-${platform}`, `@bundsh/desktop-${platform}`].includes(name))
     version = packages.find(({ name }) => name === 'bundsh')?.version
     specs = packages.map(({ file }) => join(npm, file))
   }

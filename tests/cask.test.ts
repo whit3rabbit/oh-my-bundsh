@@ -1,6 +1,6 @@
 /** The Mac app that Homebrew installs, with programs in place of npm's packages. `homebrew.yml` uses the real one. */
 import { describe, expect, test } from 'bun:test'
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { APP, layOutApp } from '../scripts/pack-cask.ts'
 import { layOutWindow, MICROPHONE } from '../scripts/pack-npm.ts'
@@ -20,8 +20,6 @@ function installed(): string {
   }
   put(`@bundsh/engine-${platform}/engine/dsh`, '#!/bin/sh\necho "$BUN_BE_BUN"\nfor arg in "$@"; do echo "$arg"; done\necho "PATH=$PATH"\n')
   put('bundsh/src/cli.ts', '')
-  put('bundsh/package.json', '{ "optionalDependencies": { "@bundsh/speech-models": "1.0.0" } }')
-  put('@bundsh/speech-models/package.json', '{}')
   put('.bin/bundsh', '')
   put('window', '')
   layOutWindow(join(modules, `@bundsh/desktop-${platform}`), 'darwin', join(modules, 'window'), '1.2.3')
@@ -68,13 +66,10 @@ describe.skipIf(process.platform === 'win32')('the app', () => {
     for (const [language, text] of Object.entries(MICROPHONE)) expect(read(`Resources/${language}.lproj/InfoPlist.strings`)).toBe(text)
   })
 
-  test('is not made when npm left out the engine, the window or the speech models', () => {
+  test('is not made when npm left out the engine or the window', () => {
     const dir = temp()
     mkdirSync(join(dir, 'node_modules'))
     expect(() => layOutApp(dir, platform)).toThrow('npm did not install')
-    const other = installed()
-    rmSync(join(other, 'node_modules/@bundsh/speech-models'), { recursive: true })
-    expect(() => layOutApp(other, platform)).toThrow('npm did not install the speech models')
   })
 })
 

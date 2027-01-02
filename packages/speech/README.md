@@ -12,11 +12,9 @@ It is on by default. To turn it off: `bundsh plugin disable speech`.
 
 ## Languages
 
-It recognizes 75 languages and some of their dialects, in 37 downloads of 30 to 40 MB each. English, Russian, Ukrainian and Chinese come with bundsh. Download others under **Settings > Speech**, or when you first speak: the row beside the message box then names the size and the host, and waits for your click.
+It recognizes 75 languages and some of their dialects, in 37 downloads of 30 to 40 MB each. None comes with bundsh. Download yours under **Settings > Speech**, or when you first speak: the row beside the message box then names the size and the host, and waits for your click.
 
 It does not notice by itself which language you speak. Until you choose one, it takes that of the page.
-
-If you run bundsh from a clone, or npm left out the package `@bundsh/speech-models`, English and Chinese are downloads too.
 
 ## Limits
 

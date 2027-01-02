@@ -225,16 +225,6 @@ async function checkInstallation() {
   if (hasWindow) await checkWindow()
   else check((await fail('desktop')).includes(`no desktop window for ${system}`), 'says that this system has no window')
 
-  const speechModels = [join(modules(), '@bundsh/speech-models'), join(modules(), 'bundsh/node_modules/@bundsh/speech-models')].find(dir => existsSync(dir))
-  check(speechModels, 'npm installs the speech models')
-  /** What the speech plugin has of each language. */
-  const speech = async (url) => {
-    const login = await fetch(url, { redirect: 'manual' })
-    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-    const get = path => fetch(new URL(`/bundsh-speech/${path}`, url), { headers: { cookie } })
-    return { get, models: (await (await get('state')).json()).models }
-  }
-
   setWritable(false)
   const first = await withApp([], async (url) => {
     const login = await fetch(url, { redirect: 'manual' })
@@ -245,10 +235,9 @@ async function checkInstallation() {
       const path = new RegExp(`"id":"@bundsh/${name}","url":"([^"]+)"`, 'u').exec(page)?.[1]
       check(path && (await get(`/${path}`)).ok, `a read-only installation serves the browser part of ${name}`)
     }
-    const { models, get: getSpeech } = await speech(url)
-    const included = Object.keys(models).filter(id => models[id].state === 'included')
-    check(included.join() === 'en-ru-uk,zh', `speech is there for English and Chinese: ${included}`)
-    for (const id of included) check((await getSpeech(`model/${id}`)).ok, `and the model ${id} is undamaged`)
+    // No language comes with bundsh, so each must be offered as a download.
+    const { models } = await (await get('/bundsh-speech/state')).json()
+    check(models.zh && Object.values(models).every(({ state }) => state === 'missing'), 'speech offers each language as a download')
   })
   check(first.includes('bundsh plugin list'), 'the first start says how to choose plugins')
   setWritable(true)
@@ -264,8 +253,6 @@ async function checkInstallation() {
   const moved = join(root, 'npm prefix 2')
   await move(prefix, moved)
   prefix = moved
-  // npm leaves out an optional package when it cannot get it. Speech must then offer a download instead.
-  rmSync(speechModels.replace(join(root, 'npm prefix'), moved), { recursive: true })
   const plugin = join(home, 'profiles/bundsh/node_modules/@check/image')
   mkdirSync(plugin, { recursive: true })
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@check/image", "version": "0.0.0", "type": "module", "main": "./index.js" }')
@@ -281,7 +268,6 @@ async function checkInstallation() {
   const patch = join(root, 'patch.yml')
   writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'check-image', name: '@check/image' }] }]))
   const second = await withApp(windows ? ['--patch', `"${patch}"`] : ['--patch', patch], async (url, until) => {
-    check((await speech(url)).models.zh.state === 'missing', 'starts without the speech models too')
     const [line] = await until(/IMAGE (?:ok|failed).*/u)
     check(line.startsWith('IMAGE ok'), `reads an image: ${line}`)
   })

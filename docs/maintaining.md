@@ -86,7 +86,6 @@ The release that npm and `bundsh setup` use is separate from the submodule. It i
 | `bundsh`: launcher, bundle, every plugin and pyright | `packages/launcher/package.json` | Each release |
 | `@bundsh/engine-<platform>`, five of them | The engine's tag without `v` and `-privacy` | Only with a new engine |
 | `@bundsh/desktop-<platform>`, four of them | The same as `bundsh` | Each release |
-| `@bundsh/speech-models` | Made from its files by `scripts/pack-npm.ts` | Only with new speech models |
 
 The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines and windows are optional dependencies, so npm picks one of each by system, and says nothing when it gets none.
 
@@ -131,7 +130,7 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 - **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
 - **"Update from the published version" fails:** people who update would lose a setting or a session, or see a warning. Fix that before the release. If a plugin is gone, `MERGED` in `packages/launcher/src/plugins.ts` must say which one it is part of now, and `CHANGELOG.md` what happens to its switch. If only the download failed, start the job again.
-- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the eleven packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
+- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
 - **`served` or `verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. `served` waits at least 20 minutes for all of them and names those that are missing. Start the failed jobs again.
 - **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again. That can take several tries, and `macos-26` has the [same shortage](https://github.com/actions/runner-images/issues/15291) as `macos-15`. Two jobs can be done on your own Apple silicon Mac:
   - `verify`: run `npx --yes --cache "$(mktemp -d)" bundsh@<version> help` outside the repository. If it prints the help, publish the notes. The run stays marked as failed.
@@ -193,7 +192,7 @@ npm accepts a release only from `release.yml` in the environment `npm`, so do no
 
 ### Add a package to npm
 
-A new package, such as an engine platform, a desktop window or `@bundsh/speech-models`, must be on npm, with a trusted publisher, before the first release that has it. Pull requests do not notice that it is missing: they install from the files that `pack` made. Without it, `publish` uploads the packages before it, then fails, and `bundsh` itself never comes out.
+A new package, such as an engine platform or a desktop window, must be on npm, with a trusted publisher, before the first release that has it. Pull requests do not notice that it is missing: they install from the files that `pack` made. Without it, `publish` uploads the packages before it, then fails, and `bundsh` itself never comes out.
 
 Do this at most 2 days before the tag, for each new package. It needs the npm account that owns `@bundsh`, with two-factor authentication:
 
