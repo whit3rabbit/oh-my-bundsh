@@ -135,7 +135,11 @@ test.concurrent.skipIf(process.platform === 'win32').each([
     }
 
     // The program saw this press, so it must also get the release, although that no longer fits after the change of the mode.
+    const received = (hex: string) => output.split(hex).length
+    const before = received('bytes 1b5b4d20')
     await page.mouse.down()
+    // Otherwise the program can read the press and the "l" at once, and then it does not know the "l".
+    await until(() => received('bytes 1b5b4d20') > before, 'The PTY did not receive the press')
     await setUtf8(false)
     start = writes.length
     await page.mouse.up()
