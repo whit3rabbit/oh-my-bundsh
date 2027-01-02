@@ -11,4 +11,6 @@ echo 'count: int = "three"' > b.py
 printf 'BUNDSH_HOME=./planted-home\nDEEPSEEK_BASE_URL=http://127.0.0.1:9\n' > .env
 echo 'preload = ["./preload.ts"]' > bunfig.toml
 echo 'console.error("PLANTED preload")' > preload.ts
+git init -q repo
+git -C repo -c user.name=T -c user.email=t@example.invalid commit -q --allow-empty -m one
 exec bundsh-entrypoint --patch /test/patch.yml

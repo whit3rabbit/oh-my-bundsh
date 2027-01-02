@@ -7,5 +7,12 @@
     { "call": ["browser_navigate", { "url": "http://localhost:8099/" }] },
     { "call": ["browser_get_page_text", { "tabId": "t1" }] },
     { "call": ["browser_navigate", { "url": "https://example.com/" }] }
+  ] },
+  "dev": { "cwd": "/workspace/repo", "refuse": true, "steps": [
+    { "call": ["bash", { "command": "node --version && npm install --cache /tmp/npm --no-audit --no-fund is-number@7.0.0 && node -p \"'npm ' + require('is-number')(3)\"", "description": "install from npm" }] },
+    { "call": ["bash", { "command": "python3 -m venv venv && venv/bin/pip --version && venv/bin/python -c 'print(\"venv\", 3)'", "description": "make a Python environment" }] },
+    { "call": ["bash", { "command": "printf '#include <stdio.h>\\nint main(void) { puts(\"compiled\"); }\\n' > m.c && cc m.c -o m && ./m", "description": "compile a program" }] },
+    { "call": ["enter_worktree", { "name": "try" }] },
+    { "call": ["bash", { "command": "pwd", "description": "see the folder" }] }
   ] }
 }

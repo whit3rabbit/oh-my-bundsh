@@ -6,10 +6,11 @@ The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme)
 
 | Tag | What is in it | Download |
 | --- | --- | --- |
-| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, Git LFS, `gh`, `glab`, `gt`, `bun` and `bunx` | About 310 MB |
-| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 450 MB |
+| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, Git LFS, `gh`, `glab`, `gt`, `bun` and `bunx` | About 260 MB |
+| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 400 MB |
+| `latest-dev` | The same as `latest`, and Node.js 26 with `npm` and `npx`, Python 3 with `venv` and `debugpy`, a C and C++ compiler and `make` | About 430 MB |
 
-Each version of bundsh has its own tags too, such as `0.0.10` and `0.0.10-browser`.
+Each version of bundsh has its own tags too, such as `0.0.10` and `0.0.10-browser`. `-dev` starts with the version after 0.0.10.
 
 ## Run it
 
@@ -107,18 +108,18 @@ docker run -d --name bundsh -p 3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/work
 
 ## Add your own tools
 
-There is no Node.js, Python or compiler in the image, so the agent cannot run the tests of most projects. Add what yours needs:
+`latest` and `latest-browser` have no Node.js, Python or compiler, so the agent cannot run the tests of most projects there. `latest-dev` has them, and also gives the agent the `debug` tool for Python. For anything else, add what your project needs:
 
 ```dockerfile
-FROM followthewhit3rabbit/bundsh
+FROM followthewhit3rabbit/bundsh:latest-dev
 USER root
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends nodejs npm python3 python3-debugpy python3-venv \
+  && apt-get install -y --no-install-recommends golang \
   && rm -rf /var/lib/apt/lists/*
 USER dsh
 ```
 
-With `python3-debugpy`, the agent also gets the `debug` tool.
+**`npm install` fails in the agent's sandbox** with `EACCES` for `/home/dsh/.npm`, because the agent may not write to your home folder. It can ask you to run the command without the sandbox, or use another cache: `npm install --cache /tmp/npm`. You can write that into the `AGENTS.md` of your project.
 
 `latest-browser` has no font for Chinese, Japanese or Korean, so that text is missing from what the agent sees of a page. Add one, about 170 MB on disk:
 
@@ -140,7 +141,7 @@ USER dsh
 ## Limits
 
 - `bundsh desktop`, Computer Use and Office previews do not work here.
-- **A new Git worktree needs Node.js**, which is not in the image. Without it, **New worktree**, the agent's worktree tools and **Run…** in the Inbox fail, and a code task works in your files instead. [Add `nodejs`](#add-your-own-tools) to use them.
+- **A new Git worktree needs Node.js**, which only `latest-dev` has. Without it, **New worktree**, the agent's worktree tools and **Run…** in the Inbox fail, and a code task works in your files instead. Use that image, or [add `nodejs`](#add-your-own-tools).
 - **No project** opens `/workspace`, not an empty folder.
 - Programs outside the container cannot use a Kanban board over MCP, nor the proxy of SSL inspection. The subscription sign-ins of Openference and InfCode do not work, because the provider sends your browser to `127.0.0.1`, which is not the container.
 - Only Debian's packages at the time of the build are in the image, and one version of Git LFS, `gh`, `glab` and `gt`. An update of bundsh brings newer ones.
@@ -153,7 +154,7 @@ From what npm serves. `ENGINE` is the tag in the `upstream.json` of that version
 docker build --build-arg VERSION=0.0.10 --build-arg ENGINE=0.4.1-alpha.2-bun1.5.0-r3-privacy -t bundsh:test docker
 ```
 
-From a clone, on ARM. On x64, use `linux-x64`. For the browser, add `--build-arg VARIANT=-browser`, and `browser` instead of `slim`:
+From a clone, on ARM. On x64, use `linux-x64`. For the browser, add `--build-arg VARIANT=-browser`, and `browser` instead of `slim`. For the developer tools, add `--target dev`, and `dev` instead of `slim`:
 
 ```sh
 bun scripts/pack-npm.ts linux-arm64

@@ -2,14 +2,14 @@
  * Use an image as a user would, with Docker's default security settings, so it fails when the image needs more than those.
  * A scripted model takes the place of a real one: tests/fixtures/scripted-agent.js.
  *
- * Usage: `node docker/test/smoke.mjs <image> <slim|browser>`
+ * Usage: `node docker/test/smoke.mjs <image> <slim|browser|dev>`. The last one installs a package from npm.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const [image, variant] = process.argv.slice(2)
-if (!image || !['slim', 'browser'].includes(variant)) throw new Error('usage: node docker/test/smoke.mjs <image> <slim|browser>')
+if (!image || !['slim', 'browser', 'dev'].includes(variant)) throw new Error('usage: node docker/test/smoke.mjs <image> <slim|browser|dev>')
 const here = import.meta.dirname
 const name = `bundsh-smoke-${process.pid}`
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -70,6 +70,14 @@ try {
     check(page.includes('Shop') && text.includes('fresh pears'), 'the browser opens a page', `${page}\n${text}`)
     check(other.includes('Call browser_request_access'), 'and may ask for other sites, as outside of Docker', other)
   } else check(!tools.includes('browser_navigate'), 'offers no browser tools without a browser')
+  const [npm, venv, compiler, worktree, folder] = outcomes.dev.results
+  if (variant === 'dev') {
+    check(npm.includes('v26.') && npm.includes('npm true'), 'the agent installs a package with npm, and uses it', npm)
+    check(venv.includes('venv 3'), 'the agent makes a Python environment', venv)
+    check(compiler.includes('compiled'), 'the agent compiles a program', compiler)
+    check(folder.includes('/workspace/repo/.agents/worktrees/try'), 'the agent works in a new worktree', `${worktree}\n${folder}`)
+    check(tools.includes('debug'), 'offers the debugger')
+  } else check(spawnSync('docker', ['exec', name, 'sh', '-c', 'command -v node || command -v python3 || command -v cc']).status !== 0 && !tools.includes('debug'), 'has none of the tools of the dev image')
 
   check(output.includes('Type a message here') && output.includes('\u001B]7501;state=working:app=bundsh'), 'takes messages from Herdr, and shows it the state')
 

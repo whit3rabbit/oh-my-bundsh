@@ -7,6 +7,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - What you delete in the **Files** tab goes to a trash, and **Restore** brings it back. Open the menu of the top folder and choose **Recently deleted…** to see what you deleted in the last 30 days, restore it or delete it permanently. Before, each delete was permanent
+- A Docker image with developer tools, `latest-dev`: Node.js with npm, Python with `venv`, a C and C++ compiler, and the debugger for Python. New worktrees, which need Node.js, work in it too
 
 ## [0.0.10] - 2027-01-02
 

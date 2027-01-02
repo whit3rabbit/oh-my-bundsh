@@ -86,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [slim, browser]
+        variant: [slim, browser, dev]
         arch: [amd64, arm64]
     # Not emulated: the engine's sandbox does not work then.
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
@@ -107,6 +107,8 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: docker
+          # Empty for the last stage, which has neither the browser nor the tools of `dev`.
+          target: ${{ matrix.variant == 'dev' && 'dev' || '' }}
           build-contexts: ${{ github.event_name == 'pull_request' && 'packages=npm' || '' }}
           build-args: |
             VERSION=${{ needs.versions.outputs.version }}
@@ -132,7 +134,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Only when all four images work. The token can write to every image of the account, so this job runs none of our code.
+  # Only when all six images work. The token can write to every image of the account, so this job runs none of our code.
   publish:
     if: github.event_name != 'pull_request'
     needs: [versions, image]
@@ -157,13 +159,13 @@ jobs:
           LATEST: ${{ needs.versions.outputs.latest }}
         run: |
           declare -A digests
-          for file in slim-amd64 slim-arm64 browser-amd64 browser-arm64; do
+          for file in {slim,browser,dev}-{amd64,arm64}; do
             digest=$(skopeo inspect --format '{{.Digest}}' "oci-archive:images/$file.tar")
             skopeo copy --preserve-digests "oci-archive:images/$file.tar" "docker://$IMAGE@$digest"
             digests[$file]=$IMAGE@$digest
           done
-          for variant in slim browser; do
-            suffix=$([[ $variant == browser ]] && echo -browser || true)
+          for variant in slim browser dev; do
+            suffix=$([[ $variant == slim ]] || echo "-$variant")
             tags=(--tag "$IMAGE:$VERSION$suffix")
             if [[ $LATEST == true ]]; then tags+=(--tag "$IMAGE:latest$suffix"); fi
             docker buildx imagetools create "${tags[@]}" "${digests[$variant-amd64]}" "${digests[$variant-arm64]}"

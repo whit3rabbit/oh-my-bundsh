@@ -90,6 +90,8 @@ Landlock refuses all access to folders that Docker Desktop shares from a Mac (`f
 
 Chromium cannot use its own sandbox in a container. The images turn it off with a small script named `chromium`, not with the engine's setting: a patch replaces the whole `config` of a row, so it would undo what the user chose for the browser.
 
+The `-dev` variant is a stage of its own, `dev`, on top of the finished plain image. Node.js comes from its official image, and the rest from Debian. So a build of the other two never runs its steps.
+
 `docker/test/smoke.mjs` uses an image with a scripted model. `docker.yml` runs it on both processors before it publishes.
 
 ## State directory
