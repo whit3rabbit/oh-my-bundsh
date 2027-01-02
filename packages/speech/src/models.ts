@@ -11,7 +11,7 @@ import type { ModelState } from './shared.ts'
 // The profile holds a link to this package, and the models are found from the real location.
 const packageDir = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))))
 
-/** The folder of `@bundsh/speech-models`. npm may leave it out, and a clone does not have it. */
+/** The folder of `@bundsh/speech-models`. No release brings it yet, so all languages are downloads. See docs/SPEECH.md. */
 export function includedDir(): string | undefined {
   try {
     return dirname(createRequire(join(packageDir, 'package.json')).resolve('@bundsh/speech-models/package.json'))

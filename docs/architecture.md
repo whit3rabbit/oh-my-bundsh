@@ -69,7 +69,6 @@ The two pins move separately, because a commit exists before its release does. P
 | `bundsh` | The launcher, the bundle, every plugin and pyright, in its own `node_modules` | `packages/launcher/package.json` |
 | `@bundsh/engine-<platform>` | One release archive, unpacked in `engine/` | The engine's tag. Uploaded again only when it changes |
 | `@bundsh/desktop-<platform>` | The window from the same release, about 2 MB, and our icon. On a Mac, as an app. None for Linux on ARM | The same as `bundsh`, because our part can change while the window does not |
-| `@bundsh/speech-models` | English, Russian, Ukrainian and Chinese for the speech plugin, 71 MB. Without it, they are downloads like the others | Made from the hashes of its files. Uploaded again only when they change |
 
 `scripts/pack-npm.ts` makes them, and changes three things that work in a clone but not after an npm install:
 

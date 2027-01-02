@@ -97,7 +97,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
 | [memory](packages/memory/README.md) | Let the agent keep notes between sessions, for a project or for all, and see and delete each one in the chat. |
 | [thinking](packages/thinking/README.md) | Set the reasoning effort with a slider, a shortcut or `/effort`. |
-| [speech](packages/speech/README.md) | Speak instead of typing, and turn audio and video files into text, on your computer. English and Chinese are included. [Why and how well](docs/SPEECH.md) |
+| [speech](packages/speech/README.md) | Speak instead of typing, and turn audio and video files into text, on your computer. Each language is a download of 30 to 40 MB. [Why and how well](docs/SPEECH.md) |
 | [context](packages/context/README.md) | See what fills the context window, when it is summarized, and how many tokens per second the model writes. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
 | [schema-compat](packages/schema-compat/README.md) | Adapt MCP tool schemas for Kimi, Gemini, OpenAI and others. |
@@ -236,7 +236,7 @@ These go online when you use them:
 - The MCP servers and hooks of a project, once you allow them, when you open a session in it
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
-- **Settings > Speech**, when you download another language. Speech itself is recognized on your computer
+- **Settings > Speech**, when you download a language. Speech itself is recognized on your computer
 - `/vm setup yes`. After that, each MCP server in the Linux VM when it starts, to install itself and for its work
 - The proxy of SSL inspection, once you turn it on, for the programs that you send through it
 

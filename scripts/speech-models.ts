@@ -1,6 +1,6 @@
 /**
- * Put the models that are included with bundsh into `dist/speech-models`, for `scripts/pack-npm.ts` and the tests. It
- * downloads what is not there yet, and checks the hash of everything.
+ * Put the models that the tests and `scripts/bench-speech.ts` need into `dist/speech-models`. It downloads what is not
+ * there yet, and checks the hash of everything.
  */
 import { join, resolve } from 'node:path'
 import { MODELS, SOURCE } from '../packages/speech/src/models.generated.ts'
