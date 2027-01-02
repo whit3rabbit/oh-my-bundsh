@@ -23,6 +23,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - A summary of a long conversation keeps more: the agent's open tasks and the names of the skills it had loaded. The summary model is asked for commands that worked, approaches that failed, and your language. [What stays](packages/compact/README.md#what-stays)
 - Text in a file or on a web page can no longer pass as your words in such a summary, and the summary model is told not to follow it
 - **Session info** counts the tokens and cost of summaries. Its figures for earlier sessions can rise
+- bundsh works less in the background: the sidebar, **Session info** and the runs of the **Inbox** stop looking for news while their browser tab is hidden, and look again when you come back
 
 ### Fixed
 

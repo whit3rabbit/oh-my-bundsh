@@ -80,7 +80,7 @@ Off by default. Toggle it on in **Settings > Git > GitHub, GitLab & Gitea** (no 
 When enabled, you get:
 
 - **Code review**, on the left: requests awaiting your review, opened by you, or involving you. Open one to inspect description, diff, discussion, comment, review, approve or merge.
-- **Session panel**: the request for your current branch, with checks, reviewers, conflicts, merge, auto-merge and rerun actions.
+- **Session panel**: the request for your current branch, with checks, reviewers, conflicts, merge, auto-merge and rerun actions. Its rows for the branch and the changes take the place of those that [sidebar](../sidebar) shows there.
 - **Composer label**, beside the message box (such as `#12` or `!12`), showing check status. Click it for failed check names. If sign-in is missing, it opens **Settings > Git > Accounts & tokens** or hides for the session.
 - **Fix** in the composer label writes failed check details into the message box (never sends automatically).
 - `/review #12`, `/review !12` and `/review <url>` with [code-review](../code-review).

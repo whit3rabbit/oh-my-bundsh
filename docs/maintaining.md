@@ -33,10 +33,12 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-session-info.ts
    bun scripts/build-sidebar.ts
    bun scripts/build-skills-manager.ts
+   bun scripts/build-speech.ts
    bun scripts/build-ssl-inspection.ts
    bun scripts/build-system-prompt.ts
    bun scripts/build-themes.ts
    bun scripts/build-thinking.ts
+   bun scripts/build-vm.ts
    bun test
    ```
 
@@ -93,11 +95,12 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`. Put the version and its engine into the examples of `docker/README.md` and `docker/README.zh.md` too.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
 3. Merge the open pull request of [the weekly sync](#the-weekly-sync), or start it first, so that the new version has present providers and prices.
-4. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`. When a plugin moved into another one, or the profile changed, also run `node scripts/check-install.mjs --upgrade`. It downloads the published version, about 180 MB, updates it to the packed one in a temporary folder, and takes about half a minute on a Mac. The workflow does this on Linux, also for pull requests that change its paths. It works on macOS and Linux only.
-5. Commit first, then check that the pinned engine is the newest finished `-privacy` release, and that the committed submodule is at its commit: `bun scripts/engine.ts pin --check`. The release fails otherwise.
-6. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
-7. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
-8. Check that the network plugin can still read connections on macOS and Windows. The release does not wait for that: `gh run list --workflow network-readers.yml --branch main --limit 1` must show a run that passed. It runs only when its files change, so an old run is fine. If GitHub had no Mac for it, start it again with `gh workflow run network-readers.yml`, or run `bun test ./tests/network-readers.test.ts` on your own Mac.
+4. Run `bun audit`, also when Dependabot shows nothing. Dependabot reads only the `package.json` files here, not `bun.lock`, so it does not know the packages that our dependencies bring. Look at what ships before you act: the engine's packages are fixed in `dsh-bun`, and `build-sidebar.ts` gives Mermaid our KaTeX instead of its older one.
+5. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`. When a plugin moved into another one, or the profile changed, also run `node scripts/check-install.mjs --upgrade`. It downloads the published version, about 180 MB, updates it to the packed one in a temporary folder, and takes about half a minute on a Mac. The workflow does this on Linux, also for pull requests that change its paths. It works on macOS and Linux only.
+6. Commit first, then check that the pinned engine is the newest finished `-privacy` release, and that the committed submodule is at its commit: `bun scripts/engine.ts pin --check`. The release fails otherwise.
+7. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
+8. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+9. Check that the network plugin can still read connections on macOS and Windows. The release does not wait for that: `gh run list --workflow network-readers.yml --branch main --limit 1` must show a run that passed. It runs only when its files change, so an old run is fine. If GitHub had no Mac for it, start it again with `gh workflow run network-readers.yml`, or run `bun test ./tests/network-readers.test.ts` on your own Mac.
 
 ### The tag publishes
 
@@ -128,7 +131,7 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 - **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
 - **"Update from the published version" fails:** people who update would lose a setting or a session, or see a warning. Fix that before the release. If a plugin is gone, `MERGED` in `packages/launcher/src/plugins.ts` must say which one it is part of now, and `CHANGELOG.md` what happens to its switch. If only the download failed, start the job again.
-- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
+- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the eleven packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
 - **`served` or `verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. `served` waits at least 20 minutes for all of them and names those that are missing. Start the failed jobs again.
 - **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again. That can take several tries, and `macos-26` has the [same shortage](https://github.com/actions/runner-images/issues/15291) as `macos-15`. Two jobs can be done on your own Apple silicon Mac:
   - `verify`: run `npx --yes --cache "$(mktemp -d)" bundsh@<version> help` outside the repository. If it prints the help, publish the notes. The run stays marked as failed.
@@ -190,7 +193,7 @@ npm accepts a release only from `release.yml` in the environment `npm`, so do no
 
 ### Add a package to npm
 
-A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. Pull requests do not notice that it is missing: they install from the files that `pack` made. Without it, `publish` uploads the packages before it, then fails, and `bundsh` itself never comes out.
+A new package, such as an engine platform, a desktop window or `@bundsh/speech-models`, must be on npm, with a trusted publisher, before the first release that has it. Pull requests do not notice that it is missing: they install from the files that `pack` made. Without it, `publish` uploads the packages before it, then fails, and `bundsh` itself never comes out.
 
 Do this at most 2 days before the tag, for each new package. It needs the npm account that owns `@bundsh`, with two-factor authentication:
 
