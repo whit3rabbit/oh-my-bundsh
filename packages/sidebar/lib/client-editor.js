@@ -17084,6 +17084,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		changesTurnEmpty: "bundsh 启动后还没有任何一轮改动过文件",
 		changesChip: "{root} 中尚未提交的更改。点击打开。",
 		branchSwitch: "分支 {branch}。点击切换。",
+		panelOpenGit: "点击打开 Git 标签页。",
+		panelFiles: "已更改的文件：{count}",
+		panelNoChanges: "没有更改",
+		panelSync: "待推送：{ahead}。待拉取：{behind}。",
+		panelWorktrees: "工作树",
+		panelWorktreesHint: "此仓库的各个文件夹，各有自己的分支",
+		panelChanges: "更改：{count}",
+		panelHere: "此会话",
+		panelOpenSession: "点击打开该会话。",
+		panelMore: "再显示 {count} 个",
+		panelLess: "收起",
+		panelWorktreesError: "无法读取工作树",
 		diffSplit: "并排",
 		diffSplitHint: "并排显示旧行和新行",
 		diffSplitNarrow: "面板太窄，无法显示两列",
@@ -17996,6 +18008,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		changesTurnEmpty: "No turn has changed files since bundsh started",
 		changesChip: "Changes in {root} that are not committed. Click to open them.",
 		branchSwitch: "Branch {branch}. Click to switch.",
+		panelOpenGit: "Click to open the Git tab.",
+		panelFiles: "Changed files: {count}",
+		panelNoChanges: "No changes",
+		panelSync: "To push: {ahead}. To pull: {behind}.",
+		panelWorktrees: "Worktrees",
+		panelWorktreesHint: "The folders of this repository, each with its own branch",
+		panelChanges: "Changes: {count}",
+		panelHere: "This session",
+		panelOpenSession: "Click to open the session.",
+		panelMore: "Show {count} more",
+		panelLess: "Show less",
+		panelWorktreesError: "Could not read the worktrees",
 		diffSplit: "Split",
 		diffSplitHint: "Show the old and the new lines side by side",
 		diffSplitNarrow: "The panel is too narrow for two columns",
@@ -19400,7 +19424,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	function sameStatus(a, b) {
 		if (a === b) return true;
-		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
+		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.checkout !== b.checkout || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
 		if (a.repositories?.length !== b.repositories?.length) return false;
 		if (a.repositories !== void 0 && b.repositories !== void 0 && a.repositories.some((root, index) => root !== b.repositories[index])) return false;
 		return a.entries.every((entry, index) => {

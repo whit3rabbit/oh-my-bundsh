@@ -12,6 +12,7 @@ import { t } from '../locales/index.ts'
 import { useSessionRoot } from '../shell/use-session-root.ts'
 import { Tip, useGitStatus } from '../ui/index.ts'
 import css from './changes.module.css'
+import { lineCounts } from './line-counts.ts'
 
 interface ChipProps {
   sessionId: string
@@ -45,16 +46,7 @@ export function registerChangesChip(ctx: Context, store: SidebarStore): () => vo
     }
     if (!enabled || snapshot === null || !snapshot.isRepo)
       return null
-    let added = 0
-    let deleted = 0
-    for (const { staged, unstaged } of snapshot.entries) {
-      for (const side of [staged, unstaged]) {
-        if (side !== undefined && 'additions' in side) {
-          added += side.additions
-          deleted += side.deletions
-        }
-      }
-    }
+    const { added, deleted } = lineCounts(snapshot.entries)
     const hint = t('changesChip', { root: snapshot.root ?? cwd ?? '' })
     const branch = snapshot.branch ?? t('gitDetached')
     return (
