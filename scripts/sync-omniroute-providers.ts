@@ -89,7 +89,7 @@ const EXCLUDED_IDS = new Set([
   'hyperbolic', 'llamagate', 'aigc2d', 'onomeo', 'coze', 'factory', 'v0-vercel',
   'modal', 'gigachat', 'daoxe', 'seekai', 'x5lab', 'hcnsec', 'hanzo',
   // Non-chat / workflow / model-in-path / placeholder URL
-  'databricks', 'dify', 'nlpcloud', 'oneminai', 'maritalk',
+  'databricks', 'dify', 'nlpcloud', 'oneminai', 'maritalk', 'coze-cn', 'iask',
   // Enterprise multi-field / non-standard executors
   'bedrock', 'vertex', 'vertex-partner', 'azure-openai', 'azure-ai', 'watsonx', 'oci', 'sap',
   'datarobot', 'cloudflare-ai', 'snowflake', 'gitlab', 'infomaniak', 'cursor-api', 'clova-studio',
