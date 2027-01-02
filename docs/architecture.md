@@ -113,6 +113,7 @@ memory/             settings.json (the switches), global/ and projects/<project>
 network/            state.json (the switches and the known hosts), audit/ (the log of connections) and content/ (what was inside them, a second switch), written by the network plugin once the user turns them on
 prices/             settings.json (the user's own prices, and whether to update the list) and list.json (the list that was fetched), written by the session-info plugin
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
+sidebar/            hooks.json (the hook files that the user allowed) and trash/ (what the user deleted in the Files tab, for 30 days), written by the sidebar plugin
 skills-manager/     state.json (disabled skills/sources, entry placement) and trash/, written by the skills-manager plugin
 speech/             the languages that the user downloaded, each named with its hash, written by the speech plugin
 ssl-inspection/     state.json (settings, and the password and port if the certificate is saved), run-<pid>-<random>/ (the public certificate, while bundsh runs) and ca/ (a saved certificate with its key), written by the ssl-inspection plugin once the user turns the proxy on

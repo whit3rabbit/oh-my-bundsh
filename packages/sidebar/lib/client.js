@@ -346,7 +346,7 @@ window.__ModuleLoader__.load({
 			copyPaths: "复制路径",
 			deleteSelected: "删除所选",
 			deleteSelectedTitle: "删除选中的 {count} 项？",
-			deleteSelectedDesc: "这些文件与文件夹将被永久删除，无法恢复。",
+			deleteSelectedDesc: "这些文件与文件夹将移入回收站，30 天内可以恢复。",
 			collapseToParent: "折叠到父文件夹",
 			newFolder: "新建文件夹",
 			newFolderPlaceholder: "文件夹名称",
@@ -687,8 +687,23 @@ window.__ModuleLoader__.load({
 			renameInvalid: "名称不能为空，且不能包含路径分隔符。",
 			delete: "删除",
 			deleteTitle: "删除「{name}」？",
-			deleteDescFile: "将永久删除该文件，此操作不可撤销。",
-			deleteDescDir: "将永久删除该目录及其全部内容，此操作不可撤销。",
+			deleteDescFile: "该文件将移入回收站，30 天内可以恢复。",
+			deleteDescDir: "该目录及其全部内容将移入回收站，30 天内可以恢复。",
+			deleteForever: "永久删除",
+			deleteForeverTitle: "永久删除「{name}」？",
+			deleteForeverManyTitle: "永久删除这 {count} 项？",
+			deleteForeverDesc: "无法移入回收站，例如因为太大而无法复制过去。目前尚未删除任何内容。永久删除会连同其中的全部内容一起删除，此操作不可撤销。",
+			trashed: "已将「{name}」移入回收站。",
+			trashedMany: "已将 {count} 项移入回收站。",
+			restore: "恢复",
+			restored: "已恢复「{name}」。",
+			restoredMany: "已恢复 {count} 项。",
+			trashOpen: "最近删除…",
+			trashTitle: "最近删除",
+			trashHint: "你在此项目的“文件”标签页中删除的内容。30 天后将被永久删除。",
+			trashEmpty: "回收站是空的。",
+			trashDeleteDesc: "将从回收站中永久删除它及其全部内容，此操作不可撤销。",
+			trashDeleted: "已永久删除「{name}」。",
 			dismiss: "关闭",
 			download: "下载",
 			uploadFiles: "上传文件",
@@ -1270,7 +1285,7 @@ window.__ModuleLoader__.load({
 			copyPaths: "Copy paths",
 			deleteSelected: "Delete selected",
 			deleteSelectedTitle: "Delete {count} selected items?",
-			deleteSelectedDesc: "These files and folders will be permanently deleted. This cannot be undone.",
+			deleteSelectedDesc: "These files and folders go to the trash. You can restore them for 30 days.",
 			collapseToParent: "Collapse to parent",
 			newFolder: "New folder",
 			newFolderPlaceholder: "Folder name",
@@ -1611,8 +1626,23 @@ window.__ModuleLoader__.load({
 			renameInvalid: "The name cannot be empty or contain path separators.",
 			delete: "Delete",
 			deleteTitle: "Delete \"{name}\"?",
-			deleteDescFile: "This permanently deletes the file. This cannot be undone.",
-			deleteDescDir: "This permanently deletes the directory and everything inside it. This cannot be undone.",
+			deleteDescFile: "The file goes to the trash. You can restore it for 30 days.",
+			deleteDescDir: "The directory and everything inside it go to the trash. You can restore them for 30 days.",
+			deleteForever: "Delete permanently",
+			deleteForeverTitle: "Delete \"{name}\" permanently?",
+			deleteForeverManyTitle: "Delete {count} items permanently?",
+			deleteForeverDesc: "This cannot go to the trash, for example because it is too large to copy there. Nothing of it has been deleted yet. Deleting it permanently, with everything inside it, cannot be undone.",
+			trashed: "Moved \"{name}\" to the trash.",
+			trashedMany: "Moved {count} items to the trash.",
+			restore: "Restore",
+			restored: "Restored \"{name}\".",
+			restoredMany: "Restored {count} items.",
+			trashOpen: "Recently deleted…",
+			trashTitle: "Recently deleted",
+			trashHint: "What you deleted in the Files tab of this project. After 30 days it is deleted permanently.",
+			trashEmpty: "The trash is empty.",
+			trashDeleteDesc: "This permanently deletes it from the trash, with everything inside it. This cannot be undone.",
+			trashDeleted: "Permanently deleted \"{name}\".",
 			dismiss: "Dismiss",
 			download: "Download",
 			uploadFiles: "Upload files",
@@ -2380,7 +2410,13 @@ window.__ModuleLoader__.load({
 				path,
 				name
 			})),
-			fsRemove: (scope, path) => call("fs.remove", scopePayload(scope, { path })),
+			fsRemove: (scope, path, permanent = false) => call("fs.remove", scopePayload(scope, {
+				path,
+				...permanent ? { permanent } : {}
+			})),
+			fsTrashList: (scope) => call("fs.trash.list", scopePayload(scope, {})),
+			fsTrashRestore: (scope, id) => call("fs.trash.restore", scopePayload(scope, { id })),
+			fsTrashDelete: (scope, id) => call("fs.trash.delete", scopePayload(scope, { id })),
 			fsMkdir: (scope, path, name) => call("fs.mkdir", scopePayload(scope, {
 				path,
 				name
@@ -16066,7 +16102,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/explorer/explorer.module.css.mjs
-		collectStyle("@bundsh/sidebar/explorer.module.css", "._25kxVG_explorer{flex-direction:column;flex:1;min-height:0;display:flex}._25kxVG_explorerBody{flex:1;min-height:0;padding:4px 8px 8px;scroll-padding-bottom:36px;overflow:hidden auto}._25kxVG_explorerRow{box-sizing:border-box;width:100%;max-width:100%;height:28px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;white-space:nowrap;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;display:flex;position:relative}._25kxVG_explorerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_explorerRowSelected{background:var(--dsw-alias-interactive-bg-active)}._25kxVG_explorerRowSelected:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}._25kxVG_explorerGitName[data-git-tone=modified]{color:var(--dsw-alias-state-warn-primary)}._25kxVG_explorerGitName[data-git-tone=added],._25kxVG_explorerGitName[data-git-tone=untracked]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=deleted]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerGitName[data-git-tone=renamed]{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerGitName[data-git-tone=copied]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=conflict]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerDirDot{color:var(--dsw-alias-state-business-primary);flex:none}._25kxVG_explorerDirChanged{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRowRevealed{background:var(--dsw-alias-state-business-tertiary)}._25kxVG_explorerRowRevealed+._25kxVG_explorerRowRevealed{border-top-left-radius:0;border-top-right-radius:0}._25kxVG_explorerRowRevealedNext{border-bottom-right-radius:0;border-bottom-left-radius:0}._25kxVG_explorerDir{font:var(--dsw-font-xxs-strong-12)}._25kxVG_explorerHidden{opacity:.45}._25kxVG_explorerSymlink{color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerBroken ._25kxVG_explorerName{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerName{text-overflow:ellipsis;white-space:nowrap;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0;overflow:hidden}._25kxVG_explorerRenaming{cursor:text}._25kxVG_explorerRenameInput{box-sizing:border-box;border:1px solid var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-1);min-width:0;height:22px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:3px;flex:auto;padding:0 6px}._25kxVG_explorerRenameInput:focus{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}._25kxVG_explorerActionError{box-sizing:border-box;border:1px solid var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);border-radius:8px;align-items:flex-start;gap:6px;width:100%;margin-bottom:4px;padding:6px 8px;display:flex}._25kxVG_explorerActionErrorText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);flex:auto}._25kxVG_explorerSelectionBar{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-top:4px;padding:2px 8px;display:flex;position:sticky;bottom:0}._25kxVG_explorerSelectionText{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);flex:auto;overflow:hidden}._25kxVG_explorerSelectionActions{flex-wrap:wrap;flex:none;justify-content:flex-end;gap:4px;max-width:72%;display:flex}._25kxVG_explorerAppIcon{object-fit:contain;width:14px;height:14px;display:block}._25kxVG_explorerHiddenPane{display:none}._25kxVG_explorerRef,._25kxVG_explorerCopied{margin-left:auto}._25kxVG_explorerRef{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);height:24px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:999px;flex:none;align-items:center;padding:0 8px;display:none}._25kxVG_explorerRef:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_explorerRow:hover ._25kxVG_explorerRef,._25kxVG_explorerRow:focus-within ._25kxVG_explorerRef{display:inline-flex}._25kxVG_explorerCopied{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerAction{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:hover ._25kxVG_explorerAction,._25kxVG_explorerRow:focus-within ._25kxVG_explorerAction{display:inline-flex}._25kxVG_explorerMenuButton{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:focus-visible ._25kxVG_explorerMenuButton{display:inline-flex}@media (hover:hover){._25kxVG_explorerRow:hover ._25kxVG_explorerMenuButton{display:inline-flex}}._25kxVG_explorerError{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);cursor:default}@keyframes _25kxVG_dsh-row-in{0%{opacity:0}}._25kxVG_explorerEmpty{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);text-align:center;padding:16px}._25kxVG_explorerRowDropTarget{background:var(--dsw-alias-interactive-bg-hover-accent);outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px}._25kxVG_editorTreePanel{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;position:relative}._25kxVG_editorTreePanelFull{flex:1}._25kxVG_editorTreeSearch{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:6px;padding:6px 8px;display:flex}[data-dsh-native-tab-host] ._25kxVG_editorTreeSearch{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);height:38px;padding:0 8px}._25kxVG_editorSearchInput{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;flex:1;padding:0 10px}._25kxVG_editorSearchInput:focus{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}._25kxVG_editorSearchHint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);padding:8px 12px}._25kxVG_editorSearchResult{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;line-height:28px;display:flex;overflow:hidden}._25kxVG_editorSearchResultDir{color:var(--dsw-alias-label-secondary)}._25kxVG_editorSearchResultLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}._25kxVG_editorSearchResult:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_uploadDropMask{z-index:1001;pointer-events:none;background:color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);position:fixed;inset:0}._25kxVG_uploadDropZone{z-index:1002;pointer-events:none;border:2px dashed var(--dsw-alias-border-l2);background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);border-radius:8px;justify-content:center;align-items:flex-start;padding:12px;display:flex;position:fixed}._25kxVG_uploadDropHero{flex-direction:column;align-items:center;gap:8px;max-width:100%;padding-top:8px;display:flex}._25kxVG_uploadDropZonePill{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);max-width:100%;height:28px;box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxxs-11);border-radius:999px;align-items:center;gap:6px;padding:0 12px;display:flex}._25kxVG_uploadDropZoneText{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadDropChatHint{z-index:1003;pointer-events:none;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;padding:24px;display:flex;position:fixed;top:0;bottom:0;left:0}._25kxVG_uploadDropChatCard{text-align:center;max-width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);flex-direction:column;align-items:center;gap:10px;display:flex}._25kxVG_uploadOverlay{z-index:30;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;display:flex;position:absolute;inset:0}._25kxVG_uploadOverlayCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:240px;max-width:min(420px,100% - 48px);box-shadow:var(--dsw-shadow-lv3);border-radius:8px;flex-direction:column;gap:10px;padding:16px;display:flex}._25kxVG_uploadOverlayTitle{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);align-items:center;gap:6px;display:flex}._25kxVG_uploadOverlayTitle>svg{flex:none}._25kxVG_uploadOverlayTitle>span{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}._25kxVG_uploadOverlayProgress{background:var(--dsw-alias-border-l2);border-radius:3px;height:6px;overflow:hidden}._25kxVG_uploadOverlayProgressFill{background:var(--dsw-alias-interactive-bg-hover-accent);height:100%;transition:width .15s var(--ds-ease-in-out);border-radius:3px}._25kxVG_uploadOverlayStatus{min-height:1em;font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadOverlayCancel{border:1px solid var(--dsw-alias-border-l2);height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;background:0 0;border-radius:4px;align-self:flex-end;padding:0 12px}._25kxVG_uploadOverlayCancel:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}._25kxVG_uploadOverlayCancel:disabled{opacity:.4;cursor:default}._25kxVG_openWithLabel{align-items:center;gap:8px;width:100%;min-width:0;display:flex}._25kxVG_openWithName{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}._25kxVG_openWithPin{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);cursor:pointer;border-radius:5px;flex:none;justify-content:center;align-items:center;display:inline-flex}._25kxVG_openWithPin:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_openWithPinActive{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRow:focus-visible,._25kxVG_explorerRef:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-1px}@media (prefers-reduced-motion:reduce){._25kxVG_explorerRow{transition:none;animation:none}._25kxVG_uploadDropMask,._25kxVG_uploadDropZone,._25kxVG_uploadDropChatHint,._25kxVG_uploadOverlay{animation:none}}");
+		collectStyle("@bundsh/sidebar/explorer.module.css", "._25kxVG_explorer{flex-direction:column;flex:1;min-height:0;display:flex}._25kxVG_explorerBody{flex:1;min-height:0;padding:4px 8px 8px;scroll-padding-bottom:36px;overflow:hidden auto}._25kxVG_explorerRow{box-sizing:border-box;width:100%;max-width:100%;height:28px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;white-space:nowrap;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;display:flex;position:relative}._25kxVG_explorerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_explorerRowSelected{background:var(--dsw-alias-interactive-bg-active)}._25kxVG_explorerRowSelected:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}._25kxVG_explorerGitName[data-git-tone=modified]{color:var(--dsw-alias-state-warn-primary)}._25kxVG_explorerGitName[data-git-tone=added],._25kxVG_explorerGitName[data-git-tone=untracked]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=deleted]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerGitName[data-git-tone=renamed]{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerGitName[data-git-tone=copied]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=conflict]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerDirDot{color:var(--dsw-alias-state-business-primary);flex:none}._25kxVG_explorerDirChanged{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRowRevealed{background:var(--dsw-alias-state-business-tertiary)}._25kxVG_explorerRowRevealed+._25kxVG_explorerRowRevealed{border-top-left-radius:0;border-top-right-radius:0}._25kxVG_explorerRowRevealedNext{border-bottom-right-radius:0;border-bottom-left-radius:0}._25kxVG_explorerDir{font:var(--dsw-font-xxs-strong-12)}._25kxVG_explorerHidden{opacity:.45}._25kxVG_explorerSymlink{color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerBroken ._25kxVG_explorerName{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerName{text-overflow:ellipsis;white-space:nowrap;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0;overflow:hidden}._25kxVG_explorerRenaming{cursor:text}._25kxVG_explorerRenameInput{box-sizing:border-box;border:1px solid var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-1);min-width:0;height:22px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:3px;flex:auto;padding:0 6px}._25kxVG_explorerRenameInput:focus{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}._25kxVG_explorerActionError{box-sizing:border-box;border:1px solid var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);border-radius:8px;align-items:flex-start;gap:6px;width:100%;margin-bottom:4px;padding:6px 8px;display:flex}._25kxVG_explorerActionErrorText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);flex:auto}._25kxVG_explorerTrashNote{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-bottom:4px;padding:2px 8px;display:flex;position:sticky;top:0}._25kxVG_explorerTrashText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:auto}._25kxVG_trash{flex-direction:column;gap:8px;min-width:0;display:flex}._25kxVG_trashStatus{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary)}._25kxVG_trashStatus:empty{margin-bottom:-8px}._25kxVG_trashList{max-height:50vh;margin:0;padding:0;list-style:none;overflow-y:auto}._25kxVG_trashRow{border-bottom:1px solid var(--dsw-alias-border-l1);flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;padding:6px 2px;display:flex}._25kxVG_trashName{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex-direction:column;flex:200px;display:flex}._25kxVG_trashTime{color:var(--dsw-alias-label-secondary)}._25kxVG_explorerSelectionBar{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-top:4px;padding:2px 8px;display:flex;position:sticky;bottom:0}._25kxVG_explorerSelectionText{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);flex:auto;overflow:hidden}._25kxVG_explorerSelectionActions{flex-wrap:wrap;flex:none;justify-content:flex-end;gap:4px;max-width:72%;display:flex}._25kxVG_explorerAppIcon{object-fit:contain;width:14px;height:14px;display:block}._25kxVG_explorerHiddenPane{display:none}._25kxVG_explorerRef,._25kxVG_explorerCopied{margin-left:auto}._25kxVG_explorerRef{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);height:24px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:999px;flex:none;align-items:center;padding:0 8px;display:none}._25kxVG_explorerRef:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_explorerRow:hover ._25kxVG_explorerRef,._25kxVG_explorerRow:focus-within ._25kxVG_explorerRef{display:inline-flex}._25kxVG_explorerCopied{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerAction{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:hover ._25kxVG_explorerAction,._25kxVG_explorerRow:focus-within ._25kxVG_explorerAction{display:inline-flex}._25kxVG_explorerMenuButton{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:focus-visible ._25kxVG_explorerMenuButton{display:inline-flex}@media (hover:hover){._25kxVG_explorerRow:hover ._25kxVG_explorerMenuButton{display:inline-flex}}._25kxVG_explorerError{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);cursor:default}@keyframes _25kxVG_dsh-row-in{0%{opacity:0}}._25kxVG_explorerEmpty{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);text-align:center;padding:16px}._25kxVG_explorerRowDropTarget{background:var(--dsw-alias-interactive-bg-hover-accent);outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px}._25kxVG_editorTreePanel{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;position:relative}._25kxVG_editorTreePanelFull{flex:1}._25kxVG_editorTreeSearch{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:6px;padding:6px 8px;display:flex}[data-dsh-native-tab-host] ._25kxVG_editorTreeSearch{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);height:38px;padding:0 8px}._25kxVG_editorSearchInput{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;flex:1;padding:0 10px}._25kxVG_editorSearchInput:focus{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}._25kxVG_editorSearchHint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);padding:8px 12px}._25kxVG_editorSearchResult{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;line-height:28px;display:flex;overflow:hidden}._25kxVG_editorSearchResultDir{color:var(--dsw-alias-label-secondary)}._25kxVG_editorSearchResultLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}._25kxVG_editorSearchResult:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_uploadDropMask{z-index:1001;pointer-events:none;background:color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);position:fixed;inset:0}._25kxVG_uploadDropZone{z-index:1002;pointer-events:none;border:2px dashed var(--dsw-alias-border-l2);background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);border-radius:8px;justify-content:center;align-items:flex-start;padding:12px;display:flex;position:fixed}._25kxVG_uploadDropHero{flex-direction:column;align-items:center;gap:8px;max-width:100%;padding-top:8px;display:flex}._25kxVG_uploadDropZonePill{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);max-width:100%;height:28px;box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxxs-11);border-radius:999px;align-items:center;gap:6px;padding:0 12px;display:flex}._25kxVG_uploadDropZoneText{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadDropChatHint{z-index:1003;pointer-events:none;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;padding:24px;display:flex;position:fixed;top:0;bottom:0;left:0}._25kxVG_uploadDropChatCard{text-align:center;max-width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);flex-direction:column;align-items:center;gap:10px;display:flex}._25kxVG_uploadOverlay{z-index:30;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;display:flex;position:absolute;inset:0}._25kxVG_uploadOverlayCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:240px;max-width:min(420px,100% - 48px);box-shadow:var(--dsw-shadow-lv3);border-radius:8px;flex-direction:column;gap:10px;padding:16px;display:flex}._25kxVG_uploadOverlayTitle{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);align-items:center;gap:6px;display:flex}._25kxVG_uploadOverlayTitle>svg{flex:none}._25kxVG_uploadOverlayTitle>span{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}._25kxVG_uploadOverlayProgress{background:var(--dsw-alias-border-l2);border-radius:3px;height:6px;overflow:hidden}._25kxVG_uploadOverlayProgressFill{background:var(--dsw-alias-interactive-bg-hover-accent);height:100%;transition:width .15s var(--ds-ease-in-out);border-radius:3px}._25kxVG_uploadOverlayStatus{min-height:1em;font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadOverlayCancel{border:1px solid var(--dsw-alias-border-l2);height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;background:0 0;border-radius:4px;align-self:flex-end;padding:0 12px}._25kxVG_uploadOverlayCancel:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}._25kxVG_uploadOverlayCancel:disabled{opacity:.4;cursor:default}._25kxVG_openWithLabel{align-items:center;gap:8px;width:100%;min-width:0;display:flex}._25kxVG_openWithName{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}._25kxVG_openWithPin{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);cursor:pointer;border-radius:5px;flex:none;justify-content:center;align-items:center;display:inline-flex}._25kxVG_openWithPin:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_openWithPinActive{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRow:focus-visible,._25kxVG_explorerRef:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-1px}@media (prefers-reduced-motion:reduce){._25kxVG_explorerRow{transition:none;animation:none}._25kxVG_uploadDropMask,._25kxVG_uploadDropZone,._25kxVG_uploadDropChatHint,._25kxVG_uploadOverlay{animation:none}}");
 		var explorer_module_css_default = {
 			"dsh-row-in": ["_25kxVG_dsh-row-in"].join(" "),
 			"editorSearchHint": ["_25kxVG_editorSearchHint"].join(" "),
@@ -16107,10 +16143,18 @@ window.__ModuleLoader__.load({
 			"explorerSelectionBar": ["_25kxVG_explorerSelectionBar"].join(" "),
 			"explorerSelectionText": ["_25kxVG_explorerSelectionText"].join(" "),
 			"explorerSymlink": ["_25kxVG_explorerSymlink"].join(" "),
+			"explorerTrashNote": ["_25kxVG_explorerTrashNote"].join(" "),
+			"explorerTrashText": ["_25kxVG_explorerTrashText"].join(" "),
 			"openWithLabel": ["_25kxVG_openWithLabel"].join(" "),
 			"openWithName": ["_25kxVG_openWithName"].join(" "),
 			"openWithPin": ["_25kxVG_openWithPin"].join(" "),
 			"openWithPinActive": ["_25kxVG_openWithPinActive"].join(" "),
+			"trash": ["_25kxVG_trash"].join(" "),
+			"trashList": ["_25kxVG_trashList"].join(" "),
+			"trashName": ["_25kxVG_trashName"].join(" "),
+			"trashRow": ["_25kxVG_trashRow"].join(" "),
+			"trashStatus": ["_25kxVG_trashStatus"].join(" "),
+			"trashTime": ["_25kxVG_trashTime"].join(" "),
 			"uploadDropChatCard": ["_25kxVG_uploadDropChatCard"].join(" "),
 			"uploadDropChatHint": ["_25kxVG_uploadDropChatHint"].join(" "),
 			"uploadDropHero": ["_25kxVG_uploadDropHero"].join(" "),
@@ -16224,6 +16268,145 @@ window.__ModuleLoader__.load({
 					if (ta !== tb) return ta < tb ? -1 : 1;
 				}
 				return compareName(a, b);
+			});
+		}
+		//#endregion
+		//#region src/client/explorer/trash-dialog.tsx
+		function TrashDialog({ scope, onGone, onClose }) {
+			const [items, setItems] = (0, react.useState)(null);
+			const [error, setError] = (0, react.useState)(null);
+			const [done, setDone] = (0, react.useState)("");
+			const [asking, setAsking] = (0, react.useState)(null);
+			const running = (0, react.useRef)(false);
+			const body = (0, react.useRef)(null);
+			const wanted = (0, react.useRef)(null);
+			const fail = (reason) => {
+				setError(reason instanceof Error ? reason.message : String(reason));
+			};
+			(0, react.useEffect)(() => {
+				api.fsTrashList(scope).then(({ items }) => {
+					setItems(items);
+				}, fail);
+			}, [scope]);
+			(0, react.useLayoutEffect)(() => {
+				if (wanted.current === null) return;
+				const target = body.current?.querySelector(`[data-trash-focus="${wanted.current}"]`) ?? body.current;
+				wanted.current = null;
+				target?.focus();
+			});
+			const act = async (item, restored, text) => {
+				if (running.current) return;
+				running.current = true;
+				setError(null);
+				try {
+					await (restored ? api.fsTrashRestore : api.fsTrashDelete)(scope, item.id);
+					const at = items?.indexOf(item) ?? -1;
+					const left = items?.filter((other) => other !== item) ?? [];
+					wanted.current = `restore ${left[Math.min(at, left.length - 1)]?.id}`;
+					setItems(left);
+					setAsking(null);
+					setDone(text);
+					onGone(item, restored);
+				} catch (reason) {
+					fail(reason);
+				} finally {
+					running.current = false;
+				}
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Dialog, {
+				open: true,
+				size: "lg",
+				title: t("trashTitle"),
+				description: t("trashHint"),
+				closeLabel: t("close"),
+				onClose,
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					onClick: onClose,
+					children: t("close")
+				}),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					ref: body,
+					className: explorer_module_css_default.trash,
+					tabIndex: -1,
+					role: "group",
+					"aria-label": t("trashTitle"),
+					children: [
+						error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+							kind: "error",
+							role: "alert",
+							children: error
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							role: "status",
+							className: explorer_module_css_default.trashStatus,
+							children: done
+						}),
+						items === null && error === null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+							kind: "loading",
+							children: t("loading")
+						}),
+						items?.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+							kind: "empty",
+							children: t("trashEmpty")
+						}),
+						items !== null && items.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("ul", {
+							className: explorer_module_css_default.trashList,
+							children: items.map((item) => {
+								const name = visible(baseName$1(item.path));
+								const warning = `trash-warning-${item.id}`;
+								return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("li", {
+									className: explorer_module_css_default.trashRow,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+										className: explorer_module_css_default.trashName,
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: [visible(relativeTo(scope.cwd, item.path)), item.isDir && "/"] }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: explorer_module_css_default.trashTime,
+											id: warning,
+											children: asking === item.id ? t("trashDeleteDesc") : relativeTime(new Date(item.deletedAt).toISOString())
+										})]
+									}), asking === item.id ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+										size: "sm",
+										"data-trash-focus": `cancel ${item.id}`,
+										"aria-describedby": warning,
+										"aria-label": `${t("cancel")}: ${name}`,
+										onClick: () => {
+											wanted.current = `delete ${item.id}`;
+											setAsking(null);
+										},
+										children: t("cancel")
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+										size: "sm",
+										variant: "primary",
+										danger: true,
+										"aria-describedby": warning,
+										"aria-label": `${t("deleteForever")}: ${name}`,
+										onClick: () => {
+											act(item, false, t("trashDeleted", { name }));
+										},
+										children: t("deleteForever")
+									})] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+										size: "sm",
+										"data-trash-focus": `restore ${item.id}`,
+										"aria-label": `${t("restore")}: ${name}`,
+										onClick: () => {
+											act(item, true, t("restored", { name }));
+										},
+										children: t("restore")
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+										size: "sm",
+										variant: "ghost",
+										"data-trash-focus": `delete ${item.id}`,
+										"aria-label": `${t("deleteForever")}: ${name}`,
+										onClick: () => {
+											wanted.current = `cancel ${item.id}`;
+											setAsking(item.id);
+										},
+										children: t("deleteForever")
+									})] })]
+								}, item.id);
+							})
+						})
+					]
+				})
 			});
 		}
 		//#endregion
@@ -16877,6 +17060,10 @@ window.__ModuleLoader__.load({
 			const [confirmDeleteSelected, setConfirmDeleteSelected] = (0, react.useState)(null);
 			const [deletingSelected, setDeletingSelected] = (0, react.useState)(false);
 			const [actionError, setActionError] = (0, react.useState)(null);
+			const [trashNote, setTrashNote] = (0, react.useState)(null);
+			const restoringRef = (0, react.useRef)(false);
+			const [confirmForever, setConfirmForever] = (0, react.useState)(null);
+			const [trashOpen, setTrashOpen] = (0, react.useState)(null);
 			const runningFileActionsRef = (0, react.useRef)(/* @__PURE__ */ new Set());
 			const [loadError, setLoadError] = (0, react.useState)(null);
 			const [selected, setSelected] = (0, react.useState)(() => /* @__PURE__ */ new Set());
@@ -17280,6 +17467,9 @@ window.__ModuleLoader__.load({
 				newFolderRef.current = null;
 				setConfirmDelete(null);
 				setConfirmDeleteSelected(null);
+				setConfirmForever(null);
+				setTrashNote(null);
+				setTrashOpen(null);
 				setDeletingSelected(false);
 				scopeGenRef.current += 1;
 				setActionError(null);
@@ -17295,10 +17485,55 @@ window.__ModuleLoader__.load({
 			const copySelectedPaths = (0, react.useCallback)(() => {
 				(0, _deepseek_ai_dsh_client_ui_primitives_client.writeClipboard)([...selectedRef.current].join("\n"));
 			}, []);
-			const performDelete = (target) => {
+			const noteTrashed = (items, scope) => {
+				setTrashNote({
+					text: items.length === 1 ? t("trashed", { name: baseName(items[0].path) }) : t("trashedMany", { count: items.length }),
+					items,
+					scope
+				});
+			};
+			const restoreNoted = async () => {
+				if (trashNote === null || restoringRef.current || !sameScope(trashNote.scope, scopeOf(propsRef.current))) return;
+				const { items, scope } = trashNote;
+				const generation = scopeGenRef.current;
+				const parent = parentOf(items[0].path);
+				rowElement(parent)?.focus({ preventScroll: true });
+				restoringRef.current = true;
+				setActionError(null);
+				let back = 0;
+				let failure;
+				try {
+					for (const { id } of items) {
+						await api.fsTrashRestore(scope, id);
+						back++;
+					}
+				} catch (error) {
+					failure = error instanceof Error ? error.message : String(error);
+				} finally {
+					restoringRef.current = false;
+				}
+				if (generation !== scopeGenRef.current) return;
+				retryDirs([...new Set(items.slice(0, back).map(({ path }) => parentOf(path)))]);
+				if (failure !== void 0) {
+					setActionError(failure);
+					setTrashNote({
+						...trashNote,
+						items: items.slice(back)
+					});
+					return;
+				}
+				setTrashNote({
+					text: items.length === 1 ? t("restored", { name: baseName(items[0].path) }) : t("restoredMany", { count: items.length }),
+					items: [],
+					scope
+				});
+				if (parent !== scope.cwd && !expandedSetRef.current.has(parent)) propsRef.current.onToggle(parent);
+				wantRow(items[0].path, parent);
+			};
+			const performDelete = (target, permanent = false) => {
 				if (!sameScope(target.scope, scopeOf(propsRef.current))) return;
 				const generation = scopeGenRef.current;
-				api.fsRemove(target.scope, target.path).then(() => {
+				api.fsRemove(target.scope, target.path, permanent).then(({ trashId }) => {
 					if (generation !== scopeGenRef.current) return;
 					setActionError(null);
 					const next = rowAfterRemoval(treeRowsRef.current, [target.path]);
@@ -17307,8 +17542,19 @@ window.__ModuleLoader__.load({
 					onPathDeleted?.(target.path, target.isDir);
 					anchorRef.current = null;
 					setSelection(/* @__PURE__ */ new Set());
+					if (trashId !== void 0) noteTrashed([{
+						id: trashId,
+						path: target.path
+					}], target.scope);
 				}).catch((error) => {
 					if (generation !== scopeGenRef.current) return;
+					if (error instanceof SidebarApiError && error.code === "trash-unavailable") {
+						setConfirmForever({
+							targets: [target],
+							scope: target.scope
+						});
+						return;
+					}
 					setActionError(error instanceof Error ? error.message : String(error));
 				});
 			};
@@ -17636,7 +17882,7 @@ window.__ModuleLoader__.load({
 				newFileRef.current = null;
 				setNewFile(null);
 			};
-			const performBatchDelete = (armed) => {
+			const performBatchDelete = (armed, permanent = false) => {
 				const live = propsRef.current;
 				if (live.cwd === void 0 || deletingSelected) return;
 				if (!sameScope(armed, scopeOf(live))) {
@@ -17651,11 +17897,22 @@ window.__ModuleLoader__.load({
 				setDeletingSelected(true);
 				(async () => {
 					const removed = [];
+					const trashed = [];
+					const refused = [];
 					for (const path of paths) {
 						try {
-							await api.fsRemove(armed, path);
+							const { trashId } = await api.fsRemove(armed, path, permanent);
+							if (trashId !== void 0) trashed.push({
+								id: trashId,
+								path
+							});
 						} catch (error) {
 							if (generation !== scopeGenRef.current) return;
+							if (error instanceof SidebarApiError && error.code === "trash-unavailable") {
+								refused.push(path);
+								continue;
+							}
+							if (trashed.length > 0) noteTrashed(trashed, armed);
 							setActionError(error instanceof Error ? error.message : String(error));
 							const next = new Set(selectedRef.current);
 							for (const done of removed) next.delete(done);
@@ -17671,6 +17928,18 @@ window.__ModuleLoader__.load({
 					}
 					if (generation !== scopeGenRef.current) return;
 					setDeletingSelected(false);
+					if (trashed.length > 0) noteTrashed(trashed, armed);
+					if (refused.length > 0) {
+						setSelection(new Set(refused));
+						setConfirmForever({
+							targets: refused.map((path) => ({
+								path,
+								isDir: kindRef.current.get(path) ?? false
+							})),
+							scope: armed
+						});
+						return;
+					}
 					if (next !== void 0) wantRow(next, paths[0]);
 					clearSelection();
 				})();
@@ -18314,6 +18583,33 @@ window.__ModuleLoader__.load({
 								}
 							})]
 						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: clsx(trashNote !== null && explorer_module_css_default.explorerTrashNote),
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									role: "status",
+									className: explorer_module_css_default.explorerTrashText,
+									children: trashNote?.text
+								}),
+								trashNote !== null && trashNote.items.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+									size: "sm",
+									variant: "ghost",
+									onClick: () => {
+										restoreNoted();
+									},
+									children: t("restore")
+								}),
+								trashNote !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+									size: "sm",
+									label: t("dismiss"),
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCloseFillRegular, { size: 14 }),
+									onClick: () => {
+										rowElement(tabStop ?? root)?.focus({ preventScroll: true });
+										setTrashNote(null);
+									}
+								})
+							]
+						}),
 						loadError !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 							kind: "warn",
 							tone: "inline",
@@ -18505,7 +18801,15 @@ window.__ModuleLoader__.load({
 									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconTrashOutlineRegular, { size: 14 }),
 									danger: true
 								}
-							] : []
+							] : [],
+							...rowMenu !== null && rowMenu.path === cwd ? [{
+								id: "trash-sep",
+								type: "separator"
+							}, {
+								id: "trash",
+								label: t("trashOpen"),
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconTrashOutlineRegular, { size: 14 })
+							}] : []
 						],
 						onSelect: (id) => {
 							const target = rowMenu;
@@ -18587,6 +18891,12 @@ window.__ModuleLoader__.load({
 								});
 								return;
 							}
+							if (id === "trash") {
+								const armed = scopeOf(propsRef.current);
+								rowElement(target.path)?.focus({ preventScroll: true });
+								setTrashOpen(armed ?? null);
+								return;
+							}
 							if (id === "delete") {
 								const armed = scopeOf(propsRef.current);
 								if (armed === void 0) return;
@@ -18645,6 +18955,37 @@ window.__ModuleLoader__.load({
 						},
 						onClose: () => {
 							setConfirmDeleteSelected(null);
+						}
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
+						open: confirmForever !== null,
+						title: confirmForever === null ? "" : confirmForever.targets.length === 1 ? t("deleteForeverTitle", { name: baseName(confirmForever.targets[0].path) }) : t("deleteForeverManyTitle", { count: confirmForever.targets.length }),
+						description: t("deleteForeverDesc"),
+						confirmLabel: t("deleteForever"),
+						cancelLabel: t("cancel"),
+						danger: true,
+						onConfirm: () => {
+							if (confirmForever === null) return;
+							const { targets, scope } = confirmForever;
+							setConfirmForever(null);
+							if (targets.length === 1) performDelete({
+								...targets[0],
+								scope
+							}, true);
+							else performBatchDelete(scope, true);
+						},
+						onClose: () => {
+							setConfirmForever(null);
+						}
+					}),
+					trashOpen !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TrashDialog, {
+						scope: trashOpen,
+						onGone: (item, restored) => {
+							if (trashNote?.items.some(({ id }) => id === item.id) === true) setTrashNote(null);
+							if (restored && sameScope(trashOpen, scopeOf(propsRef.current))) retryDir(parentOf(item.path));
+						},
+						onClose: () => {
+							setTrashOpen(null);
 						}
 					})
 				]

@@ -24,6 +24,7 @@ import { createMediaCaches } from './host/media/media-cache.ts'
 import { useHookApprovals, useSandbox } from './host/git/guard.ts'
 import { HookApprovals } from './host/git/hooks.ts'
 import { AgentOpenRegistry } from './host/routes/agent-opens.ts'
+import { FileTrash } from './host/fs/trash.ts'
 import { buildApi } from './host/routes/api-dispatch.ts'
 import { mediaTypeForPath, registerSidebarRoutes } from './host/routes/http-routes.ts'
 import { bindSidebarSettingsFace } from './host/settings-face.ts'
@@ -139,7 +140,10 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // One catalogue cache per mount: the API reads it, teardown clears it.
   const mediaCaches = createMediaCaches()
   ctx.effect(() => () => mediaCaches.catalogue.clear(), 'bundsh-sidebar: media cache')
-  const api = buildApi(ctx, resolved, settings.getSettings, archiveTasks, mediaCaches)
+  const trash = new FileTrash(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'sidebar', 'trash'))
+  // Not awaited: an old item must not hold up the start.
+  void trash.expire()
+  const api = buildApi(ctx, resolved, settings.getSettings, archiveTasks, mediaCaches, trash)
 
   registerSidebarRoutes({
     ctx,

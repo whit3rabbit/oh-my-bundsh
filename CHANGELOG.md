@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- What you delete in the **Files** tab goes to a trash, and **Restore** brings it back. Open the menu of the top folder and choose **Recently deleted…** to see what you deleted in the last 30 days, restore it or delete it permanently. Before, each delete was permanent
+
 ## [0.0.10] - 2027-01-02
 
 A security fix for remote MCP servers that are set up with a key. Update if you use one.

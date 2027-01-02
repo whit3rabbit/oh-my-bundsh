@@ -26,6 +26,7 @@ import { createWriteStream } from 'node:fs'
 import { access, chmod, link, lstat, mkdir, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { WRITE_BODY_GUARD_BYTES } from '../../shared/editor-limits.ts'
+import type { FileTrash } from './trash.ts'
 import { SidebarError } from '../wire.ts'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
 import { resolveTarget } from './path-security.ts'
@@ -266,7 +267,7 @@ async function realTarget(path: string): Promise<string> {
  * An agent that may only write to the workspace could swap an open file, or a folder above it, for a link, and have the
  * user's save put its text into a file outside. So no link in the workspace is followed out of it.
  */
-async function saveTarget(cwd: string, absolute: string): Promise<string> {
+export async function saveTarget(cwd: string, absolute: string): Promise<string> {
   // A link to nothing is replaced, as there is no file to keep.
   const target = await realTarget(absolute)
   const root = requireAbsolute(cwd)
@@ -455,7 +456,7 @@ async function isWorkspaceRoot(target: string, root: string): Promise<boolean> {
 }
 
 /** Whether something has this name, a link to nothing included. */
-async function pathTaken(target: string): Promise<boolean> {
+export async function pathTaken(target: string): Promise<boolean> {
   return lstat(target).then(() => true, () => false)
 }
 
@@ -680,18 +681,21 @@ export interface WorkspaceRemoveInput {
   cwd: string
   /** Absolute path of the row as the tree displays it (may be a symlink). */
   path: string
+  /** Where it goes. Without one it is deleted for good. */
+  trash?: FileTrash | undefined
 }
 
 /**
- * Delete one tree row permanently (there is no trash on the host): files are
+ * Delete one tree row, into the trash or permanently: files are
  * unlinked, directories removed recursively, a symlink row unlinks the LINK
  * only (lstat decides, so a link to a directory does not recurse into its
  * target). The workspace root itself is never removable.
  *
- * @throws SidebarError with a wire code for existence and root failures.
+ * @throws SidebarError with a wire code for existence and root failures, and
+ * `trash-unavailable` when nothing was deleted because it cannot go there.
  */
-export async function removeWorkspaceEntry(input: WorkspaceRemoveInput): Promise<{ path: string }> {
-  const { cwd, path } = input
+export async function removeWorkspaceEntry(input: WorkspaceRemoveInput): Promise<{ path: string, trashId?: string }> {
+  const { cwd, path, trash } = input
   const { absolute, realCwd } = resolveEntry(cwd, path)
   if (await isWorkspaceRoot(absolute, realCwd)) {
     throw new SidebarError('fs-error', 'cannot remove the workspace root', 400)
@@ -699,17 +703,22 @@ export async function removeWorkspaceEntry(input: WorkspaceRemoveInput): Promise
   // Refuse deleting through a symlinked parent that points outside the workspace,
   // while still allowing deletion of the symlink entry itself.
   await saveTarget(cwd, dirname(absolute))
+  let trashId: string | undefined
   try {
     const info = await lstat(absolute)
-    if (info.isDirectory())
+    if (trash !== undefined)
+      trashId = await trash.put(absolute, cwd)
+    else if (info.isDirectory())
       await rm(absolute, { recursive: true })
     else await unlink(absolute)
   }
   catch (error) {
+    if (error instanceof SidebarError)
+      throw error
     throw new SidebarError('fs-error', `cannot remove "${path}": ${error instanceof Error
       ? error.message
       : String(error)}`, 400)
   }
   invalidateDirectoryCache(dirname(absolute))
-  return { path: absolute }
+  return { path: absolute, ...(trashId === undefined ? {} : { trashId }) }
 }

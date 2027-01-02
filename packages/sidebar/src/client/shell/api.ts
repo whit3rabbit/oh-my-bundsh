@@ -35,6 +35,15 @@ export class SidebarApiError extends Error {
 }
 
 /** Explorer row (host fs-tree shape). */
+/** One entry of the trash: a file, folder or link that the user deleted in the Files tab. */
+export interface TrashItem {
+  id: string
+  /** Where it was, and where it goes back to. */
+  path: string
+  isDir: boolean
+  deletedAt: number
+}
+
 export interface FsEntry {
   name: string
   path: string
@@ -552,11 +561,21 @@ export const api = {
   fsRename: (scope: SessionScope, path: string, name: string) =>
     call<{ path: string }>('fs.rename', scopePayload(scope, { path, name })),
   /**
-   * Permanently delete one tree row (recursive for directories; a symlink
-   *  row unlinks the link only). The UI confirms before calling this.
+   * Delete one tree row (recursive for directories; a symlink row takes the
+   *  link only). It goes to the trash, or refuses with code
+   *  `trash-unavailable` when it cannot go there and is still in its place.
+   *  `permanent` deletes it for good. The UI confirms before calling this.
    */
-  fsRemove: (scope: SessionScope, path: string) =>
-    call<{ path: string }>('fs.remove', scopePayload(scope, { path })),
+  fsRemove: (scope: SessionScope, path: string, permanent = false) =>
+    call<{ path: string, trashId?: string }>('fs.remove', scopePayload(scope, { path, ...(permanent ? { permanent } : {}) })),
+  /** What was deleted in this project, the newest first. */
+  fsTrashList: (scope: SessionScope) =>
+    call<{ items: TrashItem[] }>('fs.trash.list', scopePayload(scope, {})),
+  /** Put one back. Refuses when something has its name now. */
+  fsTrashRestore: (scope: SessionScope, id: string) =>
+    call<{ path: string, isDir: boolean }>('fs.trash.restore', scopePayload(scope, { id })),
+  fsTrashDelete: (scope: SessionScope, id: string) =>
+    call<object>('fs.trash.delete', scopePayload(scope, { id })),
   /**
    * Create one directory row inside `path` (single-segment name; the server
    *  refuses existing destinations, the workspace root, and — while the fence

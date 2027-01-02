@@ -49,6 +49,7 @@ The trees of **Files**, **Tasks** and **Timeline** are one stop for the Tab key 
 | One of these trees | Left, Right | Close or open what is below the row |
 | Any row | Enter | Open it |
 | A file, a changed file or a commit | Shift+F10 | Open its menu |
+| **Files**, after a delete | Shift+Tab | Go from the tree to **Restore**, which stays until you close it or do something else. Older ones are in the menu of the top folder, under **Recently deleted…** |
 | A diff | Up, Down | Go to another line, to comment on it |
 | Selected text in the editor or a preview | Alt+F10 | Go into the menu for it. Left and Right go through the buttons, and Escape goes back to the text. In a preview, the menu appears only for text selected with a mouse |
 | A Mermaid diagram | **Enlarge** | Opens it large. There, the arrow keys move it, and `+` and `-` change the size |
