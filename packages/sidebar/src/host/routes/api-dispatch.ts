@@ -3,6 +3,7 @@ import type { GitGraphOptions } from '../../shared/git-types.ts'
 import type { ArchiveTasks } from '../archive/archive-route.ts'
 import type { ResolvedSidebarConfig } from '../config.ts'
 import type { SidebarFsEntry } from '../fs/fs-tree.ts'
+import type { FileTrash } from '../fs/trash.ts'
 import type { GitHistoryOptions } from '../git/git-graph.ts'
 import type { LlmServiceFace } from '../git/git-suggest.ts'
 import type { MediaCaches } from '../media/media-cache.ts'
@@ -100,6 +101,7 @@ export function buildApi(
   getSettings: () => SidebarSettingsFace | undefined,
   archiveTasks: ArchiveTasks,
   mediaCaches: MediaCaches,
+  trash: FileTrash,
 ): Record<string, ApiMethod> {
   /**
    * Same-key sharing for the shared cwd path. Every file/Git route below
@@ -378,14 +380,22 @@ export function buildApi(
         throw new SidebarError('bad-request', `relativePaths must be an array of at most ${UPLOAD_CHECK_MAX_PATHS} paths`)
       return { existing: await existingUploadTargets({ cwd, dir: requireString(payload, 'dir'), relativePaths: given }) }
     },
-    // The tree row's delete (permanent — the host has no trash): recursive
-    // for directories, unlinks a symlink row without touching its target.
+    // The tree row's delete: recursive for directories, takes a symlink row
+    // without touching its target. Into the trash, unless the user was told
+    // that it cannot go there and deleted it for good.
     'fs.remove': async (payload) => {
       const { cwd } = await cwdOf(payload)
       return removeWorkspaceEntry({
         cwd,
         path: requireString(payload, 'path'),
+        trash: (payload as { permanent?: unknown }).permanent === true ? undefined : trash,
       })
+    },
+    'fs.trash.list': async payload => ({ items: await trash.list((await cwdOf(payload)).cwd) }),
+    'fs.trash.restore': async payload => trash.restore(requireString(payload, 'id'), (await cwdOf(payload)).cwd),
+    'fs.trash.delete': async (payload) => {
+      await trash.remove(requireString(payload, 'id'), (await cwdOf(payload)).cwd)
+      return {}
     },
     'git.worktrees': async (payload) => {
       const { cwd } = await gitCwdOf(payload)

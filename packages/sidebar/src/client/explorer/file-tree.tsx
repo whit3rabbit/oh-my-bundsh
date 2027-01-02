@@ -103,6 +103,7 @@ import { builtinFileIcon, builtinFolderIcon } from './file-icons.tsx'
 import { compactChain, compactLoadTargets } from './file-tree-compact.ts'
 import { DEFAULT_FILE_TREE_SORT, sortEntries } from './file-tree-sort.ts'
 import { relativeTo, resolveSidebarPath, withoutNested } from './paths.ts'
+import { TrashDialog } from './trash-dialog.tsx'
 import { uploadItemsFromDrop, uploadItemsFromFiles } from './upload.ts'
 import { useDirectoryWatch } from './use-dir-watch.ts'
 
@@ -961,6 +962,13 @@ export function FileTree(props: {
   const [deletingSelected, setDeletingSelected] = useState(false)
   /** The last mutation failure (dismissable strip above the tree). */
   const [actionError, setActionError] = useState<string | null>(null)
+  /** What the last delete or restore did, with the trash entries that **Restore** brings back. */
+  const [trashNote, setTrashNote] = useState<{ text: string, items: readonly { id: string, path: string }[], scope: FsScope } | null>(null)
+  const restoringRef = useRef(false)
+  /** What could not go to the trash, until the user decides whether to delete it for good. */
+  const [confirmForever, setConfirmForever] = useState<{ targets: readonly { path: string, isDir: boolean }[], scope: FsScope } | null>(null)
+  /** The scope of the open list of what was deleted. */
+  const [trashOpen, setTrashOpen] = useState<FsScope | null>(null)
   /** External action runs in flight (`id\u0000path`): a double press fires once. */
   const runningFileActionsRef = useRef(new Set<string>())
   /** A failed re-list that kept the previous rows on screen (hint line). */
@@ -1685,6 +1693,9 @@ export function FileTree(props: {
     newFolderRef.current = null
     setConfirmDelete(null)
     setConfirmDeleteSelected(null)
+    setConfirmForever(null)
+    setTrashNote(null)
+    setTrashOpen(null)
     // A batch walk of the PREVIOUS session may still be in flight: its flag
     // must not lock the new session's bar, and the bump below retires the
     // state it would otherwise settle here.
@@ -1705,6 +1716,55 @@ export function FileTree(props: {
     void writeClipboard([...selectedRef.current].join('\n'))
   }, [])
 
+  const noteTrashed = (items: readonly { id: string, path: string }[], scope: FsScope): void => {
+    setTrashNote({
+      text: items.length === 1 ? t('trashed', { name: baseName(items[0]!.path) }) : t('trashedMany', { count: items.length }),
+      items,
+      scope,
+    })
+  }
+
+  /** Bring back what the last delete took, one at a time. The first failure stops it, and the rest stays on offer. */
+  const restoreNoted = async (): Promise<void> => {
+    if (trashNote === null || restoringRef.current || !sameScope(trashNote.scope, scopeOf(propsRef.current)))
+      return
+    const { items, scope } = trashNote
+    const generation = scopeGenRef.current
+    const parent = parentOf(items[0]!.path)
+    // The button is about to go.
+    rowElement(parent)?.focus({ preventScroll: true })
+    restoringRef.current = true
+    setActionError(null)
+    let back = 0
+    let failure: string | undefined
+    try {
+      for (const { id } of items) {
+        await api.fsTrashRestore(scope, id)
+        back++
+      }
+    }
+    catch (error: unknown) {
+      failure = error instanceof Error ? error.message : String(error)
+    }
+    finally { restoringRef.current = false }
+    if (generation !== scopeGenRef.current)
+      return
+    retryDirs([...new Set(items.slice(0, back).map(({ path }) => parentOf(path)))])
+    if (failure !== undefined) {
+      setActionError(failure)
+      setTrashNote({ ...trashNote, items: items.slice(back) })
+      return
+    }
+    setTrashNote({
+      text: items.length === 1 ? t('restored', { name: baseName(items[0]!.path) }) : t('restoredMany', { count: items.length }),
+      items: [],
+      scope,
+    })
+    if (parent !== scope.cwd && !expandedSetRef.current.has(parent))
+      propsRef.current.onToggle(parent)
+    wantRow(items[0]!.path, parent)
+  }
+
   /**
    * Run the confirmed single-row delete: fs.remove + settle + close tabs.
    *
@@ -1715,13 +1775,14 @@ export function FileTree(props: {
    * absolute path, which the host applies verbatim — it deleted another
    * project's file.
    * @param target - The row awaiting deletion, plus its armed scope.
+   * @param permanent - Not into the trash: the user was told that it cannot go there.
    */
-  const performDelete = (target: { path: string, isDir: boolean, scope: FsScope }): void => {
+  const performDelete = (target: { path: string, isDir: boolean, scope: FsScope }, permanent = false): void => {
     if (!sameScope(target.scope, scopeOf(propsRef.current)))
       return
     const generation = scopeGenRef.current
-    api.fsRemove(target.scope, target.path)
-      .then(() => {
+    api.fsRemove(target.scope, target.path, permanent)
+      .then(({ trashId }) => {
         // A swap mid-flight retires the settle: it is state of the project on
         // screen, which is no longer the one this request ran in.
         if (generation !== scopeGenRef.current)
@@ -1734,10 +1795,16 @@ export function FileTree(props: {
         onPathDeleted?.(target.path, target.isDir)
         anchorRef.current = null
         setSelection(new Set())
+        if (trashId !== undefined)
+          noteTrashed([{ id: trashId, path: target.path }], target.scope)
       })
       .catch((error: unknown) => {
         if (generation !== scopeGenRef.current)
           return
+        if (error instanceof SidebarApiError && error.code === 'trash-unavailable') {
+          setConfirmForever({ targets: [target], scope: target.scope })
+          return
+        }
         setActionError(error instanceof Error
           ? error.message
           : String(error))
@@ -2171,8 +2238,10 @@ export function FileTree(props: {
    * Delete every selected row, ONE AT A TIME (the host refuses nothing here,
    * but a partial batch must be debuggable). The first failure stops the walk
    * and lands in the error strip; already-removed rows settle as they go.
+   * What cannot go to the trash stays selected, and the user is asked about it
+   * at the end.
    */
-  const performBatchDelete = (armed: FsScope): void => {
+  const performBatchDelete = (armed: FsScope, permanent = false): void => {
     const live = propsRef.current
     if (live.cwd === undefined || deletingSelected)
       return
@@ -2194,13 +2263,23 @@ export function FileTree(props: {
     setDeletingSelected(true)
     void (async () => {
       const removed: string[] = []
+      const trashed: { id: string, path: string }[] = []
+      const refused: string[] = []
       for (const path of paths) {
         try {
-          await api.fsRemove(armed, path)
+          const { trashId } = await api.fsRemove(armed, path, permanent)
+          if (trashId !== undefined)
+            trashed.push({ id: trashId, path })
         }
         catch (error: unknown) {
           if (generation !== scopeGenRef.current)
             return
+          if (error instanceof SidebarApiError && error.code === 'trash-unavailable') {
+            refused.push(path)
+            continue
+          }
+          if (trashed.length > 0)
+            noteTrashed(trashed, armed)
           setActionError(error instanceof Error
             ? error.message
             : String(error))
@@ -2222,6 +2301,13 @@ export function FileTree(props: {
       if (generation !== scopeGenRef.current)
         return
       setDeletingSelected(false)
+      if (trashed.length > 0)
+        noteTrashed(trashed, armed)
+      if (refused.length > 0) {
+        setSelection(new Set(refused))
+        setConfirmForever({ targets: refused.map(path => ({ path, isDir: kindRef.current.get(path) ?? false })), scope: armed })
+        return
+      }
       if (next !== undefined)
         wantRow(next, paths[0]!)
       clearSelection()
@@ -3257,6 +3343,24 @@ export function FileTree(props: {
                   />
                 </div>
               )}
+              {/* The status is always there, or a screen reader would not say what appears in it. */}
+              <div className={clsx(trashNote !== null && css.explorerTrashNote)}>
+                <span role="status" className={css.explorerTrashText}>{trashNote?.text}</span>
+                {trashNote !== null && trashNote.items.length > 0 && (
+                  <ActionButton size="sm" variant="ghost" onClick={() => { void restoreNoted() }}>{t('restore')}</ActionButton>
+                )}
+                {trashNote !== null && (
+                  <IconButton
+                    size="sm"
+                    label={t('dismiss')}
+                    icon={<IconCloseFillRegular size={14} />}
+                    onClick={() => {
+                      rowElement(tabStop ?? root)?.focus({ preventScroll: true })
+                      setTrashNote(null)
+                    }}
+                  />
+                )}
+              </div>
               {/* The archive is built host-side, in one pass, while the STATUS
               poll drives `done/total`: the line sits right under the error
               strip (the two CAN coexist — a stale error stays readable while a
@@ -3514,6 +3618,12 @@ export function FileTree(props: {
                 },
               ]
             : []),
+          ...(rowMenu !== null && rowMenu.path === cwd
+            ? [
+                { id: 'trash-sep', type: 'separator' } as MenuEntry,
+                { id: 'trash', label: t('trashOpen'), icon: <IconTrashOutlineRegular size={14} /> },
+              ]
+            : []),
         ]}
         onSelect={(id) => {
           const target = rowMenu
@@ -3608,6 +3718,12 @@ export function FileTree(props: {
             })
             return
           }
+          if (id === 'trash') {
+            const armed = scopeOf(propsRef.current)
+            rowElement(target.path)?.focus({ preventScroll: true })
+            setTrashOpen(armed ?? null)
+            return
+          }
           if (id === 'delete') {
             const armed = scopeOf(propsRef.current)
             if (armed === undefined)
@@ -3641,9 +3757,8 @@ export function FileTree(props: {
         anchor={<span />}
       />
 
-      {/* The single-row delete confirmation: destructive and permanent (no host
-          trash), so it always lands here first — the shared kit dialog, the
-          same shape the git lens uses for discard/revert/cherry-pick. */}
+      {/* The single-row delete confirmation: the shared kit dialog, the same
+          shape the git lens uses for discard/revert/cherry-pick. */}
       <ConfirmDialog
         open={confirmDelete !== null}
         title={confirmDelete === null
@@ -3683,6 +3798,43 @@ export function FileTree(props: {
         }}
         onClose={() => { setConfirmDeleteSelected(null) }}
       />
+
+      {/* What could not go to the trash. Nothing of it was deleted yet. */}
+      <ConfirmDialog
+        open={confirmForever !== null}
+        title={confirmForever === null
+          ? ''
+          : confirmForever.targets.length === 1
+            ? t('deleteForeverTitle', { name: baseName(confirmForever.targets[0]!.path) })
+            : t('deleteForeverManyTitle', { count: confirmForever.targets.length })}
+        description={t('deleteForeverDesc')}
+        confirmLabel={t('deleteForever')}
+        cancelLabel={t('cancel')}
+        danger
+        onConfirm={() => {
+          if (confirmForever === null)
+            return
+          const { targets, scope } = confirmForever
+          setConfirmForever(null)
+          if (targets.length === 1)
+            performDelete({ ...targets[0]!, scope }, true)
+          else performBatchDelete(scope, true)
+        }}
+        onClose={() => { setConfirmForever(null) }}
+      />
+      {trashOpen !== null && (
+        <TrashDialog
+          scope={trashOpen}
+          onGone={(item, restored) => {
+            // The strip may offer the same one.
+            if (trashNote?.items.some(({ id }) => id === item.id) === true)
+              setTrashNote(null)
+            if (restored && sameScope(trashOpen, scopeOf(propsRef.current)))
+              retryDir(parentOf(item.path))
+          }}
+          onClose={() => { setTrashOpen(null) }}
+        />
+      )}
     </div>
   )
 }

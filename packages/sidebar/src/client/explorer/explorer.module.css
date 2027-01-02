@@ -169,6 +169,80 @@
   color: var(--dsw-alias-state-error-primary);
 }
 
+/* Sticky, because the row that was deleted can be far below the top. */
+.explorerTrashNote {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.explorerTrashText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+.trash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trashStatus {
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.trashStatus:empty {
+  /* Without a gap, but still there for screen readers. */
+  margin-bottom: -8px;
+}
+
+.trashList {
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.trashRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.trashName {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+.trashTime {
+  color: var(--dsw-alias-label-secondary);
+}
+
 .explorerSelectionBar {
   position: sticky;
   bottom: 0;

@@ -1,12 +1,13 @@
 /** What runs here has no browser: how the panels look and work is checked by hand. The Git guard has tests/sidebar-git.test.ts. */
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
 import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, renameWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { readText } from '../packages/sidebar/src/host/fs/fs-read.ts'
 import { searchFiles, searchFilesPlain } from '../packages/sidebar/src/host/fs/fs-search.ts'
 import { runEngine, usableEngines } from '../packages/sidebar/src/host/fs/search-engines.ts'
+import { FileTrash } from '../packages/sidebar/src/host/fs/trash.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
 import { contentAfterEdit, diffOf, extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
 import { openWithUrl, resolveOpenWithTargets } from '../packages/sidebar/src/client/explorer/open-with.ts'
@@ -691,4 +692,122 @@ test.skipIf(process.platform === 'win32')('removeWorkspaceEntry refuses deleting
   symlinkSync(outside, join(workspace, 'escape'))
   await expect(removeWorkspaceEntry({ cwd: workspace, path: join(workspace, 'escape/keep.txt') })).rejects.toThrow(/outside the workspace/)
   expect(existsSync(target)).toBe(true)
+})
+
+describe('the trash of the Files tab', () => {
+  const exdev = (async () => { throw Object.assign(new Error('cross-device link'), { code: 'EXDEV' }) }) as never
+  let cwd: string
+  let root: string
+  let trash: FileTrash
+  const remove = async (name: string, into = trash): Promise<string> =>
+    (await removeWorkspaceEntry({ cwd, path: join(cwd, name), trash: into })).trashId as string
+  beforeEach(() => {
+    cwd = temp()
+    root = join(temp(), 'trash')
+    trash = new FileTrash(root)
+    mkdirSync(join(cwd, 'dir/sub'), { recursive: true })
+    writeFileSync(join(cwd, 'dir/sub/run.sh'), 'echo', { mode: 0o755 })
+    writeFileSync(join(cwd, 'a.txt'), 'text')
+    if (process.platform !== 'win32') symlinkSync('dir', join(cwd, 'link'))
+  })
+
+  const names = process.platform === 'win32' ? ['a.txt', 'dir'] : ['a.txt', 'dir', 'link']
+  test.each([['moved', false], ['copied from another disk', true]] as const)('what is %s comes back as it was', async (_, copied) => {
+    const used = copied ? new FileTrash(root, exdev) : trash
+    for (const name of names) {
+      const id = await remove(name, used)
+      expect(existsSync(join(cwd, 'dir/sub/run.sh'))).toBe(name !== 'dir')
+      expect(readdirSync(cwd)).not.toContain(name)
+      expect(await used.list(cwd)).toEqual([{ id, path: join(cwd, name), isDir: name === 'dir', deletedAt: expect.any(Number) }])
+      expect(await used.restore(id, cwd)).toEqual({ path: join(cwd, name), isDir: name === 'dir' })
+      expect(readdirSync(cwd).sort()).toEqual([...names].sort())
+      expect(readdirSync(root)).toEqual([])
+    }
+    expect(readFileSync(join(cwd, 'a.txt'), 'utf8')).toBe('text')
+    if (process.platform === 'win32') return
+    expect(statSync(join(cwd, 'dir/sub/run.sh')).mode & 0o777).toBe(0o755)
+    expect(lstatSync(join(cwd, 'link')).isSymbolicLink()).toBe(true)
+    expect(realpathSync(join(cwd, 'link'))).toBe(realpathSync(join(cwd, 'dir')))
+  })
+
+  test.skipIf(process.platform === 'win32')('nobody else on the computer can read it', async () => {
+    const id = await remove('a.txt')
+    expect([root, join(root, id)].map(path => statSync(path).mode & 0o777)).toEqual([0o700, 0o700])
+    expect(statSync(join(root, id, 'meta.json')).mode & 0o777).toBe(0o600)
+  })
+
+  test('it replaces nothing, and says when the folder is gone', async () => {
+    const id = await remove('a.txt')
+    writeFileSync(join(cwd, 'a.txt'), 'newer')
+    await expect(trash.restore(id, cwd)).rejects.toThrow('already exists')
+    expect(readFileSync(join(cwd, 'a.txt'), 'utf8')).toBe('newer')
+    const inner = await remove('dir/sub/run.sh')
+    await remove('dir')
+    await expect(trash.restore(inner, cwd)).rejects.toThrow('is gone')
+    expect(await trash.list(cwd)).toHaveLength(3)
+  })
+
+  test.skipIf(process.platform === 'win32')('a link that took the place of the folder leads nowhere', async () => {
+    const id = await remove('dir/sub/run.sh')
+    const outside = temp()
+    rmSync(join(cwd, 'dir/sub'), { recursive: true })
+    symlinkSync(outside, join(cwd, 'dir/sub'))
+    await expect(trash.restore(id, cwd)).rejects.toThrow('outside the workspace')
+    expect(readdirSync(outside)).toEqual([])
+  })
+
+  test('another project sees nothing of it, and an id is never a path', async () => {
+    const id = await remove('a.txt')
+    const other = temp()
+    expect(await trash.list(other)).toEqual([])
+    for (const [asked, project] of [[id, other], [`../trash/${id}`, cwd], ['..', cwd], ['', cwd]] as const) {
+      await expect(trash.restore(asked, project)).rejects.toThrow('no longer in the trash')
+      await expect(trash.remove(asked, project)).rejects.toThrow('no longer in the trash')
+    }
+    expect(existsSync(join(root, id, 'item'))).toBe(true)
+  })
+
+  test.skipIf(process.platform === 'win32')('what cannot be copied stays where it is', async () => {
+    const other = new FileTrash(root, exdev)
+    await Bun.$`mkfifo ${join(cwd, 'dir/pipe')}`
+    truncateSync(join(cwd, 'a.txt'), 201 * 1024 * 1024)
+    for (const name of ['dir', 'a.txt']) {
+      await expect(remove(name, other)).rejects.toMatchObject({ code: 'trash-unavailable' })
+      expect(existsSync(join(cwd, name))).toBe(true)
+    }
+    expect(readdirSync(root)).toEqual([])
+    // The user said yes to that.
+    await removeWorkspaceEntry({ cwd, path: join(cwd, 'dir') })
+    expect(existsSync(join(cwd, 'dir'))).toBe(false)
+  })
+
+  test('the trash never goes into itself', async () => {
+    const inside = new FileTrash(join(cwd, 'dir/trash'))
+    const id = await remove('a.txt', inside)
+    for (const name of ['dir', `dir/trash/${id}`]) await expect(remove(name, inside)).rejects.toMatchObject({ code: 'trash-unavailable' })
+    expect(await inside.list(cwd)).toHaveLength(1)
+  })
+
+  test('only what is older than 30 days goes, and a copy that was cut off after one', async () => {
+    const day = 86_400_000
+    const id = await remove('dir')
+    if (process.platform !== 'win32') chmodSync(join(root, id, 'item/sub'), 0o555)
+    await trash.expire(Date.now() + 29 * day)
+    expect(readdirSync(root)).toEqual([id])
+    mkdirSync(join(root, `${Date.now()}-${crypto.randomUUID()}`, 'copy'), { recursive: true })
+    await trash.expire()
+    expect(readdirSync(root)).toHaveLength(2)
+    expect(await trash.list(cwd)).toHaveLength(1)
+    await trash.expire(Date.now() + 2 * day)
+    expect(readdirSync(root)).toEqual([id])
+    await trash.expire(Date.now() + 31 * day)
+    expect(readdirSync(root)).toEqual([])
+  })
+
+  test('the page can delete one for good', async () => {
+    const id = await remove('dir')
+    await trash.remove(id, cwd)
+    expect(readdirSync(root)).toEqual([])
+    await expect(trash.restore(id, cwd)).rejects.toThrow('no longer in the trash')
+  })
 })

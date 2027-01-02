@@ -15,6 +15,9 @@ let root: { render(node: unknown): void, unmount(): void }
 /** Every file, and every folder with a slash at the end. */
 let files: string[]
 let calls: { method: string, path: string, name?: string }[]
+/** What is in the trash, and what cannot go there. */
+let trash: { id: string, path: string, isDir: boolean, deletedAt: number, held: string[] }[]
+let tooLarge: string[]
 let opened: string[]
 let referenced: string[]
 /** How often the row of a path was rendered: the tree asks for its icon each time. */
@@ -27,13 +30,28 @@ const list = (folder: string): object => {
     .sort((a, b) => Number(b.isDir) - Number(a.isDir) || (a.name < b.name ? -1 : 1))
   return { path: folder, entries, truncated: false }
 }
-const answer = (method: string, { path, paths, name }: { path: string, paths: string[], name: string }): unknown => {
+const answer = (method: string, { path, paths, name, id, permanent }: { path: string, paths: string[], name: string, id: string, permanent?: boolean }): unknown => {
   if (method === 'fs.trees') return { levels: paths.map(list) }
+  if (method === 'fs.trash.list') return { items: trash.map(({ held, ...item }) => item).reverse() }
+  if (method.startsWith('fs.trash.')) {
+    const item = trash.find(item => item.id === id)!
+    trash = trash.filter(other => other !== item)
+    if (method === 'fs.trash.restore') files.push(...item.held)
+    calls.push({ method, path: item.path })
+    return item
+  }
   if (!/^fs\.(?:rename|remove|mkdir|createFile)$/.test(method)) return { isRepo: false, entries: [], repositories: [], diff: '' }
-  calls.push({ method, path, ...name === undefined ? {} : { name } })
+  if (method === 'fs.remove' && tooLarge.includes(path) && permanent !== true) throw new Error('trash-unavailable')
+  calls.push({ method: permanent === true ? 'for good' : method, path, ...name === undefined ? {} : { name } })
   const target = method === 'fs.rename' ? `${path.slice(0, path.lastIndexOf('/'))}/${name}` : `${path}/${name}`
   if (method === 'fs.rename') files = files.map(file => file === path || file.startsWith(`${path}/`) ? target + file.slice(path.length) : file)
-  else if (method === 'fs.remove') files = files.filter(file => file !== path && !file.startsWith(`${path}/`))
+  else if (method === 'fs.remove') {
+    const held = files.filter(file => file === path || file.startsWith(`${path}/`))
+    files = files.filter(file => !held.includes(file))
+    if (permanent === true) return { path }
+    trash.push({ id: `id-${path}`, path, isDir: !held.includes(path), deletedAt: Date.now(), held })
+    return { path, trashId: `id-${path}` }
+  }
   else files.push(method === 'fs.mkdir' ? `${target}/` : target)
   return { path: target }
 }
@@ -44,8 +62,13 @@ beforeAll(async () => {
     outer[name] = Object.getOwnPropertyDescriptor(globalThis, name)
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === 'window' ? page : page[name] })
   }
-  globalThis.fetch = (async (url: string, init: { body: string }) =>
-    Response.json({ ok: true, value: answer(new URL(url).pathname.split('/').pop() as string, JSON.parse(init.body)) })) as unknown as typeof fetch
+  globalThis.fetch = (async (url: string, init: { body: string }) => {
+    try {
+      return Response.json({ ok: true, value: answer(new URL(url).pathname.split('/').pop() as string, JSON.parse(init.body)) })
+    } catch (error) {
+      return Response.json({ ok: false, error: { code: (error as Error).message, message: 'refused' } }, { status: 409 })
+    }
+  }) as unknown as typeof fetch
   const { outputs } = await Bun.build({
     entrypoints: ['bundsh-test-entry'], format: 'cjs', target: 'browser', define: { 'process.env.NODE_ENV': '"production"' },
     external: ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives/client'],
@@ -97,6 +120,8 @@ afterAll(() => {
 beforeEach(() => {
   files = ['/w/dir/a.txt', '/w/dir/b.txt', '/w/one.txt', '/w/two.txt']
   calls = []
+  trash = []
+  tooLarge = []
   opened = []
   referenced = []
   rendered = {}
@@ -288,6 +313,103 @@ describe('the file tree', () => {
     await remove()
     expect(at()).toBe('/w/dir')
     expect(calls.map(({ path }) => path)).toEqual(['/w/one.txt', '/w/two.txt'])
+  })
+
+  const button = (name: string): any => all('button').find(element => (element.getAttribute('aria-label') ?? element.textContent) === name)
+  const use = async (name: string): Promise<void> => {
+    button(name).focus()
+    await press('Enter')
+  }
+  const said = (): string[] => all('[role=status]').map(element => element.textContent)
+  const confirm = async (): Promise<void> => {
+    await until(() => all('[role=dialog]').length)
+    all('[role=dialog] button').at(-1).focus()
+    await press('Enter')
+  }
+
+  test('what was deleted comes back with the keyboard, and the focus is on it', async () => {
+    await show()
+    // There before there is anything to say, or a screen reader would miss it.
+    expect(said()).toEqual([''])
+    await press('End')
+    await choose('delete')
+    await confirm()
+    await until(() => !row('/w/two.txt') && at() === '/w/one.txt')
+    expect(said()).toEqual(['Moved "two.txt" to the trash.'])
+    await use('Restore')
+    await until(() => at() === '/w/two.txt')
+    expect(said()).toEqual(['Restored "two.txt".'])
+    expect(button('Restore')).toBeUndefined()
+    await use('Dismiss')
+    expect(said()).toEqual([''])
+    expect(at()).toBe('/w/two.txt')
+  })
+
+  test('a selection comes back with one key', async () => {
+    await show()
+    await press('ArrowDown')
+    await press('Enter', { metaKey: true })
+    await press('End')
+    await press('Enter', { metaKey: true })
+    await use('Delete selected')
+    await confirm()
+    await until(() => !row('/w/dir') && !row('/w/two.txt'))
+    expect(said()).toEqual(['Moved 2 items to the trash.'])
+    await use('Restore')
+    await until(() => row('/w/dir') && row('/w/two.txt') && at())
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual(['fs.remove /w/dir', 'fs.remove /w/two.txt', 'fs.trash.restore /w/dir', 'fs.trash.restore /w/two.txt'])
+  })
+
+  test('what cannot go to the trash is deleted only after a second question', async () => {
+    tooLarge = ['/w/dir', '/w/one.txt']
+    await show()
+    await press('ArrowDown')
+    await press('Enter', { metaKey: true })
+    await press('End')
+    await press('Enter', { shiftKey: true })
+    await use('Delete selected')
+    await confirm()
+    await until(() => button('Delete permanently'))
+    expect(calls.map(({ path }) => path)).toEqual(['/w/two.txt'])
+    expect(all('[role=dialog]')[0].textContent).toContain('cannot be undone')
+    await use('Cancel')
+    expect(files).toContain('/w/dir/a.txt')
+    expect(all('[aria-selected=true]').map(element => element.dataset.dshTreePath)).toEqual(['/w/dir', '/w/one.txt'])
+    await use('Delete selected')
+    await confirm()
+    await until(() => button('Delete permanently'))
+    await use('Delete permanently')
+    await until(() => !row('/w/dir') && !row('/w/one.txt') && at())
+    expect(calls.slice(1).map(({ method, path }) => `${method} ${path}`)).toEqual(['for good /w/dir', 'for good /w/one.txt'])
+  })
+
+  test('the list of what was deleted works with the keyboard, and asks before it deletes for good', async () => {
+    await show()
+    for (const path of ['/w/two.txt', '/w/one.txt']) {
+      await press('End')
+      await choose('delete')
+      await confirm()
+      await until(() => files.length + trash.length === 4 && !all('[role=dialog]').length && at() && at() !== path)
+    }
+    await press('Home')
+    await choose('trash')
+    await until(() => button('Restore: one.txt'))
+    await use('Delete permanently: one.txt')
+    expect(active().getAttribute('aria-label')).toBe('Cancel: one.txt')
+    expect(page.document.getElementById(active().getAttribute('aria-describedby')).textContent).toContain('cannot be undone')
+    await press('Enter')
+    expect(active().getAttribute('aria-label')).toBe('Delete permanently: one.txt')
+    expect(trash).toHaveLength(2)
+    await press('Enter')
+    await use('Delete permanently: one.txt')
+    await until(() => active()?.getAttribute('aria-label') === 'Restore: two.txt')
+    expect(said()).toContain('Permanently deleted "one.txt".')
+    await press('Enter')
+    await until(() => row('/w/two.txt') && !button('Restore: two.txt'))
+    expect(active().getAttribute('role')).toBe('group')
+    expect(trash).toEqual([])
+    await use('Close')
+    expect(all('[role=dialog]')).toEqual([])
   })
 
   test('without the row that had the focus, the Tab key still gets in', async () => {

@@ -21,6 +21,7 @@ export type SidebarErrorCode
     | 'fs-error'
     | 'fs-directory'
     | 'fs-conflict'
+    | 'trash-unavailable'
     | 'git-error'
     | 'git-hooks'
     | 'graph-stale'
