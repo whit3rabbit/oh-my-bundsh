@@ -1,15 +1,15 @@
 {
   "repository": "whit3rabbit/dsh-bun",
-  "tag": "v0.4.1-alpha.2-bun1.5.0-privacy",
+  "tag": "v0.4.1-alpha.2-bun1.5.0-r2-privacy",
   "platforms": {
-    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "c4fafd2a106bf5cf045cc2ccd7c4ebd2e12bc09a28edfa1ea237d03490e36beb",
-      "desktop": { "asset": "dsh-desktop-aarch64-apple-darwin", "sha256": "8601185ee6b2fcfe36b123536165519b6b6b21d26b19b8c8443b1bd3168bb2d1" } },
-    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "81a5889769a8a015a5942584b4f4ed5bd3f07f24bd4f9e3fe1f9c0db28354ea1",
-      "desktop": { "asset": "dsh-desktop-x86_64-apple-darwin", "sha256": "fa0dc93efd44ae29f28feec9beff6f401633916d3b00a048b74965e2a4f71891" } },
-    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "27324d2fbbbe608a6a4ab994303e3029205ecf7e9b3e1b210d70ed7fb39992e3" },
-    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "6872f207770f28a249f05efc8a9385aa97cd6a18fbb13c4ea11fc8bd2527417b",
+    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "bb57bd75205e25ded71d44628a57c18eb6d39b6fa663f7865ed379d0b30771c7",
+      "desktop": { "asset": "dsh-desktop-aarch64-apple-darwin", "sha256": "f3c13ca2e86f498a63d6146c6ab822db0813c50008894871a106b76fd68c42c3" } },
+    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "cc3e9e5aa1f4d52d8d9a62f39767d432157181370019547d611377939b207dff",
+      "desktop": { "asset": "dsh-desktop-x86_64-apple-darwin", "sha256": "8b530adaad456dbd2ba86ce34a8e9d7770202dc228d30356f1d1e617e99009ff" } },
+    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "862abe45e0e1804e96bcf853f8862b6295b876d42294fc81c630f5fc14ae029e" },
+    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "430be67796b5b3e34d37f18365320e9075dfb0d8c741374a81dc40d55779bfbd",
       "desktop": { "asset": "dsh-desktop-x86_64-unknown-linux-gnu", "sha256": "c9e4fbba817968de2bfa39e135bf6d61014666bff6bbd1a7863279897c77c0b7" } },
-    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "9c057d42cd6e8d7b2376d49893b0dbf22366b422141dead52fa4ffed4b51d49e",
-      "desktop": { "asset": "dsh-desktop-x86_64-pc-windows-msvc.exe", "sha256": "d1947dd0d43735aadbe13825af4db15efd7c54fa2456b13b369d787ac033ec8a" } }
+    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "22791c211947ae26418dc5616c0451a41041d209f860ef78647b1eaa3f3d5788",
+      "desktop": { "asset": "dsh-desktop-x86_64-pc-windows-msvc.exe", "sha256": "91d6573682eed840ba6c2c35ea500ae5a5dd44bfc3480d4d8353d58bfb1e30db" } }
   }
 }
