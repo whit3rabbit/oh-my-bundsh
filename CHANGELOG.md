@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.9] - 2027-01-02
+
+Notes that the agent keeps between sessions, speech instead of typing, Git and worktrees in the panel beside the chat, and a small Linux VM for MCP servers. SSL inspection starts with one click, and can change answers and send a request again. Summaries of long conversations keep more.
+
 ### Added
 
 - The panel beside the chat shows Git under **Environment**: the branch, the changed files, and what is not pushed or pulled yet. **Worktrees** lists all worktrees of the repository with their changes and the session that works in each. Click one to open its session. [What it shows](packages/sidebar/README.md)
@@ -15,7 +19,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
-- The engine is now `v0.4.1-alpha.2-bun1.5.0-privacy`. In Agent Mode, the text that describes the tools to the model is about a fifth shorter, so each message sends fewer tokens
+- The engine is now `v0.4.1-alpha.2-bun1.5.0-r2-privacy`. In Agent Mode, the text that describes the tools to the model is about a fifth shorter, so each message sends fewer tokens
 - The engine can delete a session for good, in the session's menu. Worktrees that the session made stay. The message box can be enlarged for a long message
 - **SSL inspection** starts with one click: **Turn on and copy** turns the proxy on and copies one line for your terminal. **Setup** has a whole command for Chrome, with an empty profile of its own. The page opens where a request waits for you, and what you typed there stays when you look at another tab
 - **Requests** in **SSL inspection** is a table with the path, type and size of each request, and the details beside it. Filter it by words, method and result, over all 1,000 requests instead of the latest 300, and copy a request as a curl command. **Pause** lists everything that waits, not only the oldest
@@ -329,6 +333,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.9]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6

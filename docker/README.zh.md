@@ -9,7 +9,7 @@
 | `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、Git LFS、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 310 MB |
 | `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 450 MB |
 
-bundsh 的每个版本也有自己的标签，例如 `0.0.8` 和 `0.0.8-browser`。
+bundsh 的每个版本也有自己的标签，例如 `0.0.9` 和 `0.0.9-browser`。
 
 ## 运行
 
@@ -156,7 +156,7 @@ USER dsh
 使用 npm 上的版本构建。`ENGINE` 是该版本 `upstream.json` 中的标签，去掉开头的 `v`：
 
 ```sh
-docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.2-bun1.5.0-privacy -t bundsh:test docker
+docker build --build-arg VERSION=0.0.9 --build-arg ENGINE=0.4.1-alpha.2-bun1.5.0-r2-privacy -t bundsh:test docker
 ```
 
 在 ARM 上用克隆的仓库构建。在 x64 上请使用 `linux-x64`。如需浏览器，请加上 `--build-arg VARIANT=-browser`，并把 `slim` 换成 `browser`：
