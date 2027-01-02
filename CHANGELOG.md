@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.10] - 2027-01-02
+
+A security fix for remote MCP servers that are set up with a key. Update if you use one.
+
 ### Fixed
 
 - A remote MCP server could pass on your keys: when it redirected to another address, that address received headers such as `X-API-Key`, and what was sent. Now bundsh follows a redirect only on the same host and port. If a server stops connecting because of that, enter the address that the error names. OAuth was not affected. If you use a server that redirects elsewhere, replace its key ([advisory](https://github.com/advisories/GHSA-6prh-2h8m-c8cw))
@@ -339,6 +343,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.10]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
